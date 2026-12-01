@@ -41,7 +41,7 @@ struct DropZoneView: View {
                 .symbolRenderingMode(.hierarchical)
             Text("Drop files here")
                 .font(.title3.weight(.semibold))
-            Text("Images, movies, text — any file. Encrypted .pxenc files are detected automatically.")
+            Text("Images, movies, text, whole folders — anything. Encrypted .pxenc files are detected automatically.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

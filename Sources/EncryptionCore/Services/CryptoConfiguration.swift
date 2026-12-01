@@ -23,5 +23,16 @@ public struct CryptoConfiguration: Sendable {
     }
 }
 
+/// Per-run choices made by the user when encrypting.
+public struct EncryptionOptions: Equatable, Sendable {
+    /// Give the output a random name so not even the file name leaks what it contains.
+    /// The real name is still restored on decryption.
+    public var hidesFileName: Bool
+
+    public init(hidesFileName: Bool = false) {
+        self.hidesFileName = hidesFileName
+    }
+}
+
 /// Receives a fraction in `0...1` while a file is processed. Called on a background thread.
 public typealias ProgressHandler = @Sendable (Double) -> Void

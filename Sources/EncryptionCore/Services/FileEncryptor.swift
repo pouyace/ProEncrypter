@@ -19,6 +19,7 @@ public struct FileEncryptor: Sendable {
         fileAt source: URL,
         into directory: URL,
         password: String,
+        options: EncryptionOptions = EncryptionOptions(),
         progress: ProgressHandler? = nil
     ) throws -> URL {
         guard !password.isEmpty else { throw EncryptionError.emptyPassword }
@@ -35,7 +36,7 @@ public struct FileEncryptor: Sendable {
         let input = try FileHandle(forReadingFrom: source)
         defer { try? input.close() }
 
-        let outputName = "\(source.lastPathComponent).\(configuration.fileExtension)"
+        let outputName = outputFileName(for: source, options: options)
         return try AtomicFileWriter.write(toDirectory: directory, preferredName: outputName) { output in
             try output.write(contentsOf: header.serialized())
             try RecordIO.write(
@@ -45,6 +46,13 @@ public struct FileEncryptor: Sendable {
             )
             try streamChunks(from: input, to: output, cipher: cipher, totalBytes: totalBytes, progress: progress)
         }
+    }
+
+    private func outputFileName(for source: URL, options: EncryptionOptions) -> String {
+        let baseName = options.hidesFileName
+            ? SecureRandom.bytes(count: 8).map { String(format: "%02x", $0) }.joined()
+            : source.lastPathComponent
+        return "\(baseName).\(configuration.fileExtension)"
     }
 
     private func streamChunks(

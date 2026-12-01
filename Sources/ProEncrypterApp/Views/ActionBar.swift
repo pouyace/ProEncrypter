@@ -27,6 +27,18 @@ struct ActionBar: View {
             .font(.callout)
             .disabled(viewModel.isProcessing)
 
+            HStack {
+                Toggle(isOn: $viewModel.hidesFileNames) {
+                    Label("Hide file names", systemImage: "eye.slash")
+                }
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .help("Encrypted files get a random name. The real name is restored when decrypting.")
+                Spacer()
+            }
+            .font(.callout)
+            .disabled(viewModel.isProcessing)
+
             if viewModel.isProcessing {
                 HStack(spacing: 12) {
                     ProgressView(value: viewModel.overallProgress)

@@ -7,11 +7,11 @@ password to get the original back.
 
 ## Features
 
-- Drag & drop or browse for any number of files
+- Drag & drop or browse for any number of files — or whole folders (recursive)
 - Automatic detection: plain files are encrypted, `.pxenc` files are decrypted
 - AES-256-GCM authenticated encryption, PBKDF2-SHA256 (600k iterations) key derivation
 - Streams in 1 MiB chunks — multi-gigabyte movies use almost no memory
-- Original file name is stored *inside* the encrypted payload
+- Original file name is stored *inside* the encrypted payload; optional random output names
 - Tamper / truncation detection; wrong passwords are reported clearly
 - Never overwrites: output gets a unique name; failed runs leave no partial files
 - Password strength meter and confirmation field

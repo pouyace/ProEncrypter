@@ -1,15 +1,23 @@
 import EncryptionCore
 import Foundation
 
+/// User choices that apply to every file in a run.
+struct ProcessingSettings: Sendable {
+    var password: String
+    /// `nil` means "save next to the original file".
+    var outputDirectory: URL?
+    var encryptionOptions: EncryptionOptions
+}
+
 /// The boundary between UI and the encryption engine. Abstracted so the view model
 /// can be exercised with a fake implementation.
 protocol FileProcessing: Sendable {
+    func expandSelection(_ urls: [URL]) -> [URL]
     func operation(for url: URL) -> FileItem.Operation
     func process(
         _ url: URL,
         operation: FileItem.Operation,
-        password: String,
-        outputDirectory: URL?,
+        settings: ProcessingSettings,
         progress: @escaping ProgressHandler
     ) async throws -> URL
 }
@@ -23,6 +31,10 @@ struct FileProcessingService: FileProcessing {
         self.decryptor = decryptor
     }
 
+    func expandSelection(_ urls: [URL]) -> [URL] {
+        FileCollector.collectFiles(from: urls)
+    }
+
     func operation(for url: URL) -> FileItem.Operation {
         EncryptedFileInspector.isEncryptedFile(at: url) ? .decrypt : .encrypt
     }
@@ -30,11 +42,10 @@ struct FileProcessingService: FileProcessing {
     func process(
         _ url: URL,
         operation: FileItem.Operation,
-        password: String,
-        outputDirectory: URL?,
+        settings: ProcessingSettings,
         progress: @escaping ProgressHandler
     ) async throws -> URL {
-        let directory = outputDirectory ?? url.deletingLastPathComponent()
+        let directory = settings.outputDirectory ?? url.deletingLastPathComponent()
         let encryptor = encryptor
         let decryptor = decryptor
 
@@ -42,9 +53,20 @@ struct FileProcessingService: FileProcessing {
         let work = Task.detached(priority: .userInitiated) { () throws -> URL in
             switch operation {
             case .encrypt:
-                return try encryptor.encrypt(fileAt: url, into: directory, password: password, progress: progress)
+                return try encryptor.encrypt(
+                    fileAt: url,
+                    into: directory,
+                    password: settings.password,
+                    options: settings.encryptionOptions,
+                    progress: progress
+                )
             case .decrypt:
-                return try decryptor.decrypt(fileAt: url, into: directory, password: password, progress: progress)
+                return try decryptor.decrypt(
+                    fileAt: url,
+                    into: directory,
+                    password: settings.password,
+                    progress: progress
+                )
             }
         }
         return try await withTaskCancellationHandler {

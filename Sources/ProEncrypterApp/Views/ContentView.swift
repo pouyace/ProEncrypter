@@ -31,7 +31,7 @@ struct ContentView: View {
         }
         .fileImporter(
             isPresented: $isImporterPresented,
-            allowedContentTypes: [.item],
+            allowedContentTypes: [.item, .folder],
             allowsMultipleSelection: true
         ) { result in
             if case .success(let urls) = result { viewModel.add(urls) }

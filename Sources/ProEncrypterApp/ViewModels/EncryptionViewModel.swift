@@ -10,6 +10,8 @@ final class EncryptionViewModel: ObservableObject {
     @Published var confirmation = ""
     /// `nil` means "save next to the original file".
     @Published var outputDirectory: URL?
+    /// Encrypted files get random names so the name itself reveals nothing.
+    @Published var hidesFileNames = false
 
     private let processor: FileProcessing
     private var runTask: Task<Void, Never>?
@@ -66,9 +68,8 @@ final class EncryptionViewModel: ObservableObject {
 
     func add(_ urls: [URL]) {
         let known = Set(items.map(\.url))
-        let newItems = urls
-            .map(\.standardizedFileURL)
-            .filter { !known.contains($0) && Self.isRegularFile($0) }
+        let newItems = processor.expandSelection(urls)
+            .filter { !known.contains($0) }
             .map { url in
                 FileItem(url: url, operation: processor.operation(for: url), byteCount: Self.size(of: url))
             }
@@ -107,7 +108,11 @@ final class EncryptionViewModel: ObservableObject {
             runTask = nil
         }
 
-        let password = password
+        let settings = ProcessingSettings(
+            password: password,
+            outputDirectory: outputDirectory,
+            encryptionOptions: EncryptionOptions(hidesFileName: hidesFileNames)
+        )
         for item in pendingItems {
             if Task.isCancelled {
                 updateStatus(of: item.id, to: .cancelled)
@@ -118,8 +123,7 @@ final class EncryptionViewModel: ObservableObject {
                 let output = try await processor.process(
                     item.url,
                     operation: item.operation,
-                    password: password,
-                    outputDirectory: outputDirectory,
+                    settings: settings,
                     progress: { [weak self] value in
                         Task { @MainActor in self?.updateProgress(of: item.id, to: value) }
                     }
@@ -152,10 +156,6 @@ final class EncryptionViewModel: ObservableObject {
 
     private static func fileCount(_ count: Int) -> String {
         count == 1 ? "1 File" : "\(count) Files"
-    }
-
-    private static func isRegularFile(_ url: URL) -> Bool {
-        (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) ?? false
     }
 
     private static func size(of url: URL) -> Int64 {
