@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: swift --version
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: swift test
+
+      - name: Package app bundle
+        run: |
+          chmod +x scripts/build-app.sh
+          scripts/build-app.sh
+          cd build && zip -qry ProEncrypter.zip ProEncrypter.app
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProEncrypter-app
+          path: build/ProEncrypter.zip

@@ -1,0 +1,168 @@
+import AppKit
+import SwiftUI
+
+/// The queue of files and their individual progress.
+struct FileListView: View {
+    @ObservedObject var viewModel: EncryptionViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Files")
+                    .font(.headline)
+                Text("\(viewModel.items.count)")
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(.quaternary, in: Capsule())
+                Spacer()
+                if viewModel.hasFinishedItems {
+                    Button("Clear Finished", action: viewModel.clearFinished)
+                        .buttonStyle(.borderless)
+                }
+                Button("Remove All", action: viewModel.removeAll)
+                    .buttonStyle(.borderless)
+                    .disabled(viewModel.isProcessing)
+            }
+
+            ScrollView {
+                LazyVStack(spacing: 6) {
+                    ForEach(viewModel.items) { item in
+                        FileRowView(item: item, onRemove: { viewModel.remove(item) })
+                    }
+                }
+            }
+            .frame(minHeight: 80, maxHeight: .infinity)
+        }
+        .card()
+    }
+}
+
+struct FileRowView: View {
+    let item: FileItem
+    let onRemove: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            FileIconView(category: item.category)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.name)
+                    .font(.body.weight(.medium))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                HStack(spacing: 6) {
+                    OperationBadge(operation: item.operation)
+                    Text(item.formattedSize)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Spacer(minLength: 8)
+            statusView
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.primary.opacity(isHovering ? 0.06 : 0.03))
+        )
+        .onHover { isHovering = $0 }
+    }
+
+    @ViewBuilder
+    private var statusView: some View {
+        switch item.status {
+        case .pending:
+            Button(action: onRemove) {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            .opacity(isHovering ? 1 : 0.4)
+            .help("Remove from list")
+
+        case .processing(let progress):
+            ProgressRing(progress: progress)
+
+        case .completed(let output):
+            HStack(spacing: 8) {
+                Button {
+                    NSWorkspace.shared.activateFileViewerSelecting([output])
+                } label: {
+                    Image(systemName: "magnifyingglass.circle.fill")
+                }
+                .buttonStyle(.borderless)
+                .help("Show in Finder")
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            }
+            .font(.title3)
+
+        case .failed(let message):
+            HStack(spacing: 6) {
+                Text(message)
+                    .font(.caption)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 200, alignment: .trailing)
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.title3)
+            }
+            .foregroundStyle(.red)
+            .help(message)
+
+        case .cancelled:
+            Text("Cancelled")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct FileIconView: View {
+    let category: FileCategory
+
+    var body: some View {
+        Image(systemName: Theme.symbol(for: category))
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 34, height: 34)
+            .background(Theme.color(for: category).gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+}
+
+private struct OperationBadge: View {
+    let operation: FileItem.Operation
+
+    var body: some View {
+        let isEncrypt = operation == .encrypt
+        Label(isEncrypt ? "Encrypt" : "Decrypt", systemImage: isEncrypt ? "lock.fill" : "lock.open.fill")
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .foregroundStyle(isEncrypt ? Color.purple : Color.teal)
+            .background((isEncrypt ? Color.purple : Color.teal).opacity(0.15), in: Capsule())
+    }
+}
+
+private struct ProgressRing: View {
+    let progress: Double
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 3)
+            Circle()
+                .trim(from: 0, to: progress)
+                .stroke(Theme.accentGradient, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.linear(duration: 0.15), value: progress)
+        }
+        .frame(width: 22, height: 22)
+        .accessibilityLabel("Progress")
+        .accessibilityValue("\(Int(progress * 100)) percent")
+    }
+}

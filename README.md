@@ -1,0 +1,79 @@
+# ProEncrypter
+
+A clean, native macOS app that locks any file — photos, movies, text, anything — behind a
+password. Encrypted files get the `.pxenc` extension and cannot be opened by any other app
+(their name and type are hidden too). Drop them back into ProEncrypter with the right
+password to get the original back.
+
+## Features
+
+- Drag & drop or browse for any number of files
+- Automatic detection: plain files are encrypted, `.pxenc` files are decrypted
+- AES-256-GCM authenticated encryption, PBKDF2-SHA256 (600k iterations) key derivation
+- Streams in 1 MiB chunks — multi-gigabyte movies use almost no memory
+- Original file name is stored *inside* the encrypted payload
+- Tamper / truncation detection; wrong passwords are reported clearly
+- Never overwrites: output gets a unique name; failed runs leave no partial files
+- Password strength meter and confirmation field
+- Per-file progress, cancel at any time, reveal results in Finder
+- Choose an output folder or save next to the original
+
+## Requirements
+
+- macOS 13 Ventura or later
+- Xcode 15+ / Swift 5.9+
+
+## Build & run
+
+```bash
+swift run ProEncrypter
+```
+
+Build a double-clickable app bundle into `build/ProEncrypter.app`:
+
+```bash
+scripts/build-app.sh
+```
+
+Run the tests:
+
+```bash
+swift test
+```
+
+You can also open `Package.swift` in Xcode and press ⌘R.
+
+## Architecture
+
+```
+Sources/
+├── EncryptionCore/          # UI-free engine (library, fully unit-tested)
+│   ├── Crypto/              # KeyDerivation (PBKDF2), RecordCipher (AES-GCM)
+│   ├── Format/              # EncryptedFileHeader, FileMetadata, RecordIO framing
+│   ├── Services/            # FileEncryptor, FileDecryptor, inspector, password strength
+│   └── Support/             # Errors, binary coding, secure random
+└── ProEncrypterApp/         # SwiftUI app, MVVM
+    ├── App/                 # @main entry point
+    ├── Models/              # FileItem, FileCategory
+    ├── Services/            # FileProcessing protocol → bridges UI and engine
+    ├── ViewModels/          # EncryptionViewModel (@MainActor)
+    └── Views/               # ContentView, DropZone, FileList, PasswordPanel, ActionBar, Theme
+```
+
+- **Dependency rule:** the app depends on `EncryptionCore`; the core knows nothing about UI.
+- **Protocols at the seams:** `KeyDeriving` and `FileProcessing` allow substitution in tests.
+- **Concurrency:** heavy work runs in detached tasks; cancellation is forwarded and checked per chunk.
+
+## File format (`.pxenc`, version 1)
+
+| Part | Contents |
+|------|----------|
+| Header (35 bytes, clear) | `PXENC` magic, version, KDF id, iterations, 16-byte salt, 4-byte nonce prefix, chunk size |
+| Record 0 | encrypted JSON metadata (original file name and size) |
+| Records 1…n | encrypted file chunks; the last one is marked *final* |
+
+Each record is `kind (1) | length (4) | AES-GCM ciphertext + 16-byte tag`. The nonce is
+`prefix ‖ record index`, and the authenticated data is `header ‖ kind ‖ index`, so records
+cannot be swapped, re-labelled, dropped or appended without detection.
+
+> ⚠️ There is no password recovery. If you forget the password, the data is gone.
