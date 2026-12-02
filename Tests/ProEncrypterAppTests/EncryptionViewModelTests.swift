@@ -1,0 +1,179 @@
+import EncryptionCore
+import XCTest
+@testable import ProEncrypterApp
+
+@MainActor
+final class EncryptionViewModelTests: XCTestCase {
+    private var processor: FakeFileProcessor!
+    private var preferences: PreferencesModel!
+    private var viewModel: EncryptionViewModel!
+
+    private let photo = URL(fileURLWithPath: "/tmp/photo.jpg")
+    private let movie = URL(fileURLWithPath: "/tmp/movie.mov")
+    private let locked = URL(fileURLWithPath: "/tmp/secret.pxenc")
+
+    override func setUp() async throws {
+        processor = FakeFileProcessor(encryptedFiles: [locked])
+        preferences = PreferencesModel(store: PreferencesStore(defaults: .ephemeral()))
+        viewModel = EncryptionViewModel(processor: processor, preferencesModel: preferences)
+    }
+
+    // MARK: - Queue
+
+    func testAddingDetectsOperationAndIgnoresDuplicates() {
+        viewModel.add([photo, locked])
+        viewModel.add([photo])
+
+        XCTAssertEqual(viewModel.items.map(\.url), [photo, locked])
+        XCTAssertEqual(viewModel.items.map(\.operation), [.encrypt, .decrypt])
+    }
+
+    func testActionTitleDescribesPendingWork() {
+        XCTAssertEqual(viewModel.actionTitle, "Add files to begin")
+        viewModel.add([photo])
+        XCTAssertEqual(viewModel.actionTitle, "Encrypt 1 File")
+        viewModel.add([movie])
+        XCTAssertEqual(viewModel.actionTitle, "Encrypt 2 Files")
+        viewModel.add([locked])
+        XCTAssertEqual(viewModel.actionTitle, "Process 3 Files")
+    }
+
+    // MARK: - Password rules
+
+    func testEncryptingRequiresMatchingConfirmation() {
+        viewModel.add([photo])
+        viewModel.password = "hunter2-hunter2"
+        XCTAssertTrue(viewModel.requiresConfirmation)
+        XCTAssertFalse(viewModel.canStart)
+
+        viewModel.confirmation = "typo"
+        XCTAssertTrue(viewModel.showsMismatchWarning)
+        XCTAssertFalse(viewModel.canStart)
+
+        viewModel.confirmation = "hunter2-hunter2"
+        XCTAssertTrue(viewModel.canStart)
+    }
+
+    func testDecryptingNeedsNoConfirmation() {
+        viewModel.add([locked])
+        viewModel.password = "anything"
+        XCTAssertFalse(viewModel.requiresConfirmation)
+        XCTAssertTrue(viewModel.canStart)
+    }
+
+    func testGeneratedPasswordFillsBothFields() {
+        let generated = viewModel.generatePassword()
+        XCTAssertEqual(viewModel.password, generated)
+        XCTAssertEqual(viewModel.confirmation, generated)
+        XCTAssertEqual(viewModel.passwordStrength, .strong)
+    }
+
+    // MARK: - Processing
+
+    func testRunCompletesItemsAndPassesPreferences() async {
+        preferences.preferences.hidesFileNames = true
+        preferences.preferences.securityLevel = .high
+        viewModel.add([photo, locked])
+        viewModel.generatePassword()
+
+        await viewModel.start()?.value
+
+        XCTAssertEqual(viewModel.items.map(\.status), [
+            .completed(output: FakeFileProcessor.output(for: photo)),
+            .completed(output: FakeFileProcessor.output(for: locked))
+        ])
+        let settings = processor.receivedSettings
+        XCTAssertEqual(settings.count, 2)
+        XCTAssertEqual(settings.first?.encryptionOptions.hidesFileName, true)
+        XCTAssertEqual(settings.first?.securityLevel, .high)
+        XCTAssertFalse(viewModel.isProcessing)
+    }
+
+    func testFailureIsReportedPerFileAndOthersContinue() async {
+        processor.failingFiles = [photo]
+        viewModel.add([photo, movie])
+        viewModel.generatePassword()
+
+        await viewModel.start()?.value
+
+        XCTAssertEqual(viewModel.items[0].status, .failed(message: EncryptionError.wrongPassword.localizedDescription))
+        XCTAssertEqual(viewModel.items[1].status, .completed(output: FakeFileProcessor.output(for: movie)))
+        XCTAssertTrue(viewModel.hasFinishedItems)
+    }
+
+    func testStartWithoutPasswordDoesNothing() {
+        viewModel.add([photo])
+        XCTAssertNil(viewModel.start())
+        XCTAssertEqual(processor.receivedSettings.count, 0)
+    }
+
+    func testClearFinishedKeepsPendingItems() async {
+        viewModel.add([locked])
+        viewModel.password = "pw"
+        await viewModel.start()?.value
+        viewModel.add([photo])
+
+        viewModel.clearFinished()
+        XCTAssertEqual(viewModel.items.map(\.url), [photo])
+    }
+}
+
+// MARK: - Test doubles
+
+/// Records requests and returns predictable outputs without touching the disk.
+final class FakeFileProcessor: FileProcessing, @unchecked Sendable {
+    private let lock = NSLock()
+    private let encryptedFiles: Set<URL>
+    private var _failingFiles: Set<URL> = []
+    private var _receivedSettings: [ProcessingSettings] = []
+
+    init(encryptedFiles: Set<URL> = []) {
+        self.encryptedFiles = encryptedFiles
+    }
+
+    var failingFiles: Set<URL> {
+        get { locked { _failingFiles } }
+        set { locked { _failingFiles = newValue } }
+    }
+
+    var receivedSettings: [ProcessingSettings] { locked { _receivedSettings } }
+
+    static func output(for url: URL) -> URL { url.appendingPathExtension("out") }
+
+    func expandSelection(_ urls: [URL]) -> [URL] { urls }
+
+    func operation(for url: URL) -> FileItem.Operation {
+        encryptedFiles.contains(url) ? .decrypt : .encrypt
+    }
+
+    func process(
+        _ url: URL,
+        operation: FileItem.Operation,
+        settings: ProcessingSettings,
+        progress: @escaping ProgressHandler
+    ) async throws -> URL {
+        let shouldFail = locked { () -> Bool in
+            _receivedSettings.append(settings)
+            return _failingFiles.contains(url)
+        }
+        progress(1)
+        if shouldFail { throw EncryptionError.wrongPassword }
+        return Self.output(for: url)
+    }
+
+    private func locked<T>(_ body: () -> T) -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return body()
+    }
+}
+
+extension UserDefaults {
+    /// A throw-away defaults domain so tests never touch the real preferences.
+    static func ephemeral() -> UserDefaults {
+        let suite = "ProEncrypterTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        return defaults
+    }
+}

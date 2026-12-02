@@ -101,9 +101,13 @@ final class EncryptionViewModel: ObservableObject {
 
     // MARK: - Processing
 
-    func start() {
-        guard canStart else { return }
-        runTask = Task { await processPendingItems() }
+    /// Starts processing every pending file. The returned task lets callers (and tests) await the run.
+    @discardableResult
+    func start() -> Task<Void, Never>? {
+        guard canStart else { return nil }
+        let task = Task { await processPendingItems() }
+        runTask = task
+        return task
     }
 
     func cancel() {

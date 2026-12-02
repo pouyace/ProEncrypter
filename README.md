@@ -44,7 +44,7 @@ Regenerate the icons after editing `Resources/Icons/*.svg` (needs Node + Playwri
 node scripts/render-icons.js
 ```
 
-Run the tests:
+Run the tests (engine + view model):
 
 ```bash
 swift test

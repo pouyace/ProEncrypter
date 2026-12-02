@@ -19,6 +19,11 @@ let package = Package(
         .testTarget(
             name: "EncryptionCoreTests",
             dependencies: ["EncryptionCore"]
+        ),
+        // View-model and app-service tests, using a fake FileProcessing.
+        .testTarget(
+            name: "ProEncrypterAppTests",
+            dependencies: ["ProEncrypterApp", "EncryptionCore"]
         )
     ]
 )

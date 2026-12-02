@@ -6,7 +6,6 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] View-model unit tests with a fake `FileProcessing` (+ `FileOpenQueue` tests)
 - [ ] Menu bar commands (Add Files ⌘O, Start ⌘↩, Cancel ⌘.)
 - [ ] Notifications + sound when a long batch finishes
 - [ ] Encrypt multiple files into one archive
@@ -28,6 +27,7 @@ architecture review in the log at the bottom.
 - [x] Generate strong password (no look-alike characters) + copy to clipboard
 - [x] App icon + `.pxenc` document icon; exported UTI so Finder recognises and opens `.pxenc` files
 - [x] Double-click `.pxenc`, "Open With", or drop anything on the Dock icon to queue it
+- [x] App-layer test target: view model (fake `FileProcessing`), `FileOpenQueue`, `PreferencesStore`
 
 ## Review log
 
@@ -77,3 +77,12 @@ architecture review in the log at the bottom.
 - Files can arrive before any window exists (cold launch by double-click). Rather than a global
   singleton, `AppDelegate` owns a tiny `FileOpenQueue` that buffers until the window attaches a
   handler — explicit, single-responsibility, and the view model stays unaware of AppKit.
+
+### Iteration 6 — app-layer tests
+- Added `ProEncrypterAppTests` (SPM can `@testable import` an executable target). The protocol
+  seam introduced in iteration 1 pays off: a lock-protected `FakeFileProcessor` drives the view
+  model through success, per-file failure and preference propagation with no disk I/O.
+- `start()` now returns its `Task`, so callers can await a run deterministically instead of
+  polling `isProcessing` — no sleeps in tests.
+- `PreferencesStore` and `FileOpenQueue` are tested against an ephemeral `UserDefaults` suite and
+  plain closures respectively; nothing touches the user's real defaults.
