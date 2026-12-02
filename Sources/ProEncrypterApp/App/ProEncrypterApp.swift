@@ -27,6 +27,7 @@ struct ProEncrypterApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
+        .commands { AppCommands(viewModel: viewModel) }
 
         Settings {
             SettingsView()

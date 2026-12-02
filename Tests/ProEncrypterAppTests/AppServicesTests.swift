@@ -27,6 +27,43 @@ final class FileOpenQueueTests: XCTestCase {
     }
 }
 
+final class BatchSummaryTests: XCTestCase {
+    func testAllSuccessful() {
+        let summary = BatchSummary(encrypted: 3, decrypted: 1)
+        XCTAssertEqual(summary.title, "All done")
+        XCTAssertEqual(summary.body, "3 files encrypted, 1 file decrypted.")
+    }
+
+    func testFailuresDominateTheTitle() {
+        let summary = BatchSummary(encrypted: 1, failed: 2)
+        XCTAssertEqual(summary.title, "Finished with 2 errors")
+        XCTAssertEqual(summary.body, "1 file encrypted, 2 failed.")
+    }
+
+    func testFullyCancelledRun() {
+        let summary = BatchSummary(cancelled: 4)
+        XCTAssertEqual(summary.title, "Cancelled")
+        XCTAssertEqual(summary.body, "4 cancelled.")
+    }
+
+    func testCountsItemsByStatusAndOperation() {
+        let url = URL(fileURLWithPath: "/tmp/x")
+        var items = [
+            FileItem(url: url, operation: .encrypt, byteCount: 0),
+            FileItem(url: url, operation: .decrypt, byteCount: 0),
+            FileItem(url: url, operation: .encrypt, byteCount: 0)
+        ]
+        items[0].status = .completed(output: url)
+        items[1].status = .completed(output: url)
+        items[2].status = .failed(message: "boom")
+
+        XCTAssertEqual(
+            BatchSummary(items: items, duration: .seconds(5)),
+            BatchSummary(encrypted: 1, decrypted: 1, failed: 1, duration: .seconds(5))
+        )
+    }
+}
+
 final class PreferencesStoreTests: XCTestCase {
     func testDefaultsWhenNothingSaved() {
         XCTAssertEqual(PreferencesStore(defaults: .ephemeral()).load(), Preferences())

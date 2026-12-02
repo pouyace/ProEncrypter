@@ -6,6 +6,7 @@ import XCTest
 final class EncryptionViewModelTests: XCTestCase {
     private var processor: FakeFileProcessor!
     private var preferences: PreferencesModel!
+    private var notifier: RecordingNotifier!
     private var viewModel: EncryptionViewModel!
 
     private let photo = URL(fileURLWithPath: "/tmp/photo.jpg")
@@ -15,7 +16,8 @@ final class EncryptionViewModelTests: XCTestCase {
     override func setUp() async throws {
         processor = FakeFileProcessor(encryptedFiles: [locked])
         preferences = PreferencesModel(store: PreferencesStore(defaults: .ephemeral()))
-        viewModel = EncryptionViewModel(processor: processor, preferencesModel: preferences)
+        notifier = RecordingNotifier()
+        viewModel = EncryptionViewModel(processor: processor, preferencesModel: preferences, notifier: notifier)
     }
 
     // MARK: - Queue
@@ -101,6 +103,35 @@ final class EncryptionViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.hasFinishedItems)
     }
 
+    func testFinishedRunIsSummarisedOnce() async throws {
+        processor.failingFiles = [movie]
+        viewModel.add([photo, movie, locked])
+        viewModel.generatePassword()
+
+        await viewModel.start()?.value
+
+        XCTAssertEqual(notifier.summaries.count, 1)
+        let summary = try XCTUnwrap(notifier.summaries.first)
+        XCTAssertEqual([summary.encrypted, summary.decrypted, summary.failed], [1, 1, 1])
+    }
+
+    func testSummaryOnlyCountsTheCurrentRun() async throws {
+        viewModel.add([locked])
+        viewModel.password = "pw"
+        await viewModel.start()?.value
+        viewModel.add([photo])
+        viewModel.generatePassword()
+        await viewModel.start()?.value
+
+        let last = try XCTUnwrap(notifier.summaries.last)
+        XCTAssertEqual([last.encrypted, last.decrypted], [1, 0])
+    }
+
+    func testFileImportRequestOpensPicker() {
+        viewModel.requestFileImport()
+        XCTAssertTrue(viewModel.isFileImporterPresented)
+    }
+
     func testStartWithoutPasswordDoesNothing() {
         viewModel.add([photo])
         XCTAssertNil(viewModel.start())
@@ -119,6 +150,15 @@ final class EncryptionViewModelTests: XCTestCase {
 }
 
 // MARK: - Test doubles
+
+@MainActor
+final class RecordingNotifier: BatchCompletionNotifying {
+    private(set) var summaries: [BatchSummary] = []
+
+    func batchDidFinish(_ summary: BatchSummary) {
+        summaries.append(summary)
+    }
+}
 
 /// Records requests and returns predictable outputs without touching the disk.
 final class FakeFileProcessor: FileProcessing, @unchecked Sendable {

@@ -6,8 +6,6 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Menu bar commands (Add Files ⌘O, Start ⌘↩, Cancel ⌘.)
-- [ ] Notifications + sound when a long batch finishes
 - [ ] Encrypt multiple files into one archive
 - [ ] Store password in Keychain (optional, per-file)
 - [ ] Quick Look-style preview of decrypted image/text in memory (no file written)
@@ -28,6 +26,8 @@ architecture review in the log at the bottom.
 - [x] App icon + `.pxenc` document icon; exported UTI so Finder recognises and opens `.pxenc` files
 - [x] Double-click `.pxenc`, "Open With", or drop anything on the Dock icon to queue it
 - [x] App-layer test target: view model (fake `FileProcessing`), `FileOpenQueue`, `PreferencesStore`
+- [x] Menu bar: File › Add Files… (⌘O); Encryption › Start (⌘↩), Cancel (⌘.), Clear Finished (⌘K)
+- [x] Sound after runs longer than 3 s; system notification when the app is in the background
 
 ## Review log
 
@@ -86,3 +86,14 @@ architecture review in the log at the bottom.
   polling `isProcessing` — no sleeps in tests.
 - `PreferencesStore` and `FileOpenQueue` are tested against an ephemeral `UserDefaults` suite and
   plain closures respectively; nothing touches the user's real defaults.
+
+### Iteration 7 — menu commands & completion notifications
+- `processPendingItems` had grown to ~40 lines with three concerns; split into `makeSettings()`
+  (snapshot), `process(_:settings:)` (one file) and the loop that also emits a `BatchSummary`.
+- `BatchSummary` is a pure value with the wording logic, so it is unit-tested without AppKit;
+  `SystemBatchNotifier` is a thin `@MainActor` adapter behind `BatchCompletionNotifying`, and
+  tests inject a recorder. It guards `NSApp == nil` (tests) and missing bundle IDs (`swift run`).
+- The file picker's presented-state moved from `ContentView` `@State` to the view model so the
+  Browse button and ⌘O share one path. `AppCommands` only delegates to the view model.
+- Left "Generate password" out of the menu on purpose: the button also copies to the clipboard,
+  and a menu path without that would make it easy to lose a generated password.

@@ -3,7 +3,6 @@ import SwiftUI
 /// The single main window: drop files, choose a password, go.
 struct ContentView: View {
     @ObservedObject var viewModel: EncryptionViewModel
-    @State private var isImporterPresented = false
 
     var body: some View {
         ZStack {
@@ -15,7 +14,7 @@ struct ContentView: View {
                 DropZoneView(
                     isCompact: !viewModel.items.isEmpty,
                     onDrop: viewModel.add,
-                    onBrowse: { isImporterPresented = true }
+                    onBrowse: viewModel.requestFileImport
                 )
 
                 if !viewModel.items.isEmpty {
@@ -30,7 +29,7 @@ struct ContentView: View {
             .animation(.spring(response: 0.35, dampingFraction: 0.85), value: viewModel.items.isEmpty)
         }
         .fileImporter(
-            isPresented: $isImporterPresented,
+            isPresented: $viewModel.isFileImporterPresented,
             allowedContentTypes: [.item, .folder],
             allowsMultipleSelection: true
         ) { result in

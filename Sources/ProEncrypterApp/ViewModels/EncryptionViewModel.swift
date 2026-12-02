@@ -8,14 +8,22 @@ final class EncryptionViewModel: ObservableObject {
     @Published private(set) var isProcessing = false
     @Published var password = ""
     @Published var confirmation = ""
+    /// Presentation state for the file picker, so both the Browse button and ⌘O can open it.
+    @Published var isFileImporterPresented = false
 
     private let processor: FileProcessing
     private let preferencesModel: PreferencesModel
+    private let notifier: any BatchCompletionNotifying
     private var runTask: Task<Void, Never>?
 
-    init(processor: FileProcessing = FileProcessingService(), preferencesModel: PreferencesModel) {
+    init(
+        processor: FileProcessing = FileProcessingService(),
+        preferencesModel: PreferencesModel,
+        notifier: any BatchCompletionNotifying = SystemBatchNotifier()
+    ) {
         self.processor = processor
         self.preferencesModel = preferencesModel
+        self.notifier = notifier
     }
 
     // MARK: - Derived state
@@ -88,6 +96,11 @@ final class EncryptionViewModel: ObservableObject {
         items.removeAll()
     }
 
+    func requestFileImport() {
+        guard !isProcessing else { return }
+        isFileImporterPresented = true
+    }
+
     // MARK: - Password
 
     /// Fills both fields with a fresh strong password and returns it so the view can copy it.
@@ -121,8 +134,52 @@ final class EncryptionViewModel: ObservableObject {
             runTask = nil
         }
 
+        let clock = ContinuousClock()
+        let startedAt = clock.now
+        let batch = pendingItems
+        let settings = makeSettings()
+
+        for item in batch {
+            if Task.isCancelled {
+                updateStatus(of: item.id, to: .cancelled)
+            } else {
+                await process(item, settings: settings)
+            }
+        }
+
+        if !items.contains(where: { $0.status == .pending }) {
+            confirmation = ""
+        }
+        let batchIDs = Set(batch.map(\.id))
+        notifier.batchDidFinish(BatchSummary(
+            items: items.filter { batchIDs.contains($0.id) },
+            duration: clock.now - startedAt
+        ))
+    }
+
+    private func process(_ item: FileItem, settings: ProcessingSettings) async {
+        updateStatus(of: item.id, to: .processing(progress: 0))
+        do {
+            let output = try await processor.process(
+                item.url,
+                operation: item.operation,
+                settings: settings,
+                progress: { [weak self] value in
+                    Task { @MainActor in self?.updateProgress(of: item.id, to: value) }
+                }
+            )
+            updateStatus(of: item.id, to: .completed(output: output))
+        } catch is CancellationError {
+            updateStatus(of: item.id, to: .cancelled)
+        } catch {
+            updateStatus(of: item.id, to: .failed(message: error.localizedDescription))
+        }
+    }
+
+    /// Snapshot of the password and preferences, taken once so a run is unaffected by later edits.
+    private func makeSettings() -> ProcessingSettings {
         let preferences = preferencesModel.preferences
-        let settings = ProcessingSettings(
+        return ProcessingSettings(
             password: password,
             outputDirectory: preferences.outputDirectory,
             encryptionOptions: EncryptionOptions(
@@ -131,31 +188,6 @@ final class EncryptionViewModel: ObservableObject {
             ),
             securityLevel: preferences.securityLevel
         )
-        for item in pendingItems {
-            if Task.isCancelled {
-                updateStatus(of: item.id, to: .cancelled)
-                continue
-            }
-            updateStatus(of: item.id, to: .processing(progress: 0))
-            do {
-                let output = try await processor.process(
-                    item.url,
-                    operation: item.operation,
-                    settings: settings,
-                    progress: { [weak self] value in
-                        Task { @MainActor in self?.updateProgress(of: item.id, to: value) }
-                    }
-                )
-                updateStatus(of: item.id, to: .completed(output: output))
-            } catch is CancellationError {
-                updateStatus(of: item.id, to: .cancelled)
-            } catch {
-                updateStatus(of: item.id, to: .failed(message: error.localizedDescription))
-            }
-        }
-        if !items.contains(where: { $0.status == .pending }) {
-            confirmation = ""
-        }
     }
 
     private func updateProgress(of id: FileItem.ID, to value: Double) {
