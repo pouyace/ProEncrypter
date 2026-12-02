@@ -6,6 +6,7 @@ struct ProEncrypterApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var preferences: PreferencesModel
     @StateObject private var viewModel: EncryptionViewModel
+    @StateObject private var previewModel = PreviewModel()
 
     /// Composition root: the one place where shared objects are created and wired together.
     init() {
@@ -16,7 +17,7 @@ struct ProEncrypterApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView(viewModel: viewModel)
+            ContentView(viewModel: viewModel, previewModel: previewModel)
                 .environmentObject(preferences)
                 .frame(minWidth: 580, minHeight: 680)
                 .onAppear {

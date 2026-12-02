@@ -3,6 +3,7 @@ import SwiftUI
 /// The single main window: drop files, choose a password, go.
 struct ContentView: View {
     @ObservedObject var viewModel: EncryptionViewModel
+    @ObservedObject var previewModel: PreviewModel
 
     var body: some View {
         ZStack {
@@ -18,7 +19,7 @@ struct ContentView: View {
                 )
 
                 if !viewModel.items.isEmpty {
-                    FileListView(viewModel: viewModel)
+                    FileListView(viewModel: viewModel, previewModel: previewModel)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
 
@@ -35,17 +36,17 @@ struct ContentView: View {
         ) { result in
             if case .success(let urls) = result { viewModel.add(urls) }
         }
-        .sheet(item: $viewModel.preview) { preview in
+        .sheet(item: $previewModel.preview) { preview in
             PreviewSheet(preview: preview)
         }
         .alert(
             "Can't preview this file",
             isPresented: Binding(
-                get: { viewModel.previewError != nil },
-                set: { if !$0 { viewModel.previewError = nil } }
+                get: { previewModel.errorMessage != nil },
+                set: { if !$0 { previewModel.errorMessage = nil } }
             ),
             actions: { Button("OK", role: .cancel) {} },
-            message: { Text(viewModel.previewError ?? "") }
+            message: { Text(previewModel.errorMessage ?? "") }
         )
     }
 }

@@ -15,7 +15,7 @@ password to get the original back.
 - Original file name is stored *inside* the encrypted payload; optional random output names
 - Tamper / truncation detection; wrong passwords are reported clearly
 - Never overwrites: output gets a unique name; failed runs leave no partial files
-- Password strength meter, confirmation field and one-click strong password generator
+- Password strength meter, confirmation field, Caps Lock warning and one-click strong password generator
 - Settings window (⌘,) with three security levels (PBKDF2 600k / 1.5M / 4M iterations)
 - Per-file progress, cancel at any time, reveal results in Finder
 - Preview encrypted photos and text right in the app — decrypted in memory only, never saved
@@ -68,7 +68,7 @@ Sources/
     ├── App/                 # @main entry point
     ├── Models/              # FileItem, FileCategory
     ├── Services/            # FileProcessing protocol → bridges UI and engine
-    ├── ViewModels/          # EncryptionViewModel (@MainActor)
+    ├── ViewModels/          # EncryptionViewModel, PreviewModel (@MainActor)
     └── Views/               # ContentView, DropZone, FileList, PasswordPanel, ActionBar, Theme
 ```
 

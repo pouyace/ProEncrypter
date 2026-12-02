@@ -4,6 +4,7 @@ import SwiftUI
 /// The queue of files and their individual progress.
 struct FileListView: View {
     @ObservedObject var viewModel: EncryptionViewModel
+    @ObservedObject var previewModel: PreviewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -44,10 +45,11 @@ struct FileListView: View {
     /// Pending encrypted files get a preview button; everything else gets none.
     private func previewAction(for item: FileItem) -> FileRowView.PreviewAction? {
         guard item.operation == .decrypt, item.status == .pending else { return nil }
+        let password = viewModel.password
         return FileRowView.PreviewAction(
-            isEnabled: viewModel.canPreview(item),
-            isLoading: viewModel.previewingItemID == item.id,
-            perform: { viewModel.showPreview(of: item) }
+            isEnabled: !viewModel.isProcessing && previewModel.canPreview(item, password: password),
+            isLoading: previewModel.loadingItemID == item.id,
+            perform: { previewModel.show(item, password: password) }
         )
     }
 }

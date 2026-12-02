@@ -7,6 +7,7 @@ struct PasswordPanel: View {
     @ObservedObject var viewModel: EncryptionViewModel
     @State private var isRevealed = false
     @State private var showsCopiedNotice = false
+    @State private var isCapsLockOn = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -34,6 +35,13 @@ struct PasswordPanel: View {
 
             PasswordField(title: "Password", text: $viewModel.password, isRevealed: $isRevealed)
 
+            if isCapsLockOn {
+                Label("Caps Lock is on", systemImage: "capslock.fill")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.orange)
+                    .transition(.opacity)
+            }
+
             if viewModel.requiresConfirmation {
                 PasswordField(title: "Confirm password", text: $viewModel.confirmation, isRevealed: $isRevealed)
                 if viewModel.showsMismatchWarning {
@@ -53,6 +61,8 @@ struct PasswordPanel: View {
         .card()
         .animation(.easeOut(duration: 0.2), value: viewModel.requiresConfirmation)
         .animation(.easeOut(duration: 0.2), value: showsCopiedNotice)
+        .animation(.easeOut(duration: 0.15), value: isCapsLockOn)
+        .trackingCapsLock($isCapsLockOn)
     }
 
     private func generatePassword() {

@@ -6,7 +6,6 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Split preview state out of `EncryptionViewModel` (now ~260 lines) into its own model
 - [ ] Encrypt multiple files into one archive
 - [ ] Store password in Keychain (optional, per-file)
 - [ ] Localisation (English / فارسی)
@@ -29,6 +28,7 @@ architecture review in the log at the bottom.
 - [x] Menu bar: File › Add Files… (⌘O); Encryption › Start (⌘↩), Cancel (⌘.), Clear Finished (⌘K)
 - [x] Sound after runs longer than 3 s; system notification when the app is in the background
 - [x] Preview encrypted images/text in memory (👁 on the row) — nothing is written to disk
+- [x] Caps Lock warning under the password field
 
 ## Review log
 
@@ -110,3 +110,13 @@ architecture review in the log at the bottom.
 - Row API: replaced what would have been three loose parameters with a `PreviewAction` value.
 - Debt noted: `EncryptionViewModel` is growing (queue + password + run + preview). Added a
   backlog item to extract preview state next.
+
+### Iteration 9 — paying down view-model debt
+- Extracted `PreviewModel` (preview sheet, loading row, error) from `EncryptionViewModel`. The main
+  VM is back to one job — queue + password + run — and drops a dependency (`FilePreviewing`).
+- The two models stay decoupled: `PreviewModel.show(_:password:)` receives the password as an
+  argument instead of holding a reference to the main VM; the view composes them
+  (`isProcessing && canPreview`). Created at the composition root like the other models.
+- Preview tests moved to `PreviewModelTests`, plus a new "one preview at a time" test.
+- Caps Lock detection is a reusable `trackingCapsLock(_:)` modifier that removes its event
+  monitor on disappear (no leaked monitors when the window closes).
