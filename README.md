@@ -9,6 +9,7 @@ password to get the original back.
 
 - Drag & drop or browse for any number of files — or whole folders (recursive)
 - Automatic detection: plain files are encrypted, `.pxenc` files are decrypted
+- Finder integration: `.pxenc` files get a lock icon and open in ProEncrypter; drop anything on the Dock icon
 - AES-256-GCM authenticated encryption, PBKDF2-SHA256 (600k iterations) key derivation
 - Streams in 1 MiB chunks — multi-gigabyte movies use almost no memory
 - Original file name is stored *inside* the encrypted payload; optional random output names
@@ -35,6 +36,12 @@ Build a double-clickable app bundle into `build/ProEncrypter.app`:
 
 ```bash
 scripts/build-app.sh
+```
+
+Regenerate the icons after editing `Resources/Icons/*.svg` (needs Node + Playwright):
+
+```bash
+node scripts/render-icons.js
 ```
 
 Run the tests:

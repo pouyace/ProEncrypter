@@ -8,6 +8,8 @@
     <string>ProEncrypter</string>
     <key>CFBundleExecutable</key>
     <string>ProEncrypter</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.proencrypter.app</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -28,5 +30,62 @@
     <true/>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
+
+    <!-- Declares the .pxenc file type so Finder shows our icon and opens ProEncrypter on double-click. -->
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.proencrypter.pxenc</string>
+            <key>UTTypeDescription</key>
+            <string>ProEncrypter Encrypted File</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+            </array>
+            <key>UTTypeIconFile</key>
+            <string>DocumentIcon</string>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>pxenc</string>
+                </array>
+            </dict>
+        </dict>
+    </array>
+
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <!-- Owner of .pxenc files. -->
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>ProEncrypter Encrypted File</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>CFBundleTypeIconFile</key>
+            <string>DocumentIcon</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>com.proencrypter.pxenc</string>
+            </array>
+        </dict>
+        <!-- Any other file or folder: enables "Open With" and dropping onto the Dock icon. -->
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Any File</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>public.item</string>
+                <string>public.folder</string>
+            </array>
+        </dict>
+    </array>
 </dict>
 </plist>

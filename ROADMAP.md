@@ -6,14 +6,12 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Register `.pxenc` document type + app icon so Finder shows a lock icon and opens the app
-- [ ] Open-with / drop on Dock icon support
+- [ ] View-model unit tests with a fake `FileProcessing` (+ `FileOpenQueue` tests)
 - [ ] Menu bar commands (Add Files ⌘O, Start ⌘↩, Cancel ⌘.)
 - [ ] Notifications + sound when a long batch finishes
 - [ ] Encrypt multiple files into one archive
 - [ ] Store password in Keychain (optional, per-file)
 - [ ] Quick Look-style preview of decrypted image/text in memory (no file written)
-- [ ] View-model unit tests with a fake `FileProcessing`
 - [ ] Localisation (English / فارسی)
 
 ## Done
@@ -28,6 +26,8 @@ architecture review in the log at the bottom.
 - [x] Remember output folder and options between launches (password never stored)
 - [x] Settings window (⌘,): security level (Standard / High / Maximum) and default options
 - [x] Generate strong password (no look-alike characters) + copy to clipboard
+- [x] App icon + `.pxenc` document icon; exported UTI so Finder recognises and opens `.pxenc` files
+- [x] Double-click `.pxenc`, "Open With", or drop anything on the Dock icon to queue it
 
 ## Review log
 
@@ -68,3 +68,12 @@ architecture review in the log at the bottom.
   `EncryptionOptionToggles` into `Views/Components`.
 - `PasswordGenerator` is generic over `RandomNumberGenerator` (testable), guarantees every
   character class and avoids ambiguous glyphs. Clipboard access stays in the view (AppKit).
+
+### Iteration 5 — app icon, document type, open-from-Finder
+- Icons are kept as SVG sources (`Resources/Icons`) with a small render script; `build-app.sh`
+  produces `.icns` via `sips`/`iconutil`, so artwork is diffable and reproducible.
+- Info.plist exports the `com.proencrypter.pxenc` UTI (Owner rank) and registers `public.item`
+  at Alternate rank — ProEncrypter appears in "Open With" without hijacking other file types.
+- Files can arrive before any window exists (cold launch by double-click). Rather than a global
+  singleton, `AppDelegate` owns a tiny `FileOpenQueue` that buffers until the window attaches a
+  handler — explicit, single-responsibility, and the view model stays unaware of AppKit.

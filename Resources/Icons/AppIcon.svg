@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6C5CF8"/>
+      <stop offset="1" stop-color="#C052F2"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.28"/>
+      <stop offset="0.5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#ECE6FF"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity="0.22"/>
+    </filter>
+    <filter id="glyph" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#2A1270" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)" filter="url(#shadow)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#shine)"/>
+  <!-- shield -->
+  <path d="M512 232 L742 318 V500 C742 652 640 760 512 806 C384 760 282 652 282 500 V318 Z"
+        fill="url(#shield)" filter="url(#glyph)"/>
+  <!-- lock -->
+  <path d="M448 498 V448 A64 64 0 0 1 576 448 V498" fill="none" stroke="#7A4FF0" stroke-width="34" stroke-linecap="round"/>
+  <rect x="412" y="490" width="200" height="164" rx="34" fill="#7A4FF0"/>
+  <circle cx="512" cy="558" r="22" fill="#fff"/>
+  <rect x="502" y="566" width="20" height="46" rx="10" fill="#fff"/>
+</svg>
