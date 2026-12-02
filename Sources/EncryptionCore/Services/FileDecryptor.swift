@@ -1,9 +1,13 @@
 import Foundation
 
-/// Restores the original file from a `.pxenc` container.
-public struct FileDecryptor: Sendable {
-    private static let maximumMetadataLength = 64 * 1024
+/// What a successful verification learned about an encrypted file.
+public struct VerifiedFileInfo: Equatable, Sendable {
+    public let originalFileName: String
+    public let originalByteCount: UInt64
+}
 
+/// Restores (or just verifies) the original file from a `.pxenc` container.
+public struct FileDecryptor: Sendable {
     private let keyDeriver: KeyDeriving
 
     public init(keyDeriver: KeyDeriving = PBKDF2KeyDeriver()) {
@@ -19,46 +23,75 @@ public struct FileDecryptor: Sendable {
         password: String,
         progress: ProgressHandler? = nil
     ) throws -> URL {
+        let container = try OpenedContainer(source: source, password: password, keyDeriver: keyDeriver)
+        defer { container.close() }
+
+        let fileName = try container.metadata.sanitizedFileName()
+        return try AtomicFileWriter.write(toDirectory: directory, preferredName: fileName) { output in
+            try container.streamPlaintext(progress: progress) { try output.write(contentsOf: $0) }
+        }
+    }
+
+    /// Checks that `password` is correct and every byte of `source` is intact, without writing anything.
+    @discardableResult
+    public func verify(
+        fileAt source: URL,
+        password: String,
+        progress: ProgressHandler? = nil
+    ) throws -> VerifiedFileInfo {
+        let container = try OpenedContainer(source: source, password: password, keyDeriver: keyDeriver)
+        defer { container.close() }
+
+        try container.streamPlaintext(progress: progress) { _ in }
+        return VerifiedFileInfo(
+            originalFileName: container.metadata.originalFileName,
+            originalByteCount: container.metadata.originalByteCount
+        )
+    }
+}
+
+// MARK: - Reading a container
+
+/// An encrypted file whose header and metadata have been read and authenticated,
+/// positioned at the first data record.
+private struct OpenedContainer {
+    private static let maximumMetadataLength = 64 * 1024
+
+    let metadata: FileMetadata
+    private let input: FileHandle
+    private let cipher: RecordCipher
+    private let maximumRecordLength: Int
+
+    init(source: URL, password: String, keyDeriver: KeyDeriving) throws {
         guard !password.isEmpty else { throw EncryptionError.emptyPassword }
 
         let input = try FileHandle(forReadingFrom: source)
-        defer { try? input.close() }
+        do {
+            let header = try EncryptedFileHeader(parsing: try input.readExactly(EncryptedFileHeader.serializedLength))
+            let key = try keyDeriver.deriveKey(from: password, parameters: header.keyDerivation)
+            let cipher = RecordCipher(key: key, header: header)
 
-        let header = try EncryptedFileHeader(parsing: try input.readExactly(EncryptedFileHeader.serializedLength))
-        let key = try keyDeriver.deriveKey(from: password, parameters: header.keyDerivation)
-        let cipher = RecordCipher(key: key, header: header)
-
-        let metadata = try readMetadata(from: input, cipher: cipher)
-        let fileName = try metadata.sanitizedFileName()
-
-        return try AtomicFileWriter.write(toDirectory: directory, preferredName: fileName) { output in
-            try streamChunks(
-                from: input,
-                to: output,
-                cipher: cipher,
-                maximumRecordLength: Int(header.chunkSize) + RecordCipher.tagLength,
-                expectedBytes: metadata.originalByteCount,
-                progress: progress
-            )
+            guard let record = try RecordIO.read(from: input, maximumLength: Self.maximumMetadataLength),
+                  record.kind == .metadata else {
+                throw EncryptionError.corruptedFile
+            }
+            self.metadata = try FileMetadata.decode(from: try cipher.open(record.sealed, kind: .metadata, index: 0))
+            self.input = input
+            self.cipher = cipher
+            self.maximumRecordLength = Int(header.chunkSize) + RecordCipher.tagLength
+        } catch {
+            try? input.close()
+            throw error
         }
     }
 
-    private func readMetadata(from input: FileHandle, cipher: RecordCipher) throws -> FileMetadata {
-        guard let record = try RecordIO.read(from: input, maximumLength: Self.maximumMetadataLength),
-              record.kind == .metadata else {
-            throw EncryptionError.corruptedFile
-        }
-        return try FileMetadata.decode(from: try cipher.open(record.sealed, kind: .metadata, index: 0))
+    func close() {
+        try? input.close()
     }
 
-    private func streamChunks(
-        from input: FileHandle,
-        to output: FileHandle,
-        cipher: RecordCipher,
-        maximumRecordLength: Int,
-        expectedBytes: UInt64,
-        progress: ProgressHandler?
-    ) throws {
+    /// Authenticates and decrypts every data record in order, handing plaintext to `sink`.
+    func streamPlaintext(progress: ProgressHandler?, sink: (Data) throws -> Void) throws {
+        let expectedBytes = metadata.originalByteCount
         var index: UInt64 = 1
         var processed: UInt64 = 0
 
@@ -71,7 +104,7 @@ public struct FileDecryptor: Sendable {
                 throw EncryptionError.corruptedFile
             }
             let plaintext = try cipher.open(record.sealed, kind: record.kind, index: index)
-            try output.write(contentsOf: plaintext)
+            try sink(plaintext)
 
             processed += UInt64(plaintext.count)
             progress?(expectedBytes == 0 ? 1 : min(1, Double(processed) / Double(expectedBytes)))

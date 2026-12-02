@@ -1,43 +1,14 @@
 import AppKit
 import SwiftUI
 
-/// Output location picker and the primary Start / Cancel button.
+/// Output location, encryption options and the primary Start / Cancel button.
 struct ActionBar: View {
     @ObservedObject var viewModel: EncryptionViewModel
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: "folder.fill")
-                    .foregroundStyle(.secondary)
-                Text("Save to:")
-                    .foregroundStyle(.secondary)
-                Text(viewModel.outputDirectory?.lastPathComponent ?? "Same folder as original")
-                    .fontWeight(.medium)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Spacer()
-                if viewModel.outputDirectory != nil {
-                    Button("Reset") { viewModel.outputDirectory = nil }
-                        .buttonStyle(.borderless)
-                }
-                Button("Choose…", action: chooseOutputDirectory)
-                    .buttonStyle(.borderless)
-            }
-            .font(.callout)
-            .disabled(viewModel.isProcessing)
-
-            HStack {
-                Toggle(isOn: $viewModel.hidesFileNames) {
-                    Label("Hide file names", systemImage: "eye.slash")
-                }
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .help("Encrypted files get a random name. The real name is restored when decrypting.")
-                Spacer()
-            }
-            .font(.callout)
-            .disabled(viewModel.isProcessing)
+            OptionsRow(preferences: $viewModel.preferences)
+                .disabled(viewModel.isProcessing)
 
             if viewModel.isProcessing {
                 HStack(spacing: 12) {
@@ -55,6 +26,51 @@ struct ActionBar: View {
             }
         }
     }
+}
+
+/// Where to save, plus the per-run encryption switches. Bound to persisted preferences.
+private struct OptionsRow: View {
+    @Binding var preferences: Preferences
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "folder.fill")
+                    .foregroundStyle(.secondary)
+                Text("Save to:")
+                    .foregroundStyle(.secondary)
+                Text(preferences.outputDirectory?.lastPathComponent ?? "Same folder as original")
+                    .fontWeight(.medium)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(preferences.outputDirectory?.path ?? "")
+                Spacer()
+                if preferences.outputDirectory != nil {
+                    Button("Reset") { preferences.outputDirectory = nil }
+                        .buttonStyle(.borderless)
+                }
+                Button("Choose…", action: chooseOutputDirectory)
+                    .buttonStyle(.borderless)
+            }
+
+            HStack(spacing: 18) {
+                Toggle(isOn: $preferences.hidesFileNames) {
+                    Label("Hide file names", systemImage: "eye.slash")
+                }
+                .help("Encrypted files get a random name. The real name is restored when decrypting.")
+
+                Toggle(isOn: $preferences.removesOriginals) {
+                    Label("Move originals to Trash", systemImage: "trash")
+                }
+                .help("After encrypting, the new file is verified with your password; only then is the original moved to the Trash.")
+
+                Spacer()
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+        }
+        .font(.callout)
+    }
 
     private func chooseOutputDirectory() {
         let panel = NSOpenPanel()
@@ -63,7 +79,7 @@ struct ActionBar: View {
         panel.canCreateDirectories = true
         panel.prompt = "Choose"
         if panel.runModal() == .OK {
-            viewModel.outputDirectory = panel.url
+            preferences.outputDirectory = panel.url
         }
     }
 }

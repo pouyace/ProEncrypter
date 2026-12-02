@@ -23,12 +23,10 @@ protocol FileProcessing: Sendable {
 }
 
 struct FileProcessingService: FileProcessing {
-    private let encryptor: FileEncryptor
-    private let decryptor: FileDecryptor
+    private let workflow: EncryptionWorkflow
 
-    init(encryptor: FileEncryptor = FileEncryptor(), decryptor: FileDecryptor = FileDecryptor()) {
-        self.encryptor = encryptor
-        self.decryptor = decryptor
+    init(workflow: EncryptionWorkflow = EncryptionWorkflow()) {
+        self.workflow = workflow
     }
 
     func expandSelection(_ urls: [URL]) -> [URL] {
@@ -46,14 +44,13 @@ struct FileProcessingService: FileProcessing {
         progress: @escaping ProgressHandler
     ) async throws -> URL {
         let directory = settings.outputDirectory ?? url.deletingLastPathComponent()
-        let encryptor = encryptor
-        let decryptor = decryptor
+        let workflow = workflow
 
         // Heavy, blocking work runs off the main actor; cancellation is forwarded.
         let work = Task.detached(priority: .userInitiated) { () throws -> URL in
             switch operation {
             case .encrypt:
-                return try encryptor.encrypt(
+                return try workflow.encrypt(
                     fileAt: url,
                     into: directory,
                     password: settings.password,
@@ -61,7 +58,7 @@ struct FileProcessingService: FileProcessing {
                     progress: progress
                 )
             case .decrypt:
-                return try decryptor.decrypt(
+                return try workflow.decrypt(
                     fileAt: url,
                     into: directory,
                     password: settings.password,

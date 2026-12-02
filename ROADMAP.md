@@ -6,8 +6,6 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] "Delete original after encrypting" option (secure: only after successful verify)
-- [ ] Remember settings (output folder, options) with `@AppStorage`
 - [ ] Settings window (⌘,): security level (iterations), chunk size, defaults
 - [ ] Register `.pxenc` document type + app icon so Finder shows a lock icon and opens the app
 - [ ] Open-with / drop on Dock icon support
@@ -16,7 +14,6 @@ architecture review in the log at the bottom.
 - [ ] Notifications + sound when a long batch finishes
 - [ ] Encrypt multiple files into one archive
 - [ ] Store password in Keychain (optional, per-file)
-- [ ] Verify mode: check password/integrity without writing output
 - [ ] Quick Look-style preview of decrypted image/text in memory (no file written)
 - [ ] View-model unit tests with a fake `FileProcessing`
 - [ ] Localisation (English / فارسی)
@@ -28,6 +25,9 @@ architecture review in the log at the bottom.
 - [x] CI on macOS runners (build, test, package `.app`)
 - [x] Folder support: drop/browse folders, files collected recursively (hidden files & packages skipped)
 - [x] "Hide file names" option: random output name, real name restored on decrypt
+- [x] Verify API: authenticate password + every byte without writing output (`FileDecryptor.verify`)
+- [x] "Move originals to Trash" option — only after the encrypted copy verifies
+- [x] Remember output folder and options between launches (password never stored)
 
 ## Review log
 
@@ -44,3 +44,15 @@ architecture review in the log at the bottom.
 - Replaced the growing `process(password:outputDirectory:…)` parameter list with a
   `ProcessingSettings` value (Introduce Parameter Object) — new options no longer change the protocol.
 - `EncryptionOptions` is a separate type from `CryptoConfiguration`: per-run user choices vs. engine tuning.
+
+### Iteration 3 — verify, trash originals, remembered settings
+- `FileDecryptor` had decrypt-specific streaming; extracted a private `OpenedContainer` (header →
+  key → authenticated metadata) with a `streamPlaintext(sink:)` so `decrypt` and `verify` share
+  one code path instead of duplicating the record loop.
+- New `EncryptionWorkflow` use-case layer composes encryptor + decryptor + `OriginalFileDisposing`.
+  Keeps `FileEncryptor` single-purpose; disposal is injected so tests never touch the real Trash.
+- Safety ordering: encrypt → verify → trash. A copy that fails verification is deleted and the
+  original stays put. Trash (not delete) keeps mistakes recoverable.
+- View model: the three loose option properties became one `Preferences` value persisted by
+  `PreferencesStore` (UserDefaults behind a small struct, so it can be swapped in tests).
+  Options UI split into a private `OptionsRow` bound to `$viewModel.preferences`.

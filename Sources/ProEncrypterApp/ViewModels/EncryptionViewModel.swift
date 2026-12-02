@@ -8,16 +8,19 @@ final class EncryptionViewModel: ObservableObject {
     @Published private(set) var isProcessing = false
     @Published var password = ""
     @Published var confirmation = ""
-    /// `nil` means "save next to the original file".
-    @Published var outputDirectory: URL?
-    /// Encrypted files get random names so the name itself reveals nothing.
-    @Published var hidesFileNames = false
+    /// Output folder and options; saved automatically whenever they change.
+    @Published var preferences: Preferences {
+        didSet { preferencesStore.save(preferences) }
+    }
 
     private let processor: FileProcessing
+    private let preferencesStore: PreferencesStore
     private var runTask: Task<Void, Never>?
 
-    init(processor: FileProcessing = FileProcessingService()) {
+    init(processor: FileProcessing = FileProcessingService(), preferencesStore: PreferencesStore = PreferencesStore()) {
         self.processor = processor
+        self.preferencesStore = preferencesStore
+        self.preferences = preferencesStore.load()
     }
 
     // MARK: - Derived state
@@ -110,8 +113,11 @@ final class EncryptionViewModel: ObservableObject {
 
         let settings = ProcessingSettings(
             password: password,
-            outputDirectory: outputDirectory,
-            encryptionOptions: EncryptionOptions(hidesFileName: hidesFileNames)
+            outputDirectory: preferences.outputDirectory,
+            encryptionOptions: EncryptionOptions(
+                hidesFileName: preferences.hidesFileNames,
+                removesOriginal: preferences.removesOriginals
+            )
         )
         for item in pendingItems {
             if Task.isCancelled {

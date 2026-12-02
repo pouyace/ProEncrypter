@@ -16,7 +16,8 @@ password to get the original back.
 - Never overwrites: output gets a unique name; failed runs leave no partial files
 - Password strength meter and confirmation field
 - Per-file progress, cancel at any time, reveal results in Finder
-- Choose an output folder or save next to the original
+- Choose an output folder or save next to the original — remembered between launches
+- Optional "Move originals to Trash", only after the encrypted copy is verified with your password
 
 ## Requirements
 

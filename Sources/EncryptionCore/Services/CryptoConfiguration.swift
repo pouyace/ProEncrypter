@@ -28,9 +28,13 @@ public struct EncryptionOptions: Equatable, Sendable {
     /// Give the output a random name so not even the file name leaks what it contains.
     /// The real name is still restored on decryption.
     public var hidesFileName: Bool
+    /// After encrypting, re-read the result with the password and, only if it verifies,
+    /// move the original to the Trash.
+    public var removesOriginal: Bool
 
-    public init(hidesFileName: Bool = false) {
+    public init(hidesFileName: Bool = false, removesOriginal: Bool = false) {
         self.hidesFileName = hidesFileName
+        self.removesOriginal = removesOriginal
     }
 }
 
