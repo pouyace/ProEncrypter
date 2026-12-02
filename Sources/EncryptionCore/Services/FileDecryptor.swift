@@ -41,6 +41,15 @@ public struct FileDecryptor: Sendable {
         defer { container.close() }
 
         let fileName = try container.metadata.sanitizedFileName()
+        if BundleArchive.isBundleName(fileName) {
+            // Archives become a folder of files, extracted while decrypting.
+            let folderName = (fileName as NSString).deletingPathExtension
+            return try AtomicDirectoryWriter.write(toDirectory: directory, preferredName: folderName) { folder in
+                let extractor = BundleExtractor(directory: folder)
+                try container.streamPlaintext(progress: progress) { try extractor.consume($0) }
+                try extractor.finish()
+            }
+        }
         return try AtomicFileWriter.write(toDirectory: directory, preferredName: fileName) { output in
             try container.streamPlaintext(progress: progress) { try output.write(contentsOf: $0) }
         }

@@ -8,6 +8,7 @@ password to get the original back.
 ## Features
 
 - Drag & drop or browse for any number of files — or whole folders (recursive)
+- Optionally combine many files into **one** encrypted archive (streamed, never staged unencrypted)
 - Automatic detection: plain files are encrypted, `.pxenc` files are decrypted
 - Finder integration: `.pxenc` files get a lock icon and open in ProEncrypter; drop anything on the Dock icon
 - AES-256-GCM authenticated encryption, PBKDF2-SHA256 (600k iterations) key derivation
@@ -83,6 +84,9 @@ Sources/
 | Header (35 bytes, clear) | `PXENC` magic, version, KDF id, iterations, 16-byte salt, 4-byte nonce prefix, chunk size |
 | Record 0 | encrypted JSON metadata (original file name and size) |
 | Records 1…n | encrypted file chunks; the last one is marked *final* |
+
+Archives use the same container; the plaintext is a small bundle stream
+(`PXBNDL`, entry count, then name/size/bytes per file) and the inner name ends in `.pxbundle`.
 
 Each record is `kind (1) | length (4) | AES-GCM ciphertext + 16-byte tag`. The nonce is
 `prefix ‖ record index`, and the authenticated data is `header ‖ kind ‖ index`, so records

@@ -105,6 +105,7 @@ final class PreferencesStoreTests: XCTestCase {
             outputDirectory: folder,
             hidesFileNames: true,
             removesOriginals: true,
+            combinesIntoArchive: true,
             securityLevel: .maximum
         )
         store.save(saved)
@@ -112,6 +113,7 @@ final class PreferencesStoreTests: XCTestCase {
         let loaded = store.load()
         XCTAssertEqual(loaded.hidesFileNames, true)
         XCTAssertEqual(loaded.removesOriginals, true)
+        XCTAssertEqual(loaded.combinesIntoArchive, true)
         XCTAssertEqual(loaded.securityLevel, .maximum)
         XCTAssertEqual(loaded.outputDirectory?.standardizedFileURL.path, folder.standardizedFileURL.path)
     }

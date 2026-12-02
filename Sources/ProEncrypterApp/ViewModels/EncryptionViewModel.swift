@@ -49,8 +49,10 @@ final class EncryptionViewModel: ObservableObject {
         let pending = pendingItems
         let encryptCount = pending.filter { $0.operation == .encrypt }.count
         let decryptCount = pending.count - encryptCount
+        let archives = preferencesModel.preferences.combinesIntoArchive && encryptCount >= 2
         switch (encryptCount, decryptCount) {
         case (0, 0): return "Add files to begin"
+        case (_, 0) where archives: return "Encrypt \(Self.fileCount(encryptCount)) into One Archive"
         case (_, 0): return "Encrypt \(Self.fileCount(encryptCount))"
         case (0, _): return "Decrypt \(Self.fileCount(decryptCount))"
         default: return "Process \(Self.fileCount(pending.count))"
@@ -138,12 +140,21 @@ final class EncryptionViewModel: ObservableObject {
         let startedAt = clock.now
         let batch = pendingItems
         let settings = makeSettings()
+        let plan = Self.plan(batch, combiningIntoArchive: preferencesModel.preferences.combinesIntoArchive)
 
-        for item in batch {
+        if !plan.archived.isEmpty {
+            let urls = plan.archived.map(\.url)
+            await run(plan.archived.map(\.id)) { [processor] progress in
+                try await processor.encryptArchive(urls, named: Self.archiveName(), settings: settings, progress: progress)
+            }
+        }
+        for item in plan.individual {
             if Task.isCancelled {
                 updateStatus(of: item.id, to: .cancelled)
-            } else {
-                await process(item, settings: settings)
+                continue
+            }
+            await run([item.id]) { [processor] progress in
+                try await processor.process(item.url, operation: item.operation, settings: settings, progress: progress)
             }
         }
 
@@ -157,23 +168,35 @@ final class EncryptionViewModel: ObservableObject {
         ))
     }
 
-    private func process(_ item: FileItem, settings: ProcessingSettings) async {
-        updateStatus(of: item.id, to: .processing(progress: 0))
-        do {
-            let output = try await processor.process(
-                item.url,
-                operation: item.operation,
-                settings: settings,
-                progress: { [weak self] value in
-                    Task { @MainActor in self?.updateProgress(of: item.id, to: value) }
-                }
-            )
-            updateStatus(of: item.id, to: .completed(output: output))
-        } catch is CancellationError {
-            updateStatus(of: item.id, to: .cancelled)
-        } catch {
-            updateStatus(of: item.id, to: .failed(message: error.localizedDescription))
+    /// Which items go into a shared archive and which are processed one by one.
+    static func plan(_ batch: [FileItem], combiningIntoArchive: Bool) -> (archived: [FileItem], individual: [FileItem]) {
+        let encryptions = batch.filter { $0.operation == .encrypt }
+        // A one-file "archive" would only add a folder around it on decryption.
+        guard combiningIntoArchive, encryptions.count >= 2 else { return ([], batch) }
+        return (encryptions, batch.filter { $0.operation == .decrypt })
+    }
+
+    /// Runs one unit of work that produces a single output for `ids`, keeping their status in sync.
+    private func run(_ ids: [FileItem.ID], work: (@escaping ProgressHandler) async throws -> URL) async {
+        ids.forEach { updateStatus(of: $0, to: .processing(progress: 0)) }
+        let progress: ProgressHandler = { [weak self] value in
+            Task { @MainActor in ids.forEach { self?.updateProgress(of: $0, to: value) } }
         }
+        let outcome: FileItem.Status
+        do {
+            outcome = .completed(output: try await work(progress))
+        } catch is CancellationError {
+            outcome = .cancelled
+        } catch {
+            outcome = .failed(message: error.localizedDescription)
+        }
+        ids.forEach { updateStatus(of: $0, to: outcome) }
+    }
+
+    private static func archiveName(date: Date = Date()) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH.mm"
+        return "Encrypted Files \(formatter.string(from: date))"
     }
 
     /// Snapshot of the password and preferences, taken once so a run is unaffected by later edits.

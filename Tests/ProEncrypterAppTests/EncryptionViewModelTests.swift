@@ -127,6 +127,35 @@ final class EncryptionViewModelTests: XCTestCase {
         XCTAssertEqual([last.encrypted, last.decrypted], [1, 0])
     }
 
+    // MARK: - Archive mode
+
+    func testArchiveModeEncryptsAllPlainFilesTogetherAndDecryptsOthersIndividually() async {
+        preferences.preferences.combinesIntoArchive = true
+        viewModel.add([photo, movie, locked])
+        viewModel.generatePassword()
+
+        await viewModel.start()?.value
+
+        XCTAssertEqual(processor.archivedBatches, [[photo, movie]])
+        XCTAssertEqual(viewModel.items[0].status, .completed(output: FakeFileProcessor.archiveOutput))
+        XCTAssertEqual(viewModel.items[1].status, .completed(output: FakeFileProcessor.archiveOutput))
+        XCTAssertEqual(viewModel.items[2].status, .completed(output: FakeFileProcessor.output(for: locked)))
+        XCTAssertEqual(processor.receivedSettings.count, 1, "Only the encrypted file went through single processing")
+    }
+
+    func testSingleFileIsNeverWrappedInAnArchive() {
+        let item = FileItem(url: photo, operation: .encrypt, byteCount: 1)
+        let plan = EncryptionViewModel.plan([item], combiningIntoArchive: true)
+        XCTAssertTrue(plan.archived.isEmpty)
+        XCTAssertEqual(plan.individual.map(\.url), [photo])
+    }
+
+    func testArchiveTitle() {
+        preferences.preferences.combinesIntoArchive = true
+        viewModel.add([photo, movie])
+        XCTAssertEqual(viewModel.actionTitle, "Encrypt 2 Files into One Archive")
+    }
+
     func testFileImportRequestOpensPicker() {
         viewModel.requestFileImport()
         XCTAssertTrue(viewModel.isFileImporterPresented)
@@ -225,6 +254,21 @@ final class FakeFileProcessor: FileProcessing, @unchecked Sendable {
         progress(1)
         if shouldFail { throw EncryptionError.wrongPassword }
         return Self.output(for: url)
+    }
+
+    static let archiveOutput = URL(fileURLWithPath: "/tmp/archive.pxbundle.pxenc")
+    private var _archivedBatches: [[URL]] = []
+    var archivedBatches: [[URL]] { locked { _archivedBatches } }
+
+    func encryptArchive(
+        _ urls: [URL],
+        named name: String,
+        settings: ProcessingSettings,
+        progress: @escaping ProgressHandler
+    ) async throws -> URL {
+        locked { _archivedBatches.append(urls) }
+        progress(1)
+        return Self.archiveOutput
     }
 
     private func locked<T>(_ body: () -> T) -> T {

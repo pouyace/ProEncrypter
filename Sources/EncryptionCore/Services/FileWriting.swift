@@ -33,6 +33,29 @@ enum AtomicFileWriter {
     }
 }
 
+/// The folder counterpart of `AtomicFileWriter`: fills a hidden staging folder and renames it
+/// into place only when `body` succeeds.
+enum AtomicDirectoryWriter {
+    static func write(
+        toDirectory directory: URL,
+        preferredName: String,
+        fileManager: FileManager = .default,
+        body: (URL) throws -> Void
+    ) throws -> URL {
+        let staging = directory.appendingPathComponent(".\(UUID().uuidString).partial", isDirectory: true)
+        try fileManager.createDirectory(at: staging, withIntermediateDirectories: false)
+        do {
+            try body(staging)
+            let destination = UniqueFileNamer.availableURL(in: directory, preferredName: preferredName, fileManager: fileManager)
+            try fileManager.moveItem(at: staging, to: destination)
+            return destination
+        } catch {
+            try? fileManager.removeItem(at: staging)
+            throw error
+        }
+    }
+}
+
 /// Finds a name that does not collide with an existing file: `photo.jpg`, `photo 2.jpg`, `photo 3.jpg`…
 public enum UniqueFileNamer {
     public static func availableURL(in directory: URL, preferredName: String, fileManager: FileManager = .default) -> URL {

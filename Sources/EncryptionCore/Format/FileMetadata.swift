@@ -20,11 +20,6 @@ struct FileMetadata: Codable, Equatable {
 
     /// The original name reduced to a single, safe path component.
     func sanitizedFileName() throws -> String {
-        let candidate = (originalFileName as NSString).lastPathComponent
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !candidate.isEmpty, candidate != ".", candidate != "..", !candidate.contains("/") else {
-            throw EncryptionError.invalidFileName
-        }
-        return candidate
+        try FileNameSanitizer.sanitize(originalFileName)
     }
 }

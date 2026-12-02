@@ -38,7 +38,7 @@ struct OutputFolderRow: View {
     }
 }
 
-/// The two encryption switches, laid out by the caller.
+/// The encryption switches, laid out by the caller.
 struct EncryptionOptionToggles: View {
     @Binding var preferences: Preferences
 
@@ -52,5 +52,10 @@ struct EncryptionOptionToggles: View {
             Label("Move originals to Trash", systemImage: "trash")
         }
         .help("After encrypting, the new file is verified with your password; only then is the original moved to the Trash.")
+
+        Toggle(isOn: $preferences.combinesIntoArchive) {
+            Label("One archive", systemImage: "archivebox")
+        }
+        .help("Encrypt all selected files into a single .pxenc archive. Decrypting it recreates them in a folder.")
     }
 }

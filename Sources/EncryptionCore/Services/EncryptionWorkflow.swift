@@ -41,26 +41,51 @@ public struct EncryptionWorkflow: Sendable {
         options: EncryptionOptions = EncryptionOptions(),
         progress: ProgressHandler? = nil
     ) throws -> URL {
-        guard options.removesOriginal else {
-            return try encryptor.encrypt(fileAt: source, into: directory, password: password, options: options, progress: progress)
+        try encryptVerifyingIfNeeded(originals: [source], password: password, options: options, progress: progress) {
+            try encryptor.encrypt(fileAt: source, into: directory, password: password, options: options, progress: $0)
         }
+    }
+
+    /// Packs `files` into one encrypted archive. With `options.removesOriginal`, every original is
+    /// moved to the Trash only after the archive verifies.
+    @discardableResult
+    public func encryptBundle(
+        files: [URL],
+        named name: String,
+        into directory: URL,
+        password: String,
+        options: EncryptionOptions = EncryptionOptions(),
+        progress: ProgressHandler? = nil
+    ) throws -> URL {
+        try encryptVerifyingIfNeeded(originals: files, password: password, options: options, progress: progress) {
+            try encryptor.encryptBundle(
+                files: files, named: name, into: directory, password: password, options: options, progress: $0
+            )
+        }
+    }
+
+    /// Runs `encrypt`; when originals should be removed, first proves the output decrypts.
+    private func encryptVerifyingIfNeeded(
+        originals: [URL],
+        password: String,
+        options: EncryptionOptions,
+        progress: ProgressHandler?,
+        encrypt: (ProgressHandler?) throws -> URL
+    ) throws -> URL {
+        guard options.removesOriginal else { return try encrypt(progress) }
 
         // Two passes: encryption is the first half of the progress bar, verification the second.
-        let output = try encryptor.encrypt(
-            fileAt: source, into: directory, password: password, options: options,
-            progress: Self.scaled(progress, from: 0, span: 0.5)
-        )
+        let output = try encrypt(Self.scaled(progress, from: 0, span: 0.5))
         do {
-            try decryptor.verify(
-                fileAt: output, password: password,
-                progress: Self.scaled(progress, from: 0.5, span: 0.5)
-            )
+            try decryptor.verify(fileAt: output, password: password, progress: Self.scaled(progress, from: 0.5, span: 0.5))
         } catch {
-            // Never keep a copy we could not read back; the original stays untouched.
+            // Never keep a copy we could not read back; the originals stay untouched.
             try? FileManager.default.removeItem(at: output)
             throw error
         }
-        try disposer.dispose(of: source)
+        for original in originals {
+            try disposer.dispose(of: original)
+        }
         return output
     }
 

@@ -25,6 +25,10 @@ struct FilePreview: Identifiable {
 
     /// Picks the richest representation the data supports.
     static func classify(_ data: Data, fileExtension: String) -> Content {
+        // Archives hold many files; their raw bytes are not meaningful to show.
+        if fileExtension.lowercased() == BundleArchive.fileExtension {
+            return .unsupported(byteCount: data.count)
+        }
         let type = UTType(filenameExtension: fileExtension)
 
         if type?.conforms(to: .image) == true, let image = NSImage(data: data) {

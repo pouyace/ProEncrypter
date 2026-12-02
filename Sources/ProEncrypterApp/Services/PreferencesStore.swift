@@ -6,6 +6,8 @@ struct Preferences: Equatable {
     var outputDirectory: URL?
     var hidesFileNames = false
     var removesOriginals = false
+    /// Encrypt all selected files into a single archive instead of one file each.
+    var combinesIntoArchive = false
     var securityLevel: SecurityLevel = .standard
 }
 
@@ -15,6 +17,7 @@ struct PreferencesStore {
         static let outputDirectory = "outputDirectoryPath"
         static let hidesFileNames = "hidesFileNames"
         static let removesOriginals = "removesOriginals"
+        static let combinesIntoArchive = "combinesIntoArchive"
         static let securityLevel = "securityLevel"
     }
 
@@ -29,6 +32,7 @@ struct PreferencesStore {
             outputDirectory: existingDirectory(atPath: defaults.string(forKey: Key.outputDirectory)),
             hidesFileNames: defaults.bool(forKey: Key.hidesFileNames),
             removesOriginals: defaults.bool(forKey: Key.removesOriginals),
+            combinesIntoArchive: defaults.bool(forKey: Key.combinesIntoArchive),
             securityLevel: defaults.string(forKey: Key.securityLevel).flatMap(SecurityLevel.init) ?? .standard
         )
     }
@@ -37,6 +41,7 @@ struct PreferencesStore {
         defaults.set(preferences.outputDirectory?.path, forKey: Key.outputDirectory)
         defaults.set(preferences.hidesFileNames, forKey: Key.hidesFileNames)
         defaults.set(preferences.removesOriginals, forKey: Key.removesOriginals)
+        defaults.set(preferences.combinesIntoArchive, forKey: Key.combinesIntoArchive)
         defaults.set(preferences.securityLevel.rawValue, forKey: Key.securityLevel)
     }
 

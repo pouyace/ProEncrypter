@@ -22,6 +22,13 @@ protocol FileProcessing: Sendable {
         settings: ProcessingSettings,
         progress: @escaping ProgressHandler
     ) async throws -> URL
+    /// Encrypts several files into one archive; decrypting it recreates them in a folder.
+    func encryptArchive(
+        _ urls: [URL],
+        named name: String,
+        settings: ProcessingSettings,
+        progress: @escaping ProgressHandler
+    ) async throws -> URL
 }
 
 struct FileProcessingService: FileProcessing {
@@ -52,8 +59,7 @@ struct FileProcessingService: FileProcessing {
         let directory = settings.outputDirectory ?? url.deletingLastPathComponent()
         let workflow = makeWorkflow(settings.securityLevel)
 
-        // Heavy, blocking work runs off the main actor; cancellation is forwarded.
-        let work = Task.detached(priority: .userInitiated) { () throws -> URL in
+        return try await Self.runInBackground {
             switch operation {
             case .encrypt:
                 return try workflow.encrypt(
@@ -72,10 +78,37 @@ struct FileProcessingService: FileProcessing {
                 )
             }
         }
+    }
+
+    func encryptArchive(
+        _ urls: [URL],
+        named name: String,
+        settings: ProcessingSettings,
+        progress: @escaping ProgressHandler
+    ) async throws -> URL {
+        guard let first = urls.first else { throw CocoaError(.fileNoSuchFile) }
+        let directory = settings.outputDirectory ?? first.deletingLastPathComponent()
+        let workflow = makeWorkflow(settings.securityLevel)
+
+        return try await Self.runInBackground {
+            try workflow.encryptBundle(
+                files: urls,
+                named: name,
+                into: directory,
+                password: settings.password,
+                options: settings.encryptionOptions,
+                progress: progress
+            )
+        }
+    }
+
+    /// Heavy, blocking work runs off the main actor; cancellation of the caller is forwarded.
+    private static func runInBackground(_ work: @escaping @Sendable () throws -> URL) async throws -> URL {
+        let task = Task.detached(priority: .userInitiated, operation: work)
         return try await withTaskCancellationHandler {
-            try await work.value
+            try await task.value
         } onCancel: {
-            work.cancel()
+            task.cancel()
         }
     }
 }

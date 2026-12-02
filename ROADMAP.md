@@ -6,7 +6,6 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Encrypt multiple files into one archive
 - [ ] Store password in Keychain (optional, per-file)
 - [ ] Localisation (English / فارسی)
 
@@ -29,6 +28,7 @@ architecture review in the log at the bottom.
 - [x] Sound after runs longer than 3 s; system notification when the app is in the background
 - [x] Preview encrypted images/text in memory (👁 on the row) — nothing is written to disk
 - [x] Caps Lock warning under the password field
+- [x] "One archive" option: many files → one `.pxenc`; decrypting recreates them in a folder
 
 ## Review log
 
@@ -120,3 +120,18 @@ architecture review in the log at the bottom.
 - Preview tests moved to `PreviewModelTests`, plus a new "one preview at a time" test.
 - Caps Lock detection is a reusable `trackingCapsLock(_:)` modifier that removes its event
   monitor on disappear (no leaked monitors when the window closes).
+
+### Iteration 10 — single-archive encryption, streamed
+- Rejected the obvious "zip to /tmp, then encrypt" design: it leaves an unencrypted copy on disk.
+  Instead `FileEncryptor` now reads from a `ByteSource` (Strategy): `FileByteSource` for one
+  file, `BundleByteSource` that synthesises the archive lazily from many files. One encryption
+  pipeline serves both; the container format is unchanged (the inner name ends in `.pxbundle`).
+- Decryption feeds decrypted chunks into `BundleExtractor`, an incremental state machine, inside
+  an `AtomicDirectoryWriter` staging folder — tampering or truncation leaves nothing behind.
+- Untrusted entry names go through the new shared `FileNameSanitizer` (also used by metadata,
+  removing duplicated logic); collisions inside an archive use `UniqueFileNamer`.
+- `FileByteSource` now reads exactly the size measured up front, so a file that grows while being
+  encrypted can no longer produce a container whose size check fails.
+- Workflow: encrypt→verify→trash generalised into `encryptVerifyingIfNeeded`, shared by single
+  files and archives. View model: one `run(_:work:)` helper replaces duplicated status handling;
+  `plan(_:combiningIntoArchive:)` is a pure, tested function.
