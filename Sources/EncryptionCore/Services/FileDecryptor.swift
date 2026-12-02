@@ -6,8 +6,22 @@ public struct VerifiedFileInfo: Equatable, Sendable {
     public let originalByteCount: UInt64
 }
 
+/// A decrypted file held only in memory.
+public struct DecryptedContent: Sendable {
+    public let fileName: String
+    public let data: Data
+
+    public init(fileName: String, data: Data) {
+        self.fileName = fileName
+        self.data = data
+    }
+}
+
 /// Restores (or just verifies) the original file from a `.pxenc` container.
 public struct FileDecryptor: Sendable {
+    /// Largest file `decryptInMemory` will load.
+    public static let defaultPreviewLimit: UInt64 = 64 << 20
+
     private let keyDeriver: KeyDeriving
 
     public init(keyDeriver: KeyDeriving = PBKDF2KeyDeriver()) {
@@ -47,6 +61,26 @@ public struct FileDecryptor: Sendable {
             originalFileName: container.metadata.originalFileName,
             originalByteCount: container.metadata.originalByteCount
         )
+    }
+
+    /// Decrypts `source` into memory for previewing; nothing is written to disk.
+    /// The size limit is checked against the authenticated metadata *before* any data is read.
+    public func decryptInMemory(
+        fileAt source: URL,
+        password: String,
+        maximumByteCount: UInt64 = defaultPreviewLimit
+    ) throws -> DecryptedContent {
+        let container = try OpenedContainer(source: source, password: password, keyDeriver: keyDeriver)
+        defer { container.close() }
+
+        let byteCount = container.metadata.originalByteCount
+        guard byteCount <= maximumByteCount else {
+            throw EncryptionError.tooLargeForPreview(limit: maximumByteCount)
+        }
+        var data = Data()
+        data.reserveCapacity(Int(byteCount))
+        try container.streamPlaintext(progress: nil) { data.append($0) }
+        return DecryptedContent(fileName: try container.metadata.sanitizedFileName(), data: data)
     }
 }
 

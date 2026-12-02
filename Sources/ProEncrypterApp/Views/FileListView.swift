@@ -28,7 +28,11 @@ struct FileListView: View {
             ScrollView {
                 LazyVStack(spacing: 6) {
                     ForEach(viewModel.items) { item in
-                        FileRowView(item: item, onRemove: { viewModel.remove(item) })
+                        FileRowView(
+                            item: item,
+                            preview: previewAction(for: item),
+                            onRemove: { viewModel.remove(item) }
+                        )
                     }
                 }
             }
@@ -36,10 +40,27 @@ struct FileListView: View {
         }
         .card()
     }
+
+    /// Pending encrypted files get a preview button; everything else gets none.
+    private func previewAction(for item: FileItem) -> FileRowView.PreviewAction? {
+        guard item.operation == .decrypt, item.status == .pending else { return nil }
+        return FileRowView.PreviewAction(
+            isEnabled: viewModel.canPreview(item),
+            isLoading: viewModel.previewingItemID == item.id,
+            perform: { viewModel.showPreview(of: item) }
+        )
+    }
 }
 
 struct FileRowView: View {
+    struct PreviewAction {
+        let isEnabled: Bool
+        let isLoading: Bool
+        let perform: () -> Void
+    }
+
     let item: FileItem
+    let preview: PreviewAction?
     let onRemove: () -> Void
 
     @State private var isHovering = false
@@ -74,16 +95,38 @@ struct FileRowView: View {
     }
 
     @ViewBuilder
+    private func previewButton(_ preview: PreviewAction) -> some View {
+        if preview.isLoading {
+            ProgressView()
+                .controlSize(.small)
+        } else {
+            Button(action: preview.perform) {
+                Image(systemName: "eye.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(Theme.accentGradient)
+            }
+            .buttonStyle(.borderless)
+            .disabled(!preview.isEnabled)
+            .help(preview.isEnabled ? "Preview without saving" : "Enter the password to preview")
+        }
+    }
+
+    @ViewBuilder
     private var statusView: some View {
         switch item.status {
         case .pending:
-            Button(action: onRemove) {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                if let preview {
+                    previewButton(preview)
+                }
+                Button(action: onRemove) {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .opacity(isHovering ? 1 : 0.4)
+                .help("Remove from list")
             }
-            .buttonStyle(.borderless)
-            .opacity(isHovering ? 1 : 0.4)
-            .help("Remove from list")
 
         case .processing(let progress):
             ProgressRing(progress: progress)

@@ -9,6 +9,7 @@ public enum EncryptionError: LocalizedError, Equatable, Sendable {
     case wrongPassword
     case keyDerivationFailed
     case invalidFileName
+    case tooLargeForPreview(limit: UInt64)
 
     public var errorDescription: String? {
         switch self {
@@ -26,6 +27,9 @@ public enum EncryptionError: LocalizedError, Equatable, Sendable {
             return "Could not derive an encryption key from the password."
         case .invalidFileName:
             return "The encrypted file contains an invalid file name."
+        case .tooLargeForPreview(let limit):
+            let size = ByteCountFormatter.string(fromByteCount: Int64(limit), countStyle: .file)
+            return "This file is too large to preview (limit \(size)). Decrypt it instead."
         }
     }
 }

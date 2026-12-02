@@ -18,6 +18,7 @@ password to get the original back.
 - Password strength meter, confirmation field and one-click strong password generator
 - Settings window (⌘,) with three security levels (PBKDF2 600k / 1.5M / 4M iterations)
 - Per-file progress, cancel at any time, reveal results in Finder
+- Preview encrypted photos and text right in the app — decrypted in memory only, never saved
 - Keyboard-first: ⌘O add files, ⌘↩ start, ⌘. cancel, ⌘K clear finished
 - A sound when long runs finish, and a notification if you switched to another app
 - Choose an output folder or save next to the original — remembered between launches

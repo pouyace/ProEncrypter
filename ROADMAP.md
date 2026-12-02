@@ -6,9 +6,9 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
+- [ ] Split preview state out of `EncryptionViewModel` (now ~260 lines) into its own model
 - [ ] Encrypt multiple files into one archive
 - [ ] Store password in Keychain (optional, per-file)
-- [ ] Quick Look-style preview of decrypted image/text in memory (no file written)
 - [ ] Localisation (English / فارسی)
 
 ## Done
@@ -28,6 +28,7 @@ architecture review in the log at the bottom.
 - [x] App-layer test target: view model (fake `FileProcessing`), `FileOpenQueue`, `PreferencesStore`
 - [x] Menu bar: File › Add Files… (⌘O); Encryption › Start (⌘↩), Cancel (⌘.), Clear Finished (⌘K)
 - [x] Sound after runs longer than 3 s; system notification when the app is in the background
+- [x] Preview encrypted images/text in memory (👁 on the row) — nothing is written to disk
 
 ## Review log
 
@@ -97,3 +98,15 @@ architecture review in the log at the bottom.
   Browse button and ⌘O share one path. `AppCommands` only delegates to the view model.
 - Left "Generate password" out of the menu on purpose: the button also copies to the clipboard,
   and a menu path without that would make it easy to lose a generated password.
+
+### Iteration 8 — in-memory preview
+- Core: `decryptInMemory` reuses `OpenedContainer.streamPlaintext` with an appending sink, so the
+  preview path inherits every integrity check for free. The size limit is enforced from the
+  *authenticated* metadata before reading, so a large movie never gets loaded by accident.
+- Interface segregation: preview is its own `FilePreviewing` protocol + `FilePreviewService`
+  rather than another method on `FileProcessing`; fakes stay small.
+- `FilePreview.classify` is a pure function (UTType → image / text / unsupported) with tests,
+  including the "dynamic UTType for unknown extensions" edge case.
+- Row API: replaced what would have been three loose parameters with a `PreviewAction` value.
+- Debt noted: `EncryptionViewModel` is growing (queue + password + run + preview). Added a
+  backlog item to extract preview state next.

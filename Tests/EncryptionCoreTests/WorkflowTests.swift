@@ -77,6 +77,38 @@ final class WorkflowTests: XCTestCase {
         XCTAssertEqual(try contents(), ["precious.txt"], "Unverifiable output must be cleaned up")
     }
 
+    // MARK: - In-memory preview
+
+    func testDecryptInMemoryReturnsContentWithoutWritingFiles() throws {
+        let source = try makeFile("note.txt", bytes: 300)
+        let original = try Data(contentsOf: source)
+        let encrypted = try FileEncryptor(configuration: configuration)
+            .encrypt(fileAt: source, into: workspace, password: password)
+        let before = try contents()
+
+        let content = try FileDecryptor().decryptInMemory(fileAt: encrypted, password: password)
+        XCTAssertEqual(content.fileName, "note.txt")
+        XCTAssertEqual(content.data, original)
+        XCTAssertEqual(try contents(), before)
+    }
+
+    func testDecryptInMemoryRefusesFilesOverTheLimit() throws {
+        let encrypted = try FileEncryptor(configuration: configuration)
+            .encrypt(fileAt: try makeFile("big.bin", bytes: 1_000), into: workspace, password: password)
+
+        XCTAssertThrowsError(
+            try FileDecryptor().decryptInMemory(fileAt: encrypted, password: password, maximumByteCount: 999)
+        ) { XCTAssertEqual($0 as? EncryptionError, .tooLargeForPreview(limit: 999)) }
+    }
+
+    func testDecryptInMemoryRejectsWrongPassword() throws {
+        let encrypted = try FileEncryptor(configuration: configuration)
+            .encrypt(fileAt: try makeFile("x.txt", bytes: 10), into: workspace, password: password)
+        XCTAssertThrowsError(try FileDecryptor().decryptInMemory(fileAt: encrypted, password: "nope")) {
+            XCTAssertEqual($0 as? EncryptionError, .wrongPassword)
+        }
+    }
+
     // MARK: - Helpers
 
     private func makeFile(_ name: String, bytes: Int) throws -> URL {

@@ -64,6 +64,35 @@ final class BatchSummaryTests: XCTestCase {
     }
 }
 
+final class FilePreviewTests: XCTestCase {
+    func testTextFilesBecomeText() {
+        guard case .text(let text) = FilePreview.classify(Data("hello".utf8), fileExtension: "txt") else {
+            return XCTFail("Expected text")
+        }
+        XCTAssertEqual(text, "hello")
+    }
+
+    func testUnknownExtensionWithUTF8IsShownAsText() {
+        guard case .text = FilePreview.classify(Data("key=value".utf8), fileExtension: "") else {
+            return XCTFail("Expected text")
+        }
+    }
+
+    func testBinaryDataIsUnsupported() {
+        let binary = Data([0xFF, 0xFE, 0x00, 0xD8, 0x00])
+        guard case .unsupported(let count) = FilePreview.classify(binary, fileExtension: "mov") else {
+            return XCTFail("Expected unsupported")
+        }
+        XCTAssertEqual(count, 5)
+    }
+
+    func testCorruptImageFallsBackToUnsupported() {
+        guard case .unsupported = FilePreview.classify(Data([1, 2, 3]), fileExtension: "png") else {
+            return XCTFail("Expected unsupported")
+        }
+    }
+}
+
 final class PreferencesStoreTests: XCTestCase {
     func testDefaultsWhenNothingSaved() {
         XCTAssertEqual(PreferencesStore(defaults: .ephemeral()).load(), Preferences())

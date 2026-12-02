@@ -10,18 +10,26 @@ final class EncryptionViewModel: ObservableObject {
     @Published var confirmation = ""
     /// Presentation state for the file picker, so both the Browse button and ⌘O can open it.
     @Published var isFileImporterPresented = false
+    /// The decrypted file currently shown in the preview sheet, if any.
+    @Published var preview: FilePreview?
+    /// Item whose preview is being decrypted (drives a spinner on its row).
+    @Published private(set) var previewingItemID: FileItem.ID?
+    @Published var previewError: String?
 
     private let processor: FileProcessing
+    private let previewer: FilePreviewing
     private let preferencesModel: PreferencesModel
     private let notifier: any BatchCompletionNotifying
     private var runTask: Task<Void, Never>?
 
     init(
         processor: FileProcessing = FileProcessingService(),
+        previewer: FilePreviewing = FilePreviewService(),
         preferencesModel: PreferencesModel,
         notifier: any BatchCompletionNotifying = SystemBatchNotifier()
     ) {
         self.processor = processor
+        self.previewer = previewer
         self.preferencesModel = preferencesModel
         self.notifier = notifier
     }
@@ -99,6 +107,29 @@ final class EncryptionViewModel: ObservableObject {
     func requestFileImport() {
         guard !isProcessing else { return }
         isFileImporterPresented = true
+    }
+
+    // MARK: - Preview
+
+    /// Only encrypted files can be previewed, one at a time, and only once a password is typed.
+    func canPreview(_ item: FileItem) -> Bool {
+        item.operation == .decrypt && !password.isEmpty && previewingItemID == nil && !isProcessing
+    }
+
+    /// Decrypts `item` into memory and presents it. Nothing is written to disk.
+    @discardableResult
+    func showPreview(of item: FileItem) -> Task<Void, Never>? {
+        guard canPreview(item) else { return nil }
+        previewingItemID = item.id
+        let password = password
+        return Task {
+            defer { previewingItemID = nil }
+            do {
+                preview = FilePreview(try await previewer.preview(item.url, password: password))
+            } catch {
+                previewError = error.localizedDescription
+            }
+        }
     }
 
     // MARK: - Password

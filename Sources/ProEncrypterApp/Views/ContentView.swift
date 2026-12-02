@@ -35,6 +35,18 @@ struct ContentView: View {
         ) { result in
             if case .success(let urls) = result { viewModel.add(urls) }
         }
+        .sheet(item: $viewModel.preview) { preview in
+            PreviewSheet(preview: preview)
+        }
+        .alert(
+            "Can't preview this file",
+            isPresented: Binding(
+                get: { viewModel.previewError != nil },
+                set: { if !$0 { viewModel.previewError = nil } }
+            ),
+            actions: { Button("OK", role: .cancel) {} },
+            message: { Text(viewModel.previewError ?? "") }
+        )
     }
 }
 

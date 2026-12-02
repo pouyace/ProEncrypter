@@ -7,6 +7,7 @@ final class EncryptionViewModelTests: XCTestCase {
     private var processor: FakeFileProcessor!
     private var preferences: PreferencesModel!
     private var notifier: RecordingNotifier!
+    private var previewer: FakePreviewer!
     private var viewModel: EncryptionViewModel!
 
     private let photo = URL(fileURLWithPath: "/tmp/photo.jpg")
@@ -17,7 +18,45 @@ final class EncryptionViewModelTests: XCTestCase {
         processor = FakeFileProcessor(encryptedFiles: [locked])
         preferences = PreferencesModel(store: PreferencesStore(defaults: .ephemeral()))
         notifier = RecordingNotifier()
-        viewModel = EncryptionViewModel(processor: processor, preferencesModel: preferences, notifier: notifier)
+        previewer = FakePreviewer()
+        viewModel = EncryptionViewModel(
+            processor: processor,
+            previewer: previewer,
+            preferencesModel: preferences,
+            notifier: notifier
+        )
+    }
+
+    // MARK: - Preview
+
+    func testPreviewRequiresEncryptedItemAndPassword() {
+        viewModel.add([photo, locked])
+        XCTAssertFalse(viewModel.canPreview(viewModel.items[1]), "No password yet")
+        viewModel.password = "pw"
+        XCTAssertFalse(viewModel.canPreview(viewModel.items[0]), "Plain files have nothing to preview")
+        XCTAssertTrue(viewModel.canPreview(viewModel.items[1]))
+    }
+
+    func testSuccessfulPreviewIsPresented() async {
+        viewModel.add([locked])
+        viewModel.password = "pw"
+
+        await viewModel.showPreview(of: viewModel.items[0])?.value
+
+        XCTAssertEqual(viewModel.preview?.fileName, "notes.txt")
+        XCTAssertNil(viewModel.previewingItemID)
+        XCTAssertEqual(previewer.requests, [locked])
+    }
+
+    func testFailedPreviewShowsError() async {
+        previewer.error = EncryptionError.wrongPassword
+        viewModel.add([locked])
+        viewModel.password = "bad"
+
+        await viewModel.showPreview(of: viewModel.items[0])?.value
+
+        XCTAssertNil(viewModel.preview)
+        XCTAssertEqual(viewModel.previewError, EncryptionError.wrongPassword.localizedDescription)
     }
 
     // MARK: - Queue
@@ -150,6 +189,32 @@ final class EncryptionViewModelTests: XCTestCase {
 }
 
 // MARK: - Test doubles
+
+final class FakePreviewer: FilePreviewing, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _requests: [URL] = []
+    private var _error: Error?
+
+    var requests: [URL] {
+        lock.lock(); defer { lock.unlock() }
+        return _requests
+    }
+
+    var error: Error? {
+        get { lock.lock(); defer { lock.unlock() }; return _error }
+        set { lock.lock(); defer { lock.unlock() }; _error = newValue }
+    }
+
+    func preview(_ url: URL, password: String) async throws -> DecryptedContent {
+        let error: Error? = {
+            lock.lock(); defer { lock.unlock() }
+            _requests.append(url)
+            return _error
+        }()
+        if let error { throw error }
+        return DecryptedContent(fileName: "notes.txt", data: Data("hello".utf8))
+    }
+}
 
 @MainActor
 final class RecordingNotifier: BatchCompletionNotifying {
