@@ -26,7 +26,7 @@ struct ActionBar: View {
                     Button("Cancel", role: .cancel, action: viewModel.cancel)
                 }
             } else {
-                Button(action: viewModel.start) {
+                Button { viewModel.start() } label: {
                     Label(viewModel.actionTitle, systemImage: "bolt.shield.fill")
                 }
                 .buttonStyle(PrimaryButtonStyle())
