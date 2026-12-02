@@ -1,3 +1,4 @@
+import EncryptionCore
 import Foundation
 
 /// User choices that persist between launches. The password is deliberately never stored.
@@ -5,6 +6,7 @@ struct Preferences: Equatable {
     var outputDirectory: URL?
     var hidesFileNames = false
     var removesOriginals = false
+    var securityLevel: SecurityLevel = .standard
 }
 
 /// Loads and saves `Preferences` in `UserDefaults`.
@@ -13,6 +15,7 @@ struct PreferencesStore {
         static let outputDirectory = "outputDirectoryPath"
         static let hidesFileNames = "hidesFileNames"
         static let removesOriginals = "removesOriginals"
+        static let securityLevel = "securityLevel"
     }
 
     private let defaults: UserDefaults
@@ -25,7 +28,8 @@ struct PreferencesStore {
         Preferences(
             outputDirectory: existingDirectory(atPath: defaults.string(forKey: Key.outputDirectory)),
             hidesFileNames: defaults.bool(forKey: Key.hidesFileNames),
-            removesOriginals: defaults.bool(forKey: Key.removesOriginals)
+            removesOriginals: defaults.bool(forKey: Key.removesOriginals),
+            securityLevel: defaults.string(forKey: Key.securityLevel).flatMap(SecurityLevel.init) ?? .standard
         )
     }
 
@@ -33,6 +37,7 @@ struct PreferencesStore {
         defaults.set(preferences.outputDirectory?.path, forKey: Key.outputDirectory)
         defaults.set(preferences.hidesFileNames, forKey: Key.hidesFileNames)
         defaults.set(preferences.removesOriginals, forKey: Key.removesOriginals)
+        defaults.set(preferences.securityLevel.rawValue, forKey: Key.securityLevel)
     }
 
     /// A remembered folder that was since deleted or unmounted falls back to "next to the original".
@@ -41,5 +46,20 @@ struct PreferencesStore {
         guard let path, FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory),
               isDirectory.boolValue else { return nil }
         return URL(fileURLWithPath: path, isDirectory: true)
+    }
+}
+
+/// Single source of truth for preferences, shared by the main window and the Settings window.
+@MainActor
+final class PreferencesModel: ObservableObject {
+    @Published var preferences: Preferences {
+        didSet { store.save(preferences) }
+    }
+
+    private let store: PreferencesStore
+
+    init(store: PreferencesStore = PreferencesStore()) {
+        self.store = store
+        self.preferences = store.load()
     }
 }

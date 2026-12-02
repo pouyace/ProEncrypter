@@ -8,19 +8,14 @@ final class EncryptionViewModel: ObservableObject {
     @Published private(set) var isProcessing = false
     @Published var password = ""
     @Published var confirmation = ""
-    /// Output folder and options; saved automatically whenever they change.
-    @Published var preferences: Preferences {
-        didSet { preferencesStore.save(preferences) }
-    }
 
     private let processor: FileProcessing
-    private let preferencesStore: PreferencesStore
+    private let preferencesModel: PreferencesModel
     private var runTask: Task<Void, Never>?
 
-    init(processor: FileProcessing = FileProcessingService(), preferencesStore: PreferencesStore = PreferencesStore()) {
+    init(processor: FileProcessing = FileProcessingService(), preferencesModel: PreferencesModel) {
         self.processor = processor
-        self.preferencesStore = preferencesStore
-        self.preferences = preferencesStore.load()
+        self.preferencesModel = preferencesModel
     }
 
     // MARK: - Derived state
@@ -93,6 +88,17 @@ final class EncryptionViewModel: ObservableObject {
         items.removeAll()
     }
 
+    // MARK: - Password
+
+    /// Fills both fields with a fresh strong password and returns it so the view can copy it.
+    @discardableResult
+    func generatePassword() -> String {
+        let generated = PasswordGenerator.generate()
+        password = generated
+        confirmation = generated
+        return generated
+    }
+
     // MARK: - Processing
 
     func start() {
@@ -111,13 +117,15 @@ final class EncryptionViewModel: ObservableObject {
             runTask = nil
         }
 
+        let preferences = preferencesModel.preferences
         let settings = ProcessingSettings(
             password: password,
             outputDirectory: preferences.outputDirectory,
             encryptionOptions: EncryptionOptions(
                 hidesFileName: preferences.hidesFileNames,
                 removesOriginal: preferences.removesOriginals
-            )
+            ),
+            securityLevel: preferences.securityLevel
         )
         for item in pendingItems {
             if Task.isCancelled {

@@ -7,6 +7,8 @@ struct ProcessingSettings: Sendable {
     /// `nil` means "save next to the original file".
     var outputDirectory: URL?
     var encryptionOptions: EncryptionOptions
+    /// Key-derivation cost for newly encrypted files (decryption reads it from the file).
+    var securityLevel: SecurityLevel
 }
 
 /// The boundary between UI and the encryption engine. Abstracted so the view model
@@ -23,10 +25,14 @@ protocol FileProcessing: Sendable {
 }
 
 struct FileProcessingService: FileProcessing {
-    private let workflow: EncryptionWorkflow
+    typealias WorkflowFactory = @Sendable (SecurityLevel) -> EncryptionWorkflow
 
-    init(workflow: EncryptionWorkflow = EncryptionWorkflow()) {
-        self.workflow = workflow
+    private let makeWorkflow: WorkflowFactory
+
+    init(makeWorkflow: @escaping WorkflowFactory = { level in
+        EncryptionWorkflow(encryptor: FileEncryptor(configuration: level.configuration))
+    }) {
+        self.makeWorkflow = makeWorkflow
     }
 
     func expandSelection(_ urls: [URL]) -> [URL] {
@@ -44,7 +50,7 @@ struct FileProcessingService: FileProcessing {
         progress: @escaping ProgressHandler
     ) async throws -> URL {
         let directory = settings.outputDirectory ?? url.deletingLastPathComponent()
-        let workflow = workflow
+        let workflow = makeWorkflow(settings.securityLevel)
 
         // Heavy, blocking work runs off the main actor; cancellation is forwarded.
         let work = Task.detached(priority: .userInitiated) { () throws -> URL in

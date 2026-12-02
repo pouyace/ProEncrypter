@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The single main window: drop files, choose a password, go.
 struct ContentView: View {
-    @StateObject private var viewModel = EncryptionViewModel()
+    @ObservedObject var viewModel: EncryptionViewModel
     @State private var isImporterPresented = false
 
     var body: some View {

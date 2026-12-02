@@ -1,0 +1,42 @@
+import Foundation
+
+/// How expensive it is to test one password guess. Higher levels make brute-force attacks
+/// slower at the cost of a slightly longer wait when encrypting or decrypting.
+///
+/// The iteration count is written into every file's header, so files encrypted at any level
+/// can always be decrypted, whatever the current setting.
+public enum SecurityLevel: String, CaseIterable, Identifiable, Sendable {
+    case standard
+    case high
+    case maximum
+
+    public var id: String { rawValue }
+
+    public var iterations: UInt32 {
+        switch self {
+        case .standard: return KeyDerivationParameters.defaultIterations
+        case .high: return 1_500_000
+        case .maximum: return 4_000_000
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .standard: return "Standard"
+        case .high: return "High"
+        case .maximum: return "Maximum"
+        }
+    }
+
+    public var summary: String {
+        switch self {
+        case .standard: return "Recommended. Fast, and strong with a good password."
+        case .high: return "About 2.5× slower to brute-force."
+        case .maximum: return "About 7× slower to brute-force. Unlocking takes a few seconds."
+        }
+    }
+
+    public var configuration: CryptoConfiguration {
+        CryptoConfiguration(iterations: iterations)
+    }
+}

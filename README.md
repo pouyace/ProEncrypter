@@ -14,7 +14,8 @@ password to get the original back.
 - Original file name is stored *inside* the encrypted payload; optional random output names
 - Tamper / truncation detection; wrong passwords are reported clearly
 - Never overwrites: output gets a unique name; failed runs leave no partial files
-- Password strength meter and confirmation field
+- Password strength meter, confirmation field and one-click strong password generator
+- Settings window (⌘,) with three security levels (PBKDF2 600k / 1.5M / 4M iterations)
 - Per-file progress, cancel at any time, reveal results in Finder
 - Choose an output folder or save next to the original — remembered between launches
 - Optional "Move originals to Trash", only after the encrypted copy is verified with your password

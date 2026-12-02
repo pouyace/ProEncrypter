@@ -1,3 +1,4 @@
+import AppKit
 import EncryptionCore
 import SwiftUI
 
@@ -5,12 +6,26 @@ import SwiftUI
 struct PasswordPanel: View {
     @ObservedObject var viewModel: EncryptionViewModel
     @State private var isRevealed = false
+    @State private var showsCopiedNotice = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            HStack(spacing: 12) {
                 Text("Password")
                     .font(.headline)
+                if viewModel.requiresConfirmation {
+                    Button(action: generatePassword) {
+                        Label("Generate", systemImage: "wand.and.stars")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Create a strong random password and copy it to the clipboard")
+                }
+                if showsCopiedNotice {
+                    Label("Copied — store it safely", systemImage: "doc.on.clipboard")
+                        .font(.caption)
+                        .foregroundStyle(.green)
+                        .transition(.opacity)
+                }
                 Spacer()
                 if !viewModel.password.isEmpty {
                     StrengthMeter(strength: viewModel.passwordStrength)
@@ -37,6 +52,19 @@ struct PasswordPanel: View {
         }
         .card()
         .animation(.easeOut(duration: 0.2), value: viewModel.requiresConfirmation)
+        .animation(.easeOut(duration: 0.2), value: showsCopiedNotice)
+    }
+
+    private func generatePassword() {
+        let password = viewModel.generatePassword()
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(password, forType: .string)
+        isRevealed = true
+        showsCopiedNotice = true
+        Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            showsCopiedNotice = false
+        }
     }
 }
 

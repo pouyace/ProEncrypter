@@ -6,10 +6,8 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Settings window (⌘,): security level (iterations), chunk size, defaults
 - [ ] Register `.pxenc` document type + app icon so Finder shows a lock icon and opens the app
 - [ ] Open-with / drop on Dock icon support
-- [ ] Generate strong password button (+ copy to clipboard)
 - [ ] Menu bar commands (Add Files ⌘O, Start ⌘↩, Cancel ⌘.)
 - [ ] Notifications + sound when a long batch finishes
 - [ ] Encrypt multiple files into one archive
@@ -28,6 +26,8 @@ architecture review in the log at the bottom.
 - [x] Verify API: authenticate password + every byte without writing output (`FileDecryptor.verify`)
 - [x] "Move originals to Trash" option — only after the encrypted copy verifies
 - [x] Remember output folder and options between launches (password never stored)
+- [x] Settings window (⌘,): security level (Standard / High / Maximum) and default options
+- [x] Generate strong password (no look-alike characters) + copy to clipboard
 
 ## Review log
 
@@ -56,3 +56,15 @@ architecture review in the log at the bottom.
 - View model: the three loose option properties became one `Preferences` value persisted by
   `PreferencesStore` (UserDefaults behind a small struct, so it can be swapped in tests).
   Options UI split into a private `OptionsRow` bound to `$viewModel.preferences`.
+
+### Iteration 4 — settings window & password generator
+- Preferences were owned by the main window's view model, which a second window cannot share.
+  Introduced `PreferencesModel` as the single source of truth, created in the `App` initialiser
+  (composition root) and injected into both windows; the VM now only *reads* it at run start.
+- `SecurityLevel` lives in the core and maps to `CryptoConfiguration`; the service takes a
+  `WorkflowFactory` closure instead of a fixed workflow so the level can change per run while
+  staying injectable. No format change: iterations are already stored per file.
+- Removed duplication between the action bar and Settings by extracting `OutputFolderRow` and
+  `EncryptionOptionToggles` into `Views/Components`.
+- `PasswordGenerator` is generic over `RandomNumberGenerator` (testable), guarantees every
+  character class and avoids ambiguous glyphs. Clipboard access stays in the view (AppKit).
