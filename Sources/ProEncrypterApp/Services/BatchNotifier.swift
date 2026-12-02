@@ -12,6 +12,9 @@ struct SystemBatchNotifier: BatchCompletionNotifying {
     /// Short runs finish while the user is still watching; only longer ones deserve a sound.
     static let soundThreshold: Duration = .seconds(3)
 
+    /// Stateless, so it can be created anywhere (e.g. as a default argument).
+    nonisolated init() {}
+
     func batchDidFinish(_ summary: BatchSummary) {
         if summary.duration >= Self.soundThreshold {
             NSSound(named: summary.failed > 0 ? "Basso" : "Glass")?.play()
