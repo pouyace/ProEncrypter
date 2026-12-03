@@ -106,7 +106,8 @@ final class PreferencesStoreTests: XCTestCase {
             hidesFileNames: true,
             removesOriginals: true,
             combinesIntoArchive: true,
-            securityLevel: .maximum
+            securityLevel: .maximum,
+            remembersPasswords: true
         )
         store.save(saved)
 
@@ -115,6 +116,7 @@ final class PreferencesStoreTests: XCTestCase {
         XCTAssertEqual(loaded.removesOriginals, true)
         XCTAssertEqual(loaded.combinesIntoArchive, true)
         XCTAssertEqual(loaded.securityLevel, .maximum)
+        XCTAssertEqual(loaded.remembersPasswords, true)
         XCTAssertEqual(loaded.outputDirectory?.standardizedFileURL.path, folder.standardizedFileURL.path)
     }
 

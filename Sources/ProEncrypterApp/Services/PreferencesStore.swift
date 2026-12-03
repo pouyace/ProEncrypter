@@ -1,7 +1,8 @@
 import EncryptionCore
 import Foundation
 
-/// User choices that persist between launches. The password is deliberately never stored.
+/// User choices that persist between launches. The password itself is never stored here;
+/// at most it goes to the Keychain, per file, when `remembersPasswords` is on.
 struct Preferences: Equatable {
     var outputDirectory: URL?
     var hidesFileNames = false
@@ -9,6 +10,8 @@ struct Preferences: Equatable {
     /// Encrypt all selected files into a single archive instead of one file each.
     var combinesIntoArchive = false
     var securityLevel: SecurityLevel = .standard
+    /// Save the password of each newly encrypted file in the Keychain.
+    var remembersPasswords = false
 }
 
 /// Loads and saves `Preferences` in `UserDefaults`.
@@ -19,6 +22,7 @@ struct PreferencesStore {
         static let removesOriginals = "removesOriginals"
         static let combinesIntoArchive = "combinesIntoArchive"
         static let securityLevel = "securityLevel"
+        static let remembersPasswords = "remembersPasswords"
     }
 
     private let defaults: UserDefaults
@@ -33,7 +37,8 @@ struct PreferencesStore {
             hidesFileNames: defaults.bool(forKey: Key.hidesFileNames),
             removesOriginals: defaults.bool(forKey: Key.removesOriginals),
             combinesIntoArchive: defaults.bool(forKey: Key.combinesIntoArchive),
-            securityLevel: defaults.string(forKey: Key.securityLevel).flatMap(SecurityLevel.init) ?? .standard
+            securityLevel: defaults.string(forKey: Key.securityLevel).flatMap(SecurityLevel.init) ?? .standard,
+            remembersPasswords: defaults.bool(forKey: Key.remembersPasswords)
         )
     }
 
@@ -43,6 +48,7 @@ struct PreferencesStore {
         defaults.set(preferences.removesOriginals, forKey: Key.removesOriginals)
         defaults.set(preferences.combinesIntoArchive, forKey: Key.combinesIntoArchive)
         defaults.set(preferences.securityLevel.rawValue, forKey: Key.securityLevel)
+        defaults.set(preferences.remembersPasswords, forKey: Key.remembersPasswords)
     }
 
     /// A remembered folder that was since deleted or unmounted falls back to "next to the original".

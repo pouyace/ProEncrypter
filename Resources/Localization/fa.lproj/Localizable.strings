@@ -100,6 +100,11 @@
 "System" = "زبان سیستم";
 "Takes effect after ProEncrypter restarts." = "پس از اجرای دوبارهٔ ProEncrypter اعمال می‌شود.";
 "Restart Now" = "اجرای دوباره";
+"Passwords" = "رمزهای عبور";
+"Save passwords in Keychain" = "ذخیرهٔ رمزها در Keychain";
+"Each newly encrypted file's password is stored in your login Keychain, so you can open it here without typing. Anyone using your unlocked Mac account could open those files too." = "رمز عبور هر فایلی که از این پس رمزگذاری شود در Keychain حساب شما ذخیره می‌شود تا بدون تایپ کردن باز شود. هر کسی که به حساب باز مک شما دسترسی داشته باشد هم می‌تواند آن فایل‌ها را باز کند.";
+"Password saved in Keychain" = "رمز عبور در Keychain ذخیره شده است";
+"Forget Saved Password" = "فراموش کردن رمز ذخیره‌شده";
 
 /* Errors */
 "Please enter a password." = "لطفاً رمز عبور را وارد کنید.";

@@ -156,6 +156,52 @@ final class EncryptionViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.actionTitle, "Encrypt 2 Files into One Archive")
     }
 
+    // MARK: - Saved passwords
+
+    func testSavedPasswordsLetEncryptedFilesStartWithoutTyping() {
+        let other = URL(fileURLWithPath: "/tmp/other.pxenc")
+        processor = FakeFileProcessor(encryptedFiles: [locked, other])
+        processor.rememberedFiles = [locked]
+        viewModel = EncryptionViewModel(processor: processor, preferencesModel: preferences, notifier: notifier)
+
+        viewModel.add([locked])
+        XCTAssertTrue(viewModel.items[0].hasRememberedPassword)
+        XCTAssertTrue(viewModel.canStart, "No password needed when every file's password is saved")
+
+        viewModel.add([other])
+        XCTAssertFalse(viewModel.canStart, "One file without a saved password needs a typed one")
+        viewModel.password = "typed"
+        XCTAssertTrue(viewModel.canStart)
+    }
+
+    func testPlainFilesNeverClaimASavedPassword() {
+        processor.rememberedFiles = [photo]
+        viewModel.add([photo])
+        XCTAssertFalse(viewModel.items[0].hasRememberedPassword)
+        XCTAssertFalse(viewModel.canStart)
+    }
+
+    func testForgettingASavedPassword() {
+        processor.rememberedFiles = [locked]
+        viewModel.add([locked])
+
+        viewModel.forgetPassword(for: viewModel.items[0])
+
+        XCTAssertFalse(viewModel.items[0].hasRememberedPassword)
+        XCTAssertTrue(processor.rememberedFiles.isEmpty)
+        XCTAssertFalse(viewModel.canStart)
+    }
+
+    func testKeychainPreferenceReachesTheProcessor() async {
+        preferences.preferences.remembersPasswords = true
+        viewModel.add([photo])
+        viewModel.generatePassword()
+
+        await viewModel.start()?.value
+
+        XCTAssertEqual(processor.receivedSettings.first?.remembersPassword, true)
+    }
+
     func testFileImportRequestOpensPicker() {
         viewModel.requestFileImport()
         XCTAssertTrue(viewModel.isFileImporterPresented)
@@ -220,6 +266,7 @@ final class FakeFileProcessor: FileProcessing, @unchecked Sendable {
     private let lock = NSLock()
     private let encryptedFiles: Set<URL>
     private var _failingFiles: Set<URL> = []
+    private var _rememberedFiles: Set<URL> = []
     private var _receivedSettings: [ProcessingSettings] = []
 
     init(encryptedFiles: Set<URL> = []) {
@@ -232,6 +279,15 @@ final class FakeFileProcessor: FileProcessing, @unchecked Sendable {
     }
 
     var receivedSettings: [ProcessingSettings] { locked { _receivedSettings } }
+
+    var rememberedFiles: Set<URL> {
+        get { locked { _rememberedFiles } }
+        set { locked { _rememberedFiles = newValue } }
+    }
+
+    func hasRememberedPassword(for url: URL) -> Bool { rememberedFiles.contains(url) }
+
+    func forgetPassword(for url: URL) { locked { _ = _rememberedFiles.remove(url) } }
 
     static func output(for url: URL) -> URL { url.appendingPathExtension("out") }
 

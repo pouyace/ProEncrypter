@@ -9,6 +9,8 @@ struct ProcessingSettings: Sendable {
     var encryptionOptions: EncryptionOptions
     /// Key-derivation cost for newly encrypted files (decryption reads it from the file).
     var securityLevel: SecurityLevel
+    /// Save the password of each encrypted output in the Keychain.
+    var remembersPassword = false
 }
 
 /// The boundary between UI and the encryption engine. Abstracted so the view model
@@ -16,6 +18,9 @@ struct ProcessingSettings: Sendable {
 protocol FileProcessing: Sendable {
     func expandSelection(_ urls: [URL]) -> [URL]
     func operation(for url: URL) -> FileItem.Operation
+    /// Whether the password of this encrypted file was saved, so it can be opened without typing it.
+    func hasRememberedPassword(for url: URL) -> Bool
+    func forgetPassword(for url: URL)
     func process(
         _ url: URL,
         operation: FileItem.Operation,
@@ -35,11 +40,16 @@ struct FileProcessingService: FileProcessing {
     typealias WorkflowFactory = @Sendable (SecurityLevel) -> EncryptionWorkflow
 
     private let makeWorkflow: WorkflowFactory
+    private let passwords: RememberedPasswords
 
-    init(makeWorkflow: @escaping WorkflowFactory = { level in
-        EncryptionWorkflow(encryptor: FileEncryptor(configuration: level.configuration))
-    }) {
+    init(
+        makeWorkflow: @escaping WorkflowFactory = { level in
+            EncryptionWorkflow(encryptor: FileEncryptor(configuration: level.configuration))
+        },
+        passwords: RememberedPasswords = RememberedPasswords(vault: KeychainPasswordVault())
+    ) {
         self.makeWorkflow = makeWorkflow
+        self.passwords = passwords
     }
 
     func expandSelection(_ urls: [URL]) -> [URL] {
@@ -50,6 +60,14 @@ struct FileProcessingService: FileProcessing {
         EncryptedFileInspector.isEncryptedFile(at: url) ? .decrypt : .encrypt
     }
 
+    func hasRememberedPassword(for url: URL) -> Bool {
+        passwords.hasPassword(forEncryptedFileAt: url)
+    }
+
+    func forgetPassword(for url: URL) {
+        passwords.forgetPassword(forEncryptedFileAt: url)
+    }
+
     func process(
         _ url: URL,
         operation: FileItem.Operation,
@@ -58,24 +76,26 @@ struct FileProcessingService: FileProcessing {
     ) async throws -> URL {
         let directory = settings.outputDirectory ?? url.deletingLastPathComponent()
         let workflow = makeWorkflow(settings.securityLevel)
+        let passwords = passwords
 
         return try await Self.runInBackground {
             switch operation {
             case .encrypt:
-                return try workflow.encrypt(
+                let output = try workflow.encrypt(
                     fileAt: url,
                     into: directory,
                     password: settings.password,
                     options: settings.encryptionOptions,
                     progress: progress
                 )
+                Self.rememberPassword(of: output, settings: settings, in: passwords)
+                return output
             case .decrypt:
-                return try workflow.decrypt(
-                    fileAt: url,
-                    into: directory,
-                    password: settings.password,
-                    progress: progress
-                )
+                // A saved password is tried first; the typed one still works if it differs.
+                let candidates = passwords.candidates(typed: settings.password, forEncryptedFileAt: url)
+                return try PasswordCandidates.attempt(candidates) { password in
+                    try workflow.decrypt(fileAt: url, into: directory, password: password, progress: progress)
+                }
             }
         }
     }
@@ -89,9 +109,10 @@ struct FileProcessingService: FileProcessing {
         guard let first = urls.first else { throw CocoaError(.fileNoSuchFile) }
         let directory = settings.outputDirectory ?? first.deletingLastPathComponent()
         let workflow = makeWorkflow(settings.securityLevel)
+        let passwords = passwords
 
         return try await Self.runInBackground {
-            try workflow.encryptBundle(
+            let output = try workflow.encryptBundle(
                 files: urls,
                 named: name,
                 into: directory,
@@ -99,7 +120,16 @@ struct FileProcessingService: FileProcessing {
                 options: settings.encryptionOptions,
                 progress: progress
             )
+            Self.rememberPassword(of: output, settings: settings, in: passwords)
+            return output
         }
+    }
+
+    /// Best effort: the file is already safely encrypted, so a Keychain failure must not undo
+    /// that — the user still knows the password they typed.
+    private static func rememberPassword(of output: URL, settings: ProcessingSettings, in passwords: RememberedPasswords) {
+        guard settings.remembersPassword else { return }
+        try? passwords.remember(settings.password, forEncryptedFileAt: output)
     }
 
     /// Heavy, blocking work runs off the main actor; cancellation of the caller is forwarded.

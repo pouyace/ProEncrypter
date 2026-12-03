@@ -21,6 +21,12 @@ struct FileItem: Identifiable, Equatable {
             case .pending, .processing: return false
             }
         }
+
+        /// The file written by a successful run.
+        var output: URL? {
+            if case .completed(let output) = self { return output }
+            return nil
+        }
     }
 
     let id = UUID()
@@ -28,6 +34,8 @@ struct FileItem: Identifiable, Equatable {
     let operation: Operation
     let byteCount: Int64
     var status: Status = .pending
+    /// Its password is saved in the Keychain, so it can be decrypted without typing one.
+    var hasRememberedPassword = false
 
     var name: String { url.lastPathComponent }
 

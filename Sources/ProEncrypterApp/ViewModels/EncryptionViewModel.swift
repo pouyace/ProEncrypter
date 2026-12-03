@@ -41,8 +41,12 @@ final class EncryptionViewModel: ObservableObject {
     var canStart: Bool {
         !isProcessing
             && !pendingItems.isEmpty
-            && !password.isEmpty
-            && (!requiresConfirmation || passwordsMatch)
+            && (password.isEmpty ? canRunWithRememberedPasswords : (!requiresConfirmation || passwordsMatch))
+    }
+
+    /// Every pending file is an encrypted one whose password is saved, so none needs typing.
+    var canRunWithRememberedPasswords: Bool {
+        pendingItems.allSatisfy { $0.operation == .decrypt && $0.hasRememberedPassword }
     }
 
     var actionTitle: String {
@@ -78,10 +82,21 @@ final class EncryptionViewModel: ObservableObject {
         let known = Set(items.map(\.url))
         let newItems = processor.expandSelection(urls)
             .filter { !known.contains($0) }
-            .map { url in
-                FileItem(url: url, operation: processor.operation(for: url), byteCount: Self.size(of: url))
-            }
+            .map(makeItem(for:))
         items.append(contentsOf: newItems)
+    }
+
+    private func makeItem(for url: URL) -> FileItem {
+        var item = FileItem(url: url, operation: processor.operation(for: url), byteCount: Self.size(of: url))
+        item.hasRememberedPassword = item.operation == .decrypt && processor.hasRememberedPassword(for: url)
+        return item
+    }
+
+    /// Deletes the saved Keychain password of an encrypted file.
+    func forgetPassword(for item: FileItem) {
+        processor.forgetPassword(for: item.url)
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items[index].hasRememberedPassword = false
     }
 
     func remove(_ item: FileItem) {
@@ -211,7 +226,8 @@ final class EncryptionViewModel: ObservableObject {
                 hidesFileName: preferences.hidesFileNames,
                 removesOriginal: preferences.removesOriginals
             ),
-            securityLevel: preferences.securityLevel
+            securityLevel: preferences.securityLevel,
+            remembersPassword: preferences.remembersPasswords
         )
     }
 

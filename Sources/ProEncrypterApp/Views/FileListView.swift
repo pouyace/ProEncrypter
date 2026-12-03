@@ -32,7 +32,8 @@ struct FileListView: View {
                         FileRowView(
                             item: item,
                             preview: previewAction(for: item),
-                            onRemove: { viewModel.remove(item) }
+                            onRemove: { viewModel.remove(item) },
+                            onForgetPassword: { viewModel.forgetPassword(for: item) }
                         )
                     }
                 }
@@ -64,6 +65,7 @@ struct FileRowView: View {
     let item: FileItem
     let preview: PreviewAction?
     let onRemove: () -> Void
+    let onForgetPassword: () -> Void
 
     @State private var isHovering = false
 
@@ -78,6 +80,12 @@ struct FileRowView: View {
                     .truncationMode(.middle)
                 HStack(spacing: 6) {
                     OperationBadge(operation: item.operation)
+                    if item.hasRememberedPassword {
+                        Image(systemName: "key.fill")
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                            .help("Password saved in Keychain")
+                    }
                     Text(item.formattedSize)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -94,6 +102,15 @@ struct FileRowView: View {
                 .fill(Color.primary.opacity(isHovering ? 0.06 : 0.03))
         )
         .onHover { isHovering = $0 }
+        .draggingFile(item.status.output)
+        .contextMenu {
+            if let output = item.status.output {
+                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([output]) }
+            }
+            if item.hasRememberedPassword {
+                Button("Forget Saved Password", action: onForgetPassword)
+            }
+        }
     }
 
     @ViewBuilder
@@ -209,5 +226,17 @@ private struct ProgressRing: View {
         .frame(width: 22, height: 22)
         .accessibilityLabel("Progress")
         .accessibilityValue("\(Int(progress * 100)) percent")
+    }
+}
+
+private extension View {
+    /// Finished rows can be dragged straight to Finder, Mail or any other app.
+    @ViewBuilder
+    func draggingFile(_ url: URL?) -> some View {
+        if let url {
+            onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
+        } else {
+            self
+        }
     }
 }

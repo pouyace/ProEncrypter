@@ -21,6 +21,12 @@ final class PreviewModelTests: XCTestCase {
         XCTAssertTrue(model.canPreview(encrypted, password: "pw"))
     }
 
+    func testSavedPasswordAllowsPreviewWithoutTyping() {
+        var saved = encrypted
+        saved.hasRememberedPassword = true
+        XCTAssertTrue(model.canPreview(saved, password: ""))
+    }
+
     func testSuccessfulPreviewIsPresented() async {
         await model.show(encrypted, password: "pw")?.value
 

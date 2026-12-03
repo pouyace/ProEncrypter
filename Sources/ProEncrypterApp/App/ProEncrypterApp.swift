@@ -1,4 +1,5 @@
 import AppKit
+import EncryptionCore
 import SwiftUI
 
 @main
@@ -6,13 +7,18 @@ struct ProEncrypterApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var preferences: PreferencesModel
     @StateObject private var viewModel: EncryptionViewModel
-    @StateObject private var previewModel = PreviewModel()
+    @StateObject private var previewModel: PreviewModel
 
     /// Composition root: the one place where shared objects are created and wired together.
     init() {
         let preferences = PreferencesModel()
+        let passwords = RememberedPasswords(vault: KeychainPasswordVault())
         _preferences = StateObject(wrappedValue: preferences)
-        _viewModel = StateObject(wrappedValue: EncryptionViewModel(preferencesModel: preferences))
+        _viewModel = StateObject(wrappedValue: EncryptionViewModel(
+            processor: FileProcessingService(passwords: passwords),
+            preferencesModel: preferences
+        ))
+        _previewModel = StateObject(wrappedValue: PreviewModel(previewer: FilePreviewService(passwords: passwords)))
     }
 
     var body: some Scene {

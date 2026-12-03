@@ -15,9 +15,11 @@ final class PreviewModel: ObservableObject {
         self.previewer = previewer
     }
 
-    /// Only encrypted files can be previewed, one at a time, and only once a password is typed.
+    /// Only encrypted files can be previewed, one at a time, with a typed or saved password.
     func canPreview(_ item: FileItem, password: String) -> Bool {
-        item.operation == .decrypt && !password.isEmpty && loadingItemID == nil
+        item.operation == .decrypt
+            && (!password.isEmpty || item.hasRememberedPassword)
+            && loadingItemID == nil
     }
 
     /// Decrypts `item` into memory and presents it. Nothing is written to disk.

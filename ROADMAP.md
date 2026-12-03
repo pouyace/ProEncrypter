@@ -6,9 +6,9 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Store password in Keychain (optional, per-file)
 - [ ] Persian number formatting for byte sizes in file rows (ByteCountFormatter follows the locale; verify RTL layout on a real Mac)
-- [ ] Drag a finished row out of the list to Finder
+- [ ] Change password of an encrypted file without decrypting to disk (re-encrypt stream → stream)
+- [ ] Quick Look-style keyboard preview (space bar on a selected row)
 
 ## Done
 
@@ -30,6 +30,8 @@ architecture review in the log at the bottom.
 - [x] Preview encrypted images/text in memory (👁 on the row) — nothing is written to disk
 - [x] Caps Lock warning under the password field
 - [x] "One archive" option: many files → one `.pxenc`; decrypting recreates them in a folder
+- [x] Optional Keychain storage of each encrypted file's password; key badge, "Forget Saved Password"
+- [x] Drag finished rows out of the list (to Finder, Mail…); context menu with Show in Finder
 - [x] Localisation: English + فارسی (right-to-left), language picker in Settings with Restart Now
 
 ## Review log
@@ -155,3 +157,21 @@ architecture review in the log at the bottom.
   it) tested against ephemeral defaults; relaunching is isolated in `AppRelauncher`.
 - Tests guard the tables: they must parse, every translation keeps the key's placeholders, and the
   keys the code generates (`%@`, `%lld`) really resolve to the Persian text. CI lints with `plutil`.
+
+### Iteration 12 — Keychain passwords, drag out
+- Keyed by *file identity*, not path: `EncryptedFileInspector.fileIdentifier` is the header's random
+  salt ‖ nonce prefix — unique per encryption, readable without the password, and unchanged by
+  renames, moves or copies. A path key would break on rename and could hand a password to a
+  different file that later reused the path.
+- Ports and adapters: `PasswordVault` is a core protocol (with `InMemoryPasswordVault`);
+  `KeychainPasswordVault` is an app-layer adapter over `SecItem`. `RememberedPasswords` holds the
+  policy and is unit-tested in the core with real encrypted files.
+- `PasswordCandidates.attempt` tries the saved password, then the typed one, and only moves on for
+  `wrongPassword` — damage or cancellation is never "retried" into a misleading error. A stale
+  Keychain entry therefore cannot block a correct typed password.
+- `containsPassword` asks the Keychain for attributes only, so filling the queue never triggers a
+  Keychain prompt; secrets are read only when actually decrypting.
+- Saving is best effort after the file is safely written: a Keychain failure must not undo an
+  encryption whose password the user just typed.
+- One `RememberedPasswords` is created at the composition root and shared by processing and preview.
+- `FileItem.Status.output` removes three copies of `if case .completed(let output)` from views.

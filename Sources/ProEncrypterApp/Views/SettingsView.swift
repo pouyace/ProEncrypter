@@ -39,6 +39,18 @@ struct SettingsView: View {
             }
 
             Section {
+                Toggle(isOn: $preferencesModel.preferences.remembersPasswords) {
+                    Label("Save passwords in Keychain", systemImage: "key")
+                }
+                .toggleStyle(.switch)
+                Text("Each newly encrypted file's password is stored in your login Keychain, so you can open it here without typing. Anyone using your unlocked Mac account could open those files too.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } header: {
+                Label("Passwords", systemImage: "key.horizontal")
+            }
+
+            Section {
                 Picker("Language", selection: $language) {
                     ForEach(AppLanguage.allCases) { option in
                         Text(verbatim: option.title).tag(option)
