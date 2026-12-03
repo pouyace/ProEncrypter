@@ -31,10 +31,14 @@ public struct EncryptionOptions: Equatable, Sendable {
     /// After encrypting, re-read the result with the password and, only if it verifies,
     /// move the original to the Trash.
     public var removesOriginal: Bool
+    /// Pad the content up to a size bucket so the encrypted file's length does not reveal the
+    /// exact original size (at most ~12% larger, at least 1 KB).
+    public var hidesFileSize: Bool
 
-    public init(hidesFileName: Bool = false, removesOriginal: Bool = false) {
+    public init(hidesFileName: Bool = false, removesOriginal: Bool = false, hidesFileSize: Bool = false) {
         self.hidesFileName = hidesFileName
         self.removesOriginal = removesOriginal
+        self.hidesFileSize = hidesFileSize
     }
 }
 

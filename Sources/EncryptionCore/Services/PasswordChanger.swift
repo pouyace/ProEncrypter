@@ -36,7 +36,7 @@ public struct PasswordChanger: Sendable {
             outputName: ".\(UUID().uuidString).reencrypting",
             into: url.deletingLastPathComponent(),
             password: newPassword,
-            options: EncryptionOptions(),
+            options: EncryptionOptions(hidesFileSize: source.isPadded),  // keep the size hidden if it was
             progress: scaled(progress, from: 0, span: 0.6)
         )
         do {

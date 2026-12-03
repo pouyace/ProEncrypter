@@ -18,7 +18,9 @@ attachment. This page states plainly what it protects, what it cannot, and why.
 
 - That a file is a ProEncrypter file (the `PXENC` header), its format version and security level.
 - **Its approximate size.** The encrypted file is the original plus a few dozen bytes per MiB.
-  Padding would hide it, at a cost in disk space; it is not done today.
+  With *Hide exact file sizes* on, content is padded with encrypted zeros to a Padmé size step
+  (at least 1 KB, at most 12% extra), so only a coarse size range is visible; the exact size
+  is then stored only inside the encrypted metadata.
 - File-system metadata: creation and modification dates, the folder it sits in, and — unless
   "Hide file names" is on — the original name in the `.pxenc` file name.
 

@@ -379,6 +379,7 @@ final class EncryptionViewModel: ObservableObject {
             outputDirectory: preferences.outputDirectory,
             encryptionOptions: EncryptionOptions(
                 hidesFileName: preferences.hidesFileNames,
+                hidesFileSize: preferences.hidesFileSizes,
                 removesOriginal: preferences.removesOriginals
             ),
             securityLevel: preferences.securityLevel,

@@ -74,6 +74,7 @@ final class EncryptionViewModelTests: XCTestCase {
 
     func testRunCompletesItemsAndPassesPreferences() async {
         preferences.preferences.hidesFileNames = true
+        preferences.preferences.hidesFileSizes = true
         preferences.preferences.securityLevel = .high
         viewModel.add([photo, locked])
         viewModel.generatePassword()
@@ -87,6 +88,7 @@ final class EncryptionViewModelTests: XCTestCase {
         let settings = processor.receivedSettings
         XCTAssertEqual(settings.count, 2)
         XCTAssertEqual(settings.first?.encryptionOptions.hidesFileName, true)
+        XCTAssertEqual(settings.first?.encryptionOptions.hidesFileSize, true)
         XCTAssertEqual(settings.first?.securityLevel, .high)
         XCTAssertFalse(viewModel.isProcessing)
     }

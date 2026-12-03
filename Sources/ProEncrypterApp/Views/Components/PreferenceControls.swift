@@ -48,6 +48,11 @@ struct EncryptionOptionToggles: View {
         }
         .help("Encrypted files get a random name. The real name is restored when decrypting.")
 
+        Toggle(isOn: $preferences.hidesFileSizes) {
+            Label("Hide exact file sizes", systemImage: "ruler")
+        }
+        .help("Encrypted files are padded to a size step (never more than 12 percent larger), so their length does not give away the original size.")
+
         Toggle(isOn: $preferences.removesOriginals) {
             Label("Move originals to Trash", systemImage: "trash")
         }

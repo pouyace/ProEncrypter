@@ -48,6 +48,8 @@
 "Choose" = "انتخاب";
 "Hide file names" = "پنهان کردن نام فایل‌ها";
 "Encrypted files get a random name. The real name is restored when decrypting." = "فایل‌های رمزگذاری‌شده نامی تصادفی می‌گیرند. نام واقعی هنگام رمزگشایی بازگردانده می‌شود.";
+"Hide exact file sizes" = "پنهان کردن اندازهٔ دقیق فایل‌ها";
+"Encrypted files are padded to a size step (never more than 12 percent larger), so their length does not give away the original size." = "فایل‌های رمزگذاری‌شده تا یک پلهٔ اندازه پر می‌شوند (حداکثر ۱۲ درصد بزرگ‌تر) تا طولشان اندازهٔ اصلی را لو ندهد.";
 "Move originals to Trash" = "انتقال فایل‌های اصلی به سطل زباله";
 "After encrypting, the new file is verified with your password; only then is the original moved to the Trash." = "پس از رمزگذاری، فایل جدید با رمز عبور شما بررسی می‌شود و تنها پس از آن، فایل اصلی به سطل زباله می‌رود.";
 "One archive" = "یک آرشیو";

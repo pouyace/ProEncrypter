@@ -20,6 +20,7 @@ password to get the original back.
 - Settings window (⌘,) with three security levels (PBKDF2 600k / 1.5M / 4M iterations)
 - Per-file progress, cancel at any time, reveal results in Finder
 - Preview encrypted photos and text right in the app — decrypted in memory only, never saved
+- Optional: hide the exact file size — encrypted files are padded to a size step (≤ 12% larger)
 - Optional: save each file's password in your Keychain and open it later without typing (off by default)
 - The typed password is cleared after a few idle minutes and whenever the Mac sleeps or locks
 - Drag finished files straight out of the list into Finder or Mail
@@ -90,13 +91,17 @@ Sources/
 - **Protocols at the seams:** `KeyDeriving` and `FileProcessing` allow substitution in tests.
 - **Concurrency:** heavy work runs in detached tasks; cancellation is forwarded and checked per chunk.
 
-## File format (`.pxenc`, version 1)
+## File format (`.pxenc`, versions 1 and 2)
 
 | Part | Contents |
 |------|----------|
 | Header (35 bytes, clear) | `PXENC` magic, version, KDF id, iterations, 16-byte salt, 4-byte nonce prefix, chunk size |
 | Record 0 | encrypted JSON metadata (original file name and size) |
 | Records 1…n | encrypted file chunks; the last one is marked *final* |
+
+Version 2 is identical except that the chunks end with zero padding (Padmé size steps) and the
+metadata records how many padding bytes follow the content. Unpadded files are still written as
+version 1, so older builds keep opening them.
 
 Archives use the same container; the plaintext is a small bundle stream
 (`PXBNDL`, entry count, then name/size/bytes per file) and the inner name ends in `.pxbundle`.

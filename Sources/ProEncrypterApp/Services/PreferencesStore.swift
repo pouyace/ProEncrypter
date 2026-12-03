@@ -6,6 +6,8 @@ import Foundation
 struct Preferences: Equatable {
     var outputDirectory: URL?
     var hidesFileNames = false
+    /// Pad encrypted files so their length does not reveal the exact original size.
+    var hidesFileSizes = false
     var removesOriginals = false
     /// Encrypt all selected files into a single archive instead of one file each.
     var combinesIntoArchive = false
@@ -40,6 +42,7 @@ struct PreferencesStore {
     private enum Key {
         static let outputDirectory = "outputDirectoryPath"
         static let hidesFileNames = "hidesFileNames"
+        static let hidesFileSizes = "hidesFileSizes"
         static let removesOriginals = "removesOriginals"
         static let combinesIntoArchive = "combinesIntoArchive"
         static let securityLevel = "securityLevel"
@@ -57,6 +60,7 @@ struct PreferencesStore {
         Preferences(
             outputDirectory: existingDirectory(atPath: defaults.string(forKey: Key.outputDirectory)),
             hidesFileNames: defaults.bool(forKey: Key.hidesFileNames),
+            hidesFileSizes: defaults.bool(forKey: Key.hidesFileSizes),
             removesOriginals: defaults.bool(forKey: Key.removesOriginals),
             combinesIntoArchive: defaults.bool(forKey: Key.combinesIntoArchive),
             securityLevel: defaults.string(forKey: Key.securityLevel).flatMap(SecurityLevel.init) ?? .standard,
@@ -70,6 +74,7 @@ struct PreferencesStore {
     func save(_ preferences: Preferences) {
         defaults.set(preferences.outputDirectory?.path, forKey: Key.outputDirectory)
         defaults.set(preferences.hidesFileNames, forKey: Key.hidesFileNames)
+        defaults.set(preferences.hidesFileSizes, forKey: Key.hidesFileSizes)
         defaults.set(preferences.removesOriginals, forKey: Key.removesOriginals)
         defaults.set(preferences.combinesIntoArchive, forKey: Key.combinesIntoArchive)
         defaults.set(preferences.securityLevel.rawValue, forKey: Key.securityLevel)

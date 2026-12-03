@@ -15,6 +15,10 @@ import Foundation
 public struct EncryptedFileHeader: Equatable, Sendable {
     public static let magic = Data("PXENC".utf8)
     public static let currentVersion: UInt8 = 1
+    /// Same layout as v1; the plaintext stream ends with padding recorded in the metadata.
+    /// A separate version makes older apps report "unsupported" instead of "damaged".
+    public static let paddedVersion: UInt8 = 2
+    public static let supportedVersions: ClosedRange<UInt8> = 1...2
     public static let noncePrefixLength = 4
     public static let maximumChunkSize: UInt32 = 64 << 20
     public static let serializedLength =
@@ -38,13 +42,17 @@ public struct EncryptedFileHeader: Equatable, Sendable {
     }
 
     /// A header for a brand-new file with random salt and nonce prefix.
-    static func makeNew(iterations: UInt32, chunkSize: UInt32) -> EncryptedFileHeader {
+    static func makeNew(iterations: UInt32, chunkSize: UInt32, padded: Bool = false) -> EncryptedFileHeader {
         EncryptedFileHeader(
+            version: padded ? paddedVersion : currentVersion,
             keyDerivation: .random(iterations: iterations),
             noncePrefix: SecureRandom.bytes(count: noncePrefixLength),
             chunkSize: chunkSize
         )
     }
+
+    /// Whether the plaintext stream carries size-hiding padding.
+    public var isPadded: Bool { version == Self.paddedVersion }
 
     public func serialized() -> Data {
         var writer = BinaryWriter()
@@ -65,7 +73,7 @@ public struct EncryptedFileHeader: Equatable, Sendable {
             throw EncryptionError.notAnEncryptedFile
         }
         let version = try reader.read(UInt8.self)
-        guard version == Self.currentVersion else { throw EncryptionError.unsupportedVersion(version) }
+        guard Self.supportedVersions.contains(version) else { throw EncryptionError.unsupportedVersion(version) }
 
         guard let algorithm = KDFAlgorithm(rawValue: try reader.read(UInt8.self)) else {
             throw EncryptionError.corruptedFile

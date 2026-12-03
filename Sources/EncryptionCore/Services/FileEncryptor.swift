@@ -65,13 +65,19 @@ public struct FileEncryptor: Sendable {
     ) throws -> URL {
         defer { source.close() }
 
+        let content: ByteSource = options.hidesFileSize ? PaddedByteSource(padding: source) : source
         let header = EncryptedFileHeader.makeNew(
             iterations: configuration.iterations,
-            chunkSize: UInt32(configuration.chunkSize)
+            chunkSize: UInt32(configuration.chunkSize),
+            padded: options.hidesFileSize
         )
         let key = try keyDeriver.deriveKey(from: password, parameters: header.keyDerivation)
         let cipher = RecordCipher(key: key, header: header)
-        let metadata = FileMetadata(originalFileName: originalName, originalByteCount: source.totalByteCount)
+        let metadata = FileMetadata(
+            originalFileName: originalName,
+            originalByteCount: source.totalByteCount,
+            paddingByteCount: options.hidesFileSize ? content.totalByteCount - source.totalByteCount : nil
+        )
 
         let outputName = preferredOutputName ?? outputFileName(forOriginalName: originalName, options: options)
         return try AtomicFileWriter.write(toDirectory: directory, preferredName: outputName) { output in
@@ -81,7 +87,7 @@ public struct FileEncryptor: Sendable {
                 kind: .metadata,
                 to: output
             )
-            try streamChunks(from: source, to: output, cipher: cipher, progress: progress)
+            try streamChunks(from: content, to: output, cipher: cipher, progress: progress)
         }
     }
 

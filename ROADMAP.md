@@ -8,7 +8,6 @@ architecture review in the log at the bottom.
 
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 - [ ] Batch "Change Password…" for several selected files at once (needs multi-selection)
-- [ ] Optional size padding so ciphertext length hides the exact plaintext size (format v2)
 
 ## Done
 
@@ -45,6 +44,7 @@ architecture review in the log at the bottom.
 - [x] Localisation: English + فارسی (right-to-left), language picker in Settings with Restart Now
 - [x] Completion notification for upgrade runs ("2 files upgraded"), with failures and cancellations counted
 - [x] File sizes in the interface locale's digits ("۱٫۵ مگابایت" in Persian) through one `ByteSize` formatter
+- [x] "Hide exact file sizes": Padmé padding in format v2, kept across password changes and upgrades
 
 ## Review log
 
@@ -310,3 +310,20 @@ architecture review in the log at the bottom.
   `AppleLanguages`, so the current locale is Persian after the relaunch and no plumbing is needed.
 - The `UInt64` preview limit is converted with `Int64(clamping:)` instead of a trapping init.
 - What remains of the Persian item is a manual RTL pass on a real Mac, kept in the backlog.
+
+### Iteration 22 — size padding as format v2
+- Padding is a `ByteSource` decorator (`PaddedByteSource`) in front of the existing pipeline,
+  so chunking, sealing, archives and progress needed no changes on the encrypting side.
+- Padmé (`SizePadding`) instead of fixed buckets: power-of-two buckets cost up to 100% of disk,
+  Padmé stays under 12% while still collapsing nearby sizes into one; 1 KB floor for tiny files.
+- The padding length lives in the *encrypted* metadata as an optional field that is omitted
+  when absent, so unpadded files are still byte-for-byte v1 and remain readable by old builds.
+  Padded files are v2 so an old build reports "unsupported version" rather than "damaged".
+- The header is authenticated as AAD, and the container rejects a header/metadata disagreement
+  about padding, plus overflowing sizes from a forged metadata record (`storedByteCount` is optional).
+- `OpenedContainer` trims at `originalByteCount` and checks the *stored* total at the final
+  record; consumers (`DecryptingByteSource`, archive extraction) never see padding.
+- `PasswordChanger` keeps a padded file padded — a password change or upgrade must not quietly
+  reveal a size the user chose to hide.
+- Review: a `%` in a SwiftUI help string would be read as a format specifier by the
+  localized-string lookup, so the help text spells out "percent".

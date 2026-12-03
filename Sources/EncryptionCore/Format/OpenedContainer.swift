@@ -6,11 +6,15 @@ final class OpenedContainer {
     private static let maximumMetadataLength = 64 * 1024
 
     let metadata: FileMetadata
+    let isPadded: Bool
     private let input: FileHandle
     private let cipher: RecordCipher
     private let maximumRecordLength: Int
     private var nextIndex: UInt64 = 1
+    /// Content bytes returned so far (padding excluded).
     private(set) var processedByteCount: UInt64 = 0
+    /// Every decrypted byte, padding included — checked against the metadata at the end.
+    private var storedByteCount: UInt64 = 0
     private var isFinished = false
 
     init(source: URL, password: String, keyDeriver: KeyDeriving) throws {
@@ -26,7 +30,13 @@ final class OpenedContainer {
                   record.kind == .metadata else {
                 throw EncryptionError.corruptedFile
             }
-            self.metadata = try FileMetadata.decode(from: try cipher.open(record.sealed, kind: .metadata, index: 0))
+            let metadata = try FileMetadata.decode(from: try cipher.open(record.sealed, kind: .metadata, index: 0))
+            // The (authenticated) header version and the metadata must agree about padding.
+            guard header.isPadded == (metadata.paddingByteCount != nil), metadata.storedByteCount != nil else {
+                throw EncryptionError.corruptedFile
+            }
+            self.metadata = metadata
+            self.isPadded = header.isPadded
             self.input = input
             self.cipher = cipher
             self.maximumRecordLength = Int(header.chunkSize) + RecordCipher.tagLength
@@ -51,12 +61,18 @@ final class OpenedContainer {
             // Reached EOF before the final record: the file was truncated.
             throw EncryptionError.corruptedFile
         }
-        let plaintext = try cipher.open(record.sealed, kind: record.kind, index: nextIndex)
-        processedByteCount += UInt64(plaintext.count)
+        let decrypted = try cipher.open(record.sealed, kind: record.kind, index: nextIndex)
+        storedByteCount += UInt64(decrypted.count)
         nextIndex += 1
+        // Padding follows the content, so only the part before `originalByteCount` is handed out.
+        let remainingContent = metadata.originalByteCount - processedByteCount
+        let plaintext = UInt64(decrypted.count) <= remainingContent
+            ? decrypted
+            : Data(decrypted.prefix(Int(remainingContent)))
+        processedByteCount += UInt64(plaintext.count)
 
         if record.kind == .finalData {
-            guard try input.readExactly(1).isEmpty, processedByteCount == metadata.originalByteCount else {
+            guard try input.readExactly(1).isEmpty, storedByteCount == metadata.storedByteCount else {
                 throw EncryptionError.corruptedFile
             }
             isFinished = true
@@ -89,6 +105,7 @@ final class DecryptingByteSource: ByteSource {
 
     var totalByteCount: UInt64 { container.metadata.originalByteCount }
     var originalFileName: String { container.metadata.originalFileName }
+    var isPadded: Bool { container.isPadded }
 
     func read(upTo count: Int) throws -> Data {
         while buffer.isEmpty {

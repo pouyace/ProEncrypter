@@ -5,6 +5,22 @@ import Foundation
 struct FileMetadata: Codable, Equatable {
     let originalFileName: String
     let originalByteCount: UInt64
+    /// Zero bytes appended after the content to hide its exact size; absent in unpadded files,
+    /// so their metadata is byte-for-byte what v1 wrote.
+    var paddingByteCount: UInt64?
+
+    init(originalFileName: String, originalByteCount: UInt64, paddingByteCount: UInt64? = nil) {
+        self.originalFileName = originalFileName
+        self.originalByteCount = originalByteCount
+        self.paddingByteCount = paddingByteCount
+    }
+
+    /// Everything the encrypted records hold: the content plus any padding;
+    /// `nil` for nonsense sizes that would overflow (only a forged file could have them).
+    var storedByteCount: UInt64? {
+        let (sum, overflow) = originalByteCount.addingReportingOverflow(paddingByteCount ?? 0)
+        return overflow ? nil : sum
+    }
 
     func encoded() throws -> Data {
         try JSONEncoder().encode(self)
