@@ -4,6 +4,7 @@ import SwiftUI
 /// so menus, buttons and shortcuts always behave identically.
 struct AppCommands: Commands {
     @ObservedObject var viewModel: EncryptionViewModel
+    @ObservedObject var previewModel: PreviewModel
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -22,6 +23,12 @@ struct AppCommands: Commands {
                 .disabled(!viewModel.isProcessing)
 
             Divider()
+
+            Button("Preview Selected File") {
+                PreviewCoordinator.previewSelection(viewModel: viewModel, previewModel: previewModel)
+            }
+            .keyboardShortcut("y")
+            .disabled(!PreviewCoordinator.canPreviewSelection(viewModel: viewModel, previewModel: previewModel))
 
             Button("Clear Finished", action: viewModel.clearFinished)
                 .keyboardShortcut("k")

@@ -1,3 +1,4 @@
+import CryptoKit
 import XCTest
 @testable import EncryptionCore
 
@@ -110,5 +111,41 @@ final class RememberedPasswordsTests: XCTestCase {
 
     private func encrypt(_ url: URL, password: String) throws -> URL {
         try FileEncryptor(configuration: configuration).encrypt(fileAt: url, into: workspace, password: password)
+    }
+}
+
+final class SecurityLevelInspectionTests: XCTestCase {
+    func testLevelFromIterations() {
+        XCTAssertNil(SecurityLevel(iterations: 1_000))
+        XCTAssertEqual(SecurityLevel(iterations: SecurityLevel.standard.iterations), .standard)
+        XCTAssertEqual(SecurityLevel(iterations: SecurityLevel.high.iterations - 1), .standard)
+        XCTAssertEqual(SecurityLevel(iterations: SecurityLevel.high.iterations), .high)
+        XCTAssertEqual(SecurityLevel(iterations: 10_000_000), .maximum)
+        for level in SecurityLevel.allCases {
+            XCTAssertEqual(SecurityLevel(iterations: level.iterations), level, "Round trip \(level)")
+        }
+    }
+
+    func testLevelIsReadFromTheHeaderWithoutAPassword() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("LevelTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let source = folder.appendingPathComponent("a.txt")
+        try Data("a".utf8).write(to: source)
+
+        // A stub deriver keeps the test fast while the header still records the real iteration count.
+        let encryptor = FileEncryptor(configuration: SecurityLevel.high.configuration, keyDeriver: FastKeyDeriver())
+        let encrypted = try encryptor.encrypt(fileAt: source, into: folder, password: "pw")
+
+        XCTAssertEqual(EncryptedFileInspector.securityLevel(at: encrypted), .high)
+        XCTAssertNil(EncryptedFileInspector.securityLevel(at: source))
+        XCTAssertNil(EncryptedFileInspector.header(at: source))
+    }
+}
+
+/// Derives a key without the deliberate slowness of PBKDF2 (tests only).
+private struct FastKeyDeriver: KeyDeriving {
+    func deriveKey(from password: String, parameters: KeyDerivationParameters) throws -> SymmetricKey {
+        SymmetricKey(data: SHA256.hash(data: Data(password.utf8) + parameters.salt))
     }
 }

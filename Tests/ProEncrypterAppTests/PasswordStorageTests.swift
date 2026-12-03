@@ -32,7 +32,7 @@ final class FileProcessingServicePasswordTests: XCTestCase {
         let encrypted = try await service.process(
             source, operation: .encrypt, settings: settings(password: "s3cret!", remember: true), progress: { _ in }
         )
-        XCTAssertTrue(service.hasRememberedPassword(for: encrypted))
+        XCTAssertTrue(service.inspect(encrypted).hasRememberedPassword)
 
         let output = workspace.appendingPathComponent("out", isDirectory: true)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
@@ -43,6 +43,20 @@ final class FileProcessingServicePasswordTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: decrypted, encoding: .utf8), "dear diary")
     }
 
+    func testInspectionTellsPlainFromEncryptedFiles() async throws {
+        let source = workspace.appendingPathComponent("plain.txt")
+        try Data("x".utf8).write(to: source)
+        XCTAssertEqual(service.inspect(source), FileInspection(operation: .encrypt))
+
+        let encrypted = try await service.process(
+            source, operation: .encrypt, settings: settings(password: "pw", remember: true), progress: { _ in }
+        )
+        let inspection = service.inspect(encrypted)
+        XCTAssertEqual(inspection.operation, .decrypt)
+        XCTAssertTrue(inspection.hasRememberedPassword)
+        XCTAssertNil(inspection.securityLevel, "1 000 test iterations are below every named level")
+    }
+
     func testNothingIsSavedWhenTheOptionIsOff() async throws {
         let source = workspace.appendingPathComponent("a.txt")
         try Data("a".utf8).write(to: source)
@@ -50,7 +64,7 @@ final class FileProcessingServicePasswordTests: XCTestCase {
         let encrypted = try await service.process(
             source, operation: .encrypt, settings: settings(password: "pw", remember: false), progress: { _ in }
         )
-        XCTAssertFalse(service.hasRememberedPassword(for: encrypted))
+        XCTAssertFalse(service.inspect(encrypted).hasRememberedPassword)
     }
 
     func testArchivesRememberTheirPasswordAndCanBeForgotten() async throws {
@@ -62,10 +76,10 @@ final class FileProcessingServicePasswordTests: XCTestCase {
         let archive = try await service.encryptArchive(
             files, named: "Both", settings: settings(password: "pw", remember: true), progress: { _ in }
         )
-        XCTAssertTrue(service.hasRememberedPassword(for: archive))
+        XCTAssertTrue(service.inspect(archive).hasRememberedPassword)
 
         service.forgetPassword(for: archive)
-        XCTAssertFalse(service.hasRememberedPassword(for: archive))
+        XCTAssertFalse(service.inspect(archive).hasRememberedPassword)
     }
 
     private func settings(password: String, remember: Bool) -> ProcessingSettings {

@@ -20,6 +20,12 @@ public enum SecurityLevel: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// The strongest level a file with `iterations` PBKDF2 rounds meets; `nil` below `.standard`.
+    public init?(iterations: UInt32) {
+        guard let level = Self.allCases.last(where: { $0.iterations <= iterations }) else { return nil }
+        self = level
+    }
+
     public var title: String {
         switch self {
         case .standard: return String(localized: "Standard")

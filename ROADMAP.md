@@ -7,9 +7,9 @@ architecture review in the log at the bottom.
 ## Backlog (top = next)
 
 - [ ] Persian number formatting for byte sizes in file rows (ByteCountFormatter follows the locale; verify RTL layout on a real Mac)
-- [ ] Batch "Change Password…" for several selected files at once
-- [ ] Show which security level a `.pxenc` file uses (cheap, from the clear header)
-- [ ] Quick Look-style keyboard preview (space bar on a selected row)
+- [ ] Batch "Change Password…" for several selected files at once (needs multi-selection)
+- [ ] Arrow keys move the row selection; ⌫ removes the selected row
+- [ ] "Upgrade security" hint when a file's level is below the current setting
 
 ## Done
 
@@ -34,6 +34,8 @@ architecture review in the log at the bottom.
 - [x] Optional Keychain storage of each encrypted file's password; key badge, "Forget Saved Password"
 - [x] Drag finished rows out of the list (to Finder, Mail…); context menu with Show in Finder
 - [x] Change Password… on encrypted files: re-encrypted stream → stream, never plaintext on disk; atomic swap after verification
+- [x] Security level of each `.pxenc` shown on its row, read from the clear header (no password)
+- [x] Row selection; Space toggles a Quick Look-style preview, ⌘Y in the Encryption menu
 - [x] Localisation: English + فارسی (right-to-left), language picker in Settings with Restart Now
 
 ## Review log
@@ -194,3 +196,21 @@ architecture review in the log at the bottom.
   `FileProcessing`/`EncryptionViewModel`. The `scaled` progress helper moved from the workflow to
   the core so both use cases share it. `PasswordField`/`StrengthMeter` moved to `Components`.
 - Rows had three loose callbacks; replaced with a `FileRowView.Actions` value (`nil` hides one).
+
+### Iteration 14 — security level on rows, keyboard preview
+- `FileProcessing` had grown two per-file queries (`operation(for:)`, `hasRememberedPassword(for:)`)
+  and was about to get a third. Replaced them with one `inspect(_:) -> FileInspection` value:
+  a narrower protocol, one call per file, and `refreshInspection` updates every field at once.
+  `FileItem.apply(_:)` is the single place that decides encrypted-only details are dropped for
+  plain files.
+- The operation still comes from the magic bytes, not from a successful header parse, so a file
+  with a damaged header is offered for decryption (and explains itself) instead of being
+  encrypted a second time.
+- `SecurityLevel(iterations:)` maps a header back to the strongest level it meets; counts below
+  Standard show no badge rather than a misleading one.
+- The "may this row be previewed?" rule existed inline in the list view; the Space key and ⌘Y
+  needed it too. `PreviewCoordinator` now owns it, so the three entry points cannot drift and
+  `PreviewModel` stays independent of `EncryptionViewModel`.
+- `SpaceKeyMonitor` is an `NSViewRepresentable` so it knows its own window: Space only acts in
+  the main window or a sheet on it, never while typing (field editor is an `NSText`), and keys it
+  does not use continue to the focused control.

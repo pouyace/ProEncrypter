@@ -10,6 +10,8 @@ final class EncryptionViewModel: ObservableObject {
     @Published var confirmation = ""
     /// Presentation state for the file picker, so both the Browse button and ⌘O can open it.
     @Published var isFileImporterPresented = false
+    /// The row last clicked; Space / ⌘Y preview it.
+    @Published var selectedItemID: FileItem.ID?
 
     private let processor: FileProcessing
     private let preferencesModel: PreferencesModel
@@ -29,6 +31,7 @@ final class EncryptionViewModel: ObservableObject {
     // MARK: - Derived state
 
     var pendingItems: [FileItem] { items.filter { $0.status == .pending } }
+    var selectedItem: FileItem? { items.first { $0.id == selectedItemID } }
     var hasFinishedItems: Bool { items.contains { $0.status.isFinished } }
 
     var passwordStrength: PasswordStrength { PasswordStrength.evaluate(password) }
@@ -87,8 +90,9 @@ final class EncryptionViewModel: ObservableObject {
     }
 
     private func makeItem(for url: URL) -> FileItem {
-        var item = FileItem(url: url, operation: processor.operation(for: url), byteCount: Self.size(of: url))
-        item.hasRememberedPassword = item.operation == .decrypt && processor.hasRememberedPassword(for: url)
+        let inspection = processor.inspect(url)
+        var item = FileItem(url: url, operation: inspection.operation, byteCount: Self.size(of: url))
+        item.apply(inspection)
         return item
     }
 
@@ -99,12 +103,16 @@ final class EncryptionViewModel: ObservableObject {
         items[index].hasRememberedPassword = false
     }
 
-    /// Re-reads whether a file's password is saved, e.g. after it was changed.
-    func refreshSavedPassword(for url: URL) {
-        let isSaved = processor.hasRememberedPassword(for: url)
+    /// Re-reads a file's saved-password state and security level, e.g. after its password changed.
+    func refreshInspection(for url: URL) {
+        let inspection = processor.inspect(url)
         for index in items.indices where items[index].url == url {
-            items[index].hasRememberedPassword = isSaved
+            items[index].apply(inspection)
         }
+    }
+
+    func select(_ item: FileItem) {
+        selectedItemID = item.id
     }
 
     func remove(_ item: FileItem) {

@@ -10,15 +10,26 @@ public enum EncryptedFileInspector {
         return prefix == EncryptedFileHeader.magic
     }
 
+    /// The clear header of an encrypted file, or `nil` for anything else (including damaged headers).
+    public static func header(at url: URL) -> EncryptedFileHeader? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard let bytes = try? handle.readExactly(EncryptedFileHeader.serializedLength) else { return nil }
+        return try? EncryptedFileHeader(parsing: bytes)
+    }
+
+    /// The security level a file was encrypted with, read from its header without the password.
+    /// `nil` for other files, or for iteration counts below `.standard` (e.g. very old files).
+    public static func securityLevel(at url: URL) -> SecurityLevel? {
+        header(at: url).flatMap { SecurityLevel(iterations: $0.keyDerivation.iterations) }
+    }
+
     /// A stable identifier for one encrypted file: its random salt and nonce prefix, in hex.
     ///
     /// Both are fresh for every encryption and sit in the clear header, so the identifier follows
     /// the file through renames, moves and copies, and needs no password. `nil` for other files.
     public static func fileIdentifier(at url: URL) -> String? {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
-        defer { try? handle.close() }
-        guard let bytes = try? handle.readExactly(EncryptedFileHeader.serializedLength),
-              let header = try? EncryptedFileHeader(parsing: bytes) else { return nil }
+        guard let header = header(at: url) else { return nil }
         return (header.keyDerivation.salt + header.noncePrefix)
             .map { String(format: "%02x", $0) }
             .joined()

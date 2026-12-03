@@ -285,7 +285,6 @@ final class FakeFileProcessor: FileProcessing, @unchecked Sendable {
         set { locked { _rememberedFiles = newValue } }
     }
 
-    func hasRememberedPassword(for url: URL) -> Bool { rememberedFiles.contains(url) }
 
     func forgetPassword(for url: URL) { locked { _ = _rememberedFiles.remove(url) } }
 
@@ -293,8 +292,14 @@ final class FakeFileProcessor: FileProcessing, @unchecked Sendable {
 
     func expandSelection(_ urls: [URL]) -> [URL] { urls }
 
-    func operation(for url: URL) -> FileItem.Operation {
-        encryptedFiles.contains(url) ? .decrypt : .encrypt
+    var securityLevels: [URL: SecurityLevel] = [:]
+
+    func inspect(_ url: URL) -> FileInspection {
+        FileInspection(
+            operation: encryptedFiles.contains(url) ? .decrypt : .encrypt,
+            securityLevel: securityLevels[url],
+            hasRememberedPassword: rememberedFiles.contains(url)
+        )
     }
 
     func process(
@@ -346,6 +351,21 @@ extension UserDefaults {
 
 @MainActor
 final class SavedPasswordRefreshTests: XCTestCase {
+    func testPlainFilesNeverCarryEncryptedDetails() {
+        let photo = URL(fileURLWithPath: "/tmp/photo.jpg")
+        let processor = FakeFileProcessor()
+        processor.securityLevels = [photo: .high]
+        processor.rememberedFiles = [photo]
+        let viewModel = EncryptionViewModel(
+            processor: processor,
+            preferencesModel: PreferencesModel(store: PreferencesStore(defaults: .ephemeral())),
+            notifier: RecordingNotifier()
+        )
+        viewModel.add([photo])
+        XCTAssertNil(viewModel.items[0].securityLevel)
+        XCTAssertFalse(viewModel.items[0].hasRememberedPassword)
+    }
+
     func testRefreshPicksUpAChangedSavedPassword() {
         let locked = URL(fileURLWithPath: "/tmp/secret.pxenc")
         let processor = FakeFileProcessor(encryptedFiles: [locked])
@@ -358,7 +378,9 @@ final class SavedPasswordRefreshTests: XCTestCase {
         XCTAssertFalse(viewModel.items[0].hasRememberedPassword)
 
         processor.rememberedFiles = [locked]
-        viewModel.refreshSavedPassword(for: locked)
+        processor.securityLevels = [locked: .maximum]
+        viewModel.refreshInspection(for: locked)
         XCTAssertTrue(viewModel.items[0].hasRememberedPassword)
+        XCTAssertEqual(viewModel.items[0].securityLevel, .maximum)
     }
 }

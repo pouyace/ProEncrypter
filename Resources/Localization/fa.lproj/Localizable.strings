@@ -106,6 +106,8 @@
 "Password saved in Keychain" = "رمز عبور در Keychain ذخیره شده است";
 "Forget Saved Password" = "فراموش کردن رمز ذخیره‌شده";
 "Change Password…" = "تغییر رمز عبور…";
+"Preview Selected File" = "پیش‌نمایش فایل انتخاب‌شده";
+"Security level this file was encrypted with" = "سطح امنیتی که این فایل با آن رمزگذاری شده است";
 "Change Password" = "تغییر رمز عبور";
 "Current password" = "رمز عبور فعلی";
 "New password" = "رمز عبور جدید";

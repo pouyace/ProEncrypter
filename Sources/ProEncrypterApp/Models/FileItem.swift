@@ -1,3 +1,4 @@
+import EncryptionCore
 import Foundation
 import UniformTypeIdentifiers
 
@@ -36,6 +37,8 @@ struct FileItem: Identifiable, Equatable {
     var status: Status = .pending
     /// Its password is saved in the Keychain, so it can be decrypted without typing one.
     var hasRememberedPassword = false
+    /// Key-derivation strength of an encrypted file, from its header.
+    var securityLevel: SecurityLevel?
 
     var name: String { url.lastPathComponent }
 
@@ -45,6 +48,13 @@ struct FileItem: Identifiable, Equatable {
 
     var category: FileCategory {
         operation == .decrypt ? .encrypted : FileCategory(url: url)
+    }
+
+    /// Copies what inspection found; only encrypted files carry these details.
+    mutating func apply(_ inspection: FileInspection) {
+        let isEncrypted = operation == .decrypt
+        hasRememberedPassword = isEncrypted && inspection.hasRememberedPassword
+        securityLevel = isEncrypted ? inspection.securityLevel : nil
     }
 }
 

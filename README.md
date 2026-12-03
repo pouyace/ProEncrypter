@@ -23,7 +23,8 @@ password to get the original back.
 - Optional: save each file's password in your Keychain and open it later without typing (off by default)
 - Drag finished files straight out of the list into Finder or Mail
 - Change the password of an encrypted file in place — re-encrypted stream to stream, never decrypted to disk
-- Keyboard-first: ⌘O add files, ⌘↩ start, ⌘. cancel, ⌘K clear finished
+- Keyboard-first: ⌘O add files, ⌘↩ start, ⌘. cancel, ⌘K clear finished, Space / ⌘Y preview the selected file
+- Each encrypted file shows the security level it was locked with — read without the password
 - A sound when long runs finish, and a notification if you switched to another app
 - Choose an output folder or save next to the original — remembered between launches
 - Optional "Move originals to Trash", only after the encrypted copy is verified with your password

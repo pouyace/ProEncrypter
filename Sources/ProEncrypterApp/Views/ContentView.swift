@@ -48,6 +48,7 @@ struct ContentView: View {
         ) { result in
             if case .success(let urls) = result { viewModel.add(urls) }
         }
+        .background(SpaceKeyMonitor { handleSpaceKey(fromSheet: $0) })
         .sheet(item: $previewModel.preview) { preview in
             PreviewSheet(preview: preview)
         }
@@ -60,6 +61,16 @@ struct ContentView: View {
             actions: { Button("OK", role: .cancel) {} },
             message: { Text(previewModel.errorMessage ?? "") }
         )
+    }
+
+    /// Space toggles the preview of the selected row, like Quick Look in Finder.
+    private func handleSpaceKey(fromSheet: Bool) -> Bool {
+        if previewModel.preview != nil {
+            previewModel.preview = nil
+            return true
+        }
+        guard !fromSheet else { return false }
+        return PreviewCoordinator.previewSelection(viewModel: viewModel, previewModel: previewModel)
     }
 }
 

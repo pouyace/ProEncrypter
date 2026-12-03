@@ -13,13 +13,21 @@ struct ProcessingSettings: Sendable {
     var remembersPassword = false
 }
 
+/// What can be learned about a file before processing it, without a password.
+struct FileInspection: Equatable, Sendable {
+    var operation: FileItem.Operation
+    /// For encrypted files: the level read from the header.
+    var securityLevel: SecurityLevel?
+    /// For encrypted files: whether its password is saved in the Keychain.
+    var hasRememberedPassword = false
+}
+
 /// The boundary between UI and the encryption engine. Abstracted so the view model
 /// can be exercised with a fake implementation.
 protocol FileProcessing: Sendable {
     func expandSelection(_ urls: [URL]) -> [URL]
-    func operation(for url: URL) -> FileItem.Operation
-    /// Whether the password of this encrypted file was saved, so it can be opened without typing it.
-    func hasRememberedPassword(for url: URL) -> Bool
+    /// Decides what will happen to `url` and gathers what the row shows about it.
+    func inspect(_ url: URL) -> FileInspection
     func forgetPassword(for url: URL)
     func process(
         _ url: URL,
@@ -56,12 +64,15 @@ struct FileProcessingService: FileProcessing {
         FileCollector.collectFiles(from: urls)
     }
 
-    func operation(for url: URL) -> FileItem.Operation {
-        EncryptedFileInspector.isEncryptedFile(at: url) ? .decrypt : .encrypt
-    }
-
-    func hasRememberedPassword(for url: URL) -> Bool {
-        passwords.hasPassword(forEncryptedFileAt: url)
+    func inspect(_ url: URL) -> FileInspection {
+        // The magic bytes decide the operation, so a file with a damaged header is still offered
+        // for decryption (and reports why it fails) rather than being encrypted a second time.
+        guard EncryptedFileInspector.isEncryptedFile(at: url) else { return FileInspection(operation: .encrypt) }
+        return FileInspection(
+            operation: .decrypt,
+            securityLevel: EncryptedFileInspector.securityLevel(at: url),
+            hasRememberedPassword: passwords.hasPassword(forEncryptedFileAt: url)
+        )
     }
 
     func forgetPassword(for url: URL) {

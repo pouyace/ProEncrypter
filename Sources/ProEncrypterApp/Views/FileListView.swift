@@ -32,6 +32,7 @@ struct FileListView: View {
                     ForEach(viewModel.items) { item in
                         FileRowView(
                             item: item,
+                            isSelected: viewModel.selectedItemID == item.id,
                             preview: previewAction(for: item),
                             actions: actions(for: item)
                         )
@@ -46,6 +47,7 @@ struct FileListView: View {
     private func actions(for item: FileItem) -> FileRowView.Actions {
         let canChangePassword = item.operation == .decrypt && item.status == .pending && !viewModel.isProcessing
         return FileRowView.Actions(
+            select: { viewModel.select(item) },
             remove: { viewModel.remove(item) },
             forgetPassword: { viewModel.forgetPassword(for: item) },
             changePassword: canChangePassword ? { onChangePassword(item) } : nil
@@ -57,7 +59,7 @@ struct FileListView: View {
         guard item.operation == .decrypt, item.status == .pending else { return nil }
         let password = viewModel.password
         return FileRowView.PreviewAction(
-            isEnabled: !viewModel.isProcessing && previewModel.canPreview(item, password: password),
+            isEnabled: PreviewCoordinator.canPreview(item, viewModel: viewModel, previewModel: previewModel),
             isLoading: previewModel.loadingItemID == item.id,
             perform: { previewModel.show(item, password: password) }
         )
@@ -72,9 +74,11 @@ struct FileRowView: View {
     }
 
     let item: FileItem
+    let isSelected: Bool
     let preview: PreviewAction?
     /// What the row's buttons and context menu can do; `nil` hides an action.
     struct Actions {
+        let select: () -> Void
         let remove: () -> Void
         let forgetPassword: () -> Void
         let changePassword: (() -> Void)?
@@ -101,6 +105,12 @@ struct FileRowView: View {
                             .foregroundStyle(.orange)
                             .help("Password saved in Keychain")
                     }
+                    if let level = item.securityLevel {
+                        Label(level.title, systemImage: "shield.lefthalf.filled")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .help("Security level this file was encrypted with")
+                    }
                     Text(item.formattedSize)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -114,8 +124,14 @@ struct FileRowView: View {
         .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.primary.opacity(isHovering ? 0.06 : 0.03))
+                .fill(isSelected ? Color.accentColor.opacity(0.16) : Color.primary.opacity(isHovering ? 0.06 : 0.03))
         )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.accentColor.opacity(isSelected ? 0.5 : 0), lineWidth: 1)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture(perform: actions.select)
         .onHover { isHovering = $0 }
         .draggingFile(item.status.output)
         .contextMenu {

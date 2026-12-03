@@ -27,7 +27,7 @@ struct ProEncrypterApp: App {
             preferencesModel: preferences
         )
         changePasswordModel.onPasswordChanged = { [weak viewModel] url in
-            viewModel?.refreshSavedPassword(for: url)
+            viewModel?.refreshInspection(for: url)
         }
         _changePasswordModel = StateObject(wrappedValue: changePasswordModel)
     }
@@ -45,7 +45,7 @@ struct ProEncrypterApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
-        .commands { AppCommands(viewModel: viewModel) }
+        .commands { AppCommands(viewModel: viewModel, previewModel: previewModel) }
 
         Settings {
             SettingsView()

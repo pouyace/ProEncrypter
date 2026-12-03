@@ -1,0 +1,58 @@
+import EncryptionCore
+import XCTest
+@testable import ProEncrypterApp
+
+@MainActor
+final class PreviewCoordinatorTests: XCTestCase {
+    private var viewModel: EncryptionViewModel!
+    private var previewer: FakePreviewer!
+    private var previewModel: PreviewModel!
+
+    private let locked = URL(fileURLWithPath: "/tmp/secret.pxenc")
+    private let photo = URL(fileURLWithPath: "/tmp/photo.jpg")
+
+    override func setUp() async throws {
+        viewModel = EncryptionViewModel(
+            processor: FakeFileProcessor(encryptedFiles: [locked]),
+            preferencesModel: PreferencesModel(store: PreferencesStore(defaults: .ephemeral())),
+            notifier: RecordingNotifier()
+        )
+        previewer = FakePreviewer()
+        previewModel = PreviewModel(previewer: previewer)
+        viewModel.add([photo, locked])
+    }
+
+    func testNothingSelectedMeansNoPreview() {
+        viewModel.password = "pw"
+        XCTAssertNil(viewModel.selectedItem)
+        XCTAssertFalse(PreviewCoordinator.previewSelection(viewModel: viewModel, previewModel: previewModel))
+    }
+
+    func testSelectedEncryptedFileIsPreviewedWithTheTypedPassword() async {
+        viewModel.password = "pw"
+        viewModel.select(viewModel.items[1])
+        XCTAssertTrue(PreviewCoordinator.canPreviewSelection(viewModel: viewModel, previewModel: previewModel))
+
+        XCTAssertTrue(PreviewCoordinator.previewSelection(viewModel: viewModel, previewModel: previewModel))
+        while previewModel.loadingItemID != nil { await Task.yield() }
+
+        XCTAssertEqual(previewer.requests, [locked])
+        XCTAssertNotNil(previewModel.preview)
+    }
+
+    func testPlainFilesAndMissingPasswordsAreNotPreviewed() {
+        viewModel.select(viewModel.items[1])
+        XCTAssertFalse(PreviewCoordinator.canPreviewSelection(viewModel: viewModel, previewModel: previewModel), "No password")
+
+        viewModel.password = "pw"
+        viewModel.select(viewModel.items[0])
+        XCTAssertFalse(PreviewCoordinator.canPreviewSelection(viewModel: viewModel, previewModel: previewModel), "Plain file")
+        XCTAssertTrue(previewer.requests.isEmpty)
+    }
+
+    func testRemovingTheSelectedRowClearsTheSelection() {
+        viewModel.select(viewModel.items[0])
+        viewModel.remove(viewModel.items[0])
+        XCTAssertNil(viewModel.selectedItem)
+    }
+}
