@@ -105,3 +105,6 @@ Each record is `kind (1) | length (4) | AES-GCM ciphertext + 16-byte tag`. The n
 cannot be swapped, re-labelled, dropped or appended without detection.
 
 > ⚠️ There is no password recovery. If you forget the password, the data is gone.
+
+See [SECURITY.md](SECURITY.md) for what is and is not protected (file size, metadata, deleted
+originals, passwords in memory).

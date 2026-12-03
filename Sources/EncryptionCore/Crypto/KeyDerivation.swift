@@ -47,9 +47,15 @@ public struct PBKDF2KeyDeriver: KeyDeriving {
         guard parameters.algorithm == .pbkdf2SHA256 else { throw EncryptionError.keyDerivationFailed }
 
         // Normalise so "é" typed two different ways yields the same key.
-        let passwordBytes = Array(password.precomposedStringWithCanonicalMapping.utf8)
+        var passwordBytes = Array(password.precomposedStringWithCanonicalMapping.utf8)
         let salt = Array(parameters.salt)
         var derived = [UInt8](repeating: 0, count: Self.keyByteCount)
+        // Wipe our copies of the secret on every path, including failures. (The `String` itself
+        // cannot be wiped — see SECURITY.md.)
+        defer {
+            SecureWipe.wipe(&passwordBytes)
+            SecureWipe.wipe(&derived)
+        }
 
         let status = passwordBytes.withUnsafeBufferPointer { passwordBuffer in
             passwordBuffer.withMemoryRebound(to: Int8.self) { passwordChars in
@@ -64,13 +70,7 @@ public struct PBKDF2KeyDeriver: KeyDeriving {
             }
         }
         guard status == Int32(kCCSuccess) else { throw EncryptionError.keyDerivationFailed }
-        defer { derived.resetBytes(in: derived.indices) }
+        // SymmetricKey copies the bytes into CryptoKit's own storage, which it zeroes on release.
         return SymmetricKey(data: derived)
-    }
-}
-
-private extension Array where Element == UInt8 {
-    mutating func resetBytes(in range: Range<Int>) {
-        for index in range { self[index] = 0 }
     }
 }

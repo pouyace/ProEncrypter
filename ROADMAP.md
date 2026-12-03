@@ -8,7 +8,8 @@ architecture review in the log at the bottom.
 
 - [ ] Persian number formatting for byte sizes in file rows (ByteCountFormatter follows the locale; verify RTL layout on a real Mac)
 - [ ] Batch "Change Password…" / "Upgrade Security…" for several selected files at once (needs multi-selection)
-- [ ] Wipe password memory more aggressively (SecureField buffers are outside our control; document the limits)
+- [ ] "Upgrade All Weaker Files" batch command (re-encrypt every flagged row in one run)
+- [ ] Optional size padding so ciphertext length hides the exact plaintext size (format v2)
 
 ## Done
 
@@ -39,6 +40,7 @@ architecture review in the log at the bottom.
 - [x] Finder-like list keys: ↑/↓ move the selection (auto-scrolls), ⌫ removes the selected row
 - [x] Accessibility: one spoken summary per row, labelled icon buttons, row commands as VoiceOver actions, Reduce Motion
 - [x] Password auto-clear: after 1/5/15 idle minutes (default 5) and when the Mac sleeps or locks
+- [x] Key-derivation buffers wiped with `memset_s` on every path; SECURITY.md documents the threat model and limits
 - [x] Localisation: English + فارسی (right-to-left), language picker in Settings with Restart Now
 
 ## Review log
@@ -257,3 +259,15 @@ architecture review in the log at the bottom.
   `.never` here; the store reads `object(forKey:)` so the default stays 5 minutes. Tested.
 - The monitor is owned by `AppDelegate` and started from the window's `onAppear` — same pattern
   as `FileOpenQueue`, and idempotent if the window reappears.
+
+### Iteration 18 — memory hygiene, threat model
+- The derived key was zeroed with a plain loop *after* a successful derivation only: the optimiser
+  may delete such dead stores, and the failure path skipped it entirely. The password's UTF-8
+  copy was never wiped. Both now go through `SecureWipe.wipe` (`memset_s`, which may not be
+  elided) in a single `defer` placed before any early exit.
+- Honesty over false comfort: Swift `String`s cannot be wiped, so SECURITY.md says so and
+  explains the mitigations actually in place (auto-clear, short-lived buffers, CryptoKit keys).
+- Writing the threat model surfaced a real leak — ciphertext length reveals plaintext size — now
+  on the backlog as optional padding in a future format version, rather than silently ignored.
+- CI note: one run was cancelled by GitHub ("job not acquired by runner", macOS capacity), not by
+  a test; it was re-run rather than treated as green.

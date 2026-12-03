@@ -1,3 +1,4 @@
+import CryptoKit
 import XCTest
 @testable import EncryptionCore
 
@@ -70,5 +71,29 @@ final class FormatTests: XCTestCase {
         XCTAssertEqual(UniqueFileNamer.availableURL(in: directory, preferredName: "a.txt").lastPathComponent, "a.txt")
         try Data().write(to: directory.appendingPathComponent("a.txt"))
         XCTAssertEqual(UniqueFileNamer.availableURL(in: directory, preferredName: "a.txt").lastPathComponent, "a 2.txt")
+    }
+}
+
+final class SecureWipeTests: XCTestCase {
+    func testWipeZeroesEveryByte() {
+        var secret: [UInt8] = Array("hunter2-hunter2".utf8)
+        SecureWipe.wipe(&secret)
+        XCTAssertEqual(secret, [UInt8](repeating: 0, count: 15))
+    }
+
+    func testWipingAnEmptyBufferIsANoOp() {
+        var empty: [UInt8] = []
+        SecureWipe.wipe(&empty)
+        XCTAssertTrue(empty.isEmpty)
+    }
+
+    func testKeyDerivationStillWorksAfterWiping() throws {
+        // The derived key must be copied out *before* the local buffer is wiped.
+        let parameters = KeyDerivationParameters(iterations: 1_000, salt: Data(repeating: 1, count: KeyDerivationParameters.saltLength))
+        let first = try PBKDF2KeyDeriver().deriveKey(from: "pw", parameters: parameters)
+        let second = try PBKDF2KeyDeriver().deriveKey(from: "pw", parameters: parameters)
+        let firstBytes = first.withUnsafeBytes { Data($0) }
+        XCTAssertEqual(firstBytes, second.withUnsafeBytes { Data($0) })
+        XCTAssertNotEqual(firstBytes, Data(count: 32), "Not an all-zero key")
     }
 }
