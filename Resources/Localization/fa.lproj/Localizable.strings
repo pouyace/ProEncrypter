@@ -61,7 +61,7 @@
 "Process %@" = "پردازش %@";
 "1 File" = "۱ فایل";
 "%lld Files" = "%lld فایل";
-"Encrypted Files %@" = "فایل‌های رمزگذاری‌شده %@";
+"Encrypted Files" = "فایل‌های رمزگذاری‌شده";
 
 /* Completion notification */
 "All done" = "همه انجام شد";

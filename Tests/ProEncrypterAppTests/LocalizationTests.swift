@@ -32,28 +32,38 @@ final class LocalizationTests: XCTestCase {
     func testCodeKeysResolveInPersian() throws {
         let bundle = try makeBundle(languages: ["fa"])
         let name = "2 files"
-        XCTAssertEqual(String(localized: "Encrypt \(name)", bundle: bundle), "رمزگذاری 2 files")
+        // Interpolated values are wrapped in bidi isolates (U+2068…U+2069) so LTR names read
+        // correctly inside RTL sentences; compare without them.
+        XCTAssertEqual(Self.withoutIsolates(String(localized: "Encrypt \(name)", bundle: bundle)), "رمزگذاری 2 files")
         let english = Locale(identifier: "en_US")  // fixed digits, whatever the CI machine's locale
-        XCTAssertEqual(String(localized: "\(3) files", bundle: bundle, locale: english), "3 فایل", "Int maps to %lld")
-        XCTAssertEqual(String(localized: "Finished with \(3) errors", bundle: bundle, locale: english), "پایان با 3 خطا")
+        XCTAssertEqual(Self.withoutIsolates(String(localized: "\(3) files", bundle: bundle, locale: english)), "3 فایل", "Int maps to %lld")
+        XCTAssertEqual(Self.withoutIsolates(String(localized: "Finished with \(3) errors", bundle: bundle, locale: english)), "پایان با 3 خطا")
         XCTAssertEqual(String(localized: "list.separator", defaultValue: ", ", bundle: bundle), "، ")
     }
 
-    func testLanguageStoreWritesAndClearsTheOverride() {
-        let defaults = UserDefaults.ephemeral()
+    func testLanguageStoreWritesAndClearsTheOverride() throws {
+        let suite = "LanguageStoreTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        /// Reads only this app's domain; `object(forKey:)` would fall through to the global one.
+        func override() -> Any? { defaults.persistentDomain(forName: suite)?[LanguageStore.appleLanguagesKey] }
         let store = LanguageStore(defaults: defaults)
         XCTAssertEqual(store.selection, .system)
 
         store.select(.persian)
         XCTAssertEqual(store.selection, .persian)
-        XCTAssertEqual(defaults.stringArray(forKey: LanguageStore.appleLanguagesKey), ["fa"])
+        XCTAssertEqual(override() as? [String], ["fa"])
 
         store.select(.system)
         XCTAssertEqual(store.selection, .system)
-        XCTAssertNil(defaults.object(forKey: LanguageStore.appleLanguagesKey))
+        XCTAssertNil(override(), "System removes the per-app override")
     }
 
     // MARK: - Helpers
+
+    private static func withoutIsolates(_ string: String) -> String {
+        string.filter { $0 != "\u{2068}" && $0 != "\u{2069}" }
+    }
 
     private static func placeholders(in string: String) -> [String] {
         let regex = try! NSRegularExpression(pattern: "%(?:\\d+\\$)?(?:lld|ld|d|@)")

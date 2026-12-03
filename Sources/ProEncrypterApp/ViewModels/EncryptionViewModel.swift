@@ -197,7 +197,8 @@ final class EncryptionViewModel: ObservableObject {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")  // stable, Gregorian, ASCII digits in file names
         formatter.dateFormat = "yyyy-MM-dd HH.mm"
-        return String(localized: "Encrypted Files \(formatter.string(from: date))")
+        // Not interpolated: localized interpolation adds invisible bidi marks, which must not end up in a file name.
+        return String(localized: "Encrypted Files") + " " + formatter.string(from: date)
     }
 
     /// Snapshot of the password and preferences, taken once so a run is unaffected by later edits.

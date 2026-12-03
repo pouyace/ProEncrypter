@@ -149,6 +149,8 @@ architecture review in the log at the bottom.
   `Bundle.module` for an executable target would add a second bundle to ship for no gain.
 - Archive names now format dates with `en_US_POSIX`: a Persian locale would otherwise switch the
   file name to the Solar Hijri calendar and Persian digits mid-way through a sort order.
+- Localized interpolation wraps values in bidi isolates (U+2068/U+2069) — right for UI text, wrong
+  in a file name, so the archive name concatenates instead of interpolating.
 - Language choice is a small `LanguageStore` (per-app `AppleLanguages` override, "System" clears
   it) tested against ephemeral defaults; relaunching is isolated in `AppRelauncher`.
 - Tests guard the tables: they must parse, every translation keeps the key's placeholders, and the
