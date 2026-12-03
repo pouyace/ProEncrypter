@@ -1,0 +1,63 @@
+import Foundation
+
+/// Encrypts short texts into an armored block (see `TextArmor`) and decrypts pasted blocks.
+///
+/// The block is an ordinary `.pxenc` container — same KDF, AES-GCM records and tamper
+/// detection as files — so it can also be saved as a file and decrypted by the main window.
+/// Messages are always size-padded: otherwise the block's length would reveal the text's length,
+/// which for short messages ("yes" / "no") can be the whole secret.
+public struct TextEncryptor: Sendable {
+    /// The name stored inside, used if the block is ever decrypted as a file.
+    public static let containerFileName = "message.txt"
+
+    private let encryptor: FileEncryptor
+    private let decryptor: FileDecryptor
+
+    public init(encryptor: FileEncryptor = FileEncryptor(), decryptor: FileDecryptor = FileDecryptor()) {
+        self.encryptor = encryptor
+        self.decryptor = decryptor
+    }
+
+    public func encrypt(_ text: String, password: String) throws -> String {
+        guard !password.isEmpty else { throw EncryptionError.emptyPassword }
+        return try withScratchDirectory { directory in
+            let container = try encryptor.encrypt(
+                source: DataByteSource(Data(text.utf8)),
+                originalName: Self.containerFileName,
+                into: directory,
+                password: password,
+                options: EncryptionOptions(hidesFileSize: true),
+                progress: nil
+            )
+            return TextArmor.wrap(try Data(contentsOf: container))
+        }
+    }
+
+    /// Decrypts the first block found in `armoredText`; surrounding text is ignored.
+    public func decrypt(_ armoredText: String, password: String) throws -> String {
+        let container = try TextArmor.unwrap(armoredText)
+        return try withScratchDirectory { directory in
+            let url = directory.appendingPathComponent("message.pxenc")
+            try container.write(to: url)
+            let content = try decryptor.decryptInMemory(fileAt: url, password: password)
+            guard let text = String(data: content.data, encoding: .utf8) else {
+                throw EncryptionError.corruptedFile
+            }
+            return text
+        }
+    }
+
+    /// The engine streams through files; only ciphertext ever lands in this private folder,
+    /// and it is removed before returning.
+    private func withScratchDirectory<T>(_ body: (URL) throws -> T) throws -> T {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ProEncrypter-text-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
+        defer { try? FileManager.default.removeItem(at: directory) }
+        return try body(directory)
+    }
+}

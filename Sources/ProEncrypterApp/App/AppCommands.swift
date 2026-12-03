@@ -5,6 +5,7 @@ import SwiftUI
 struct AppCommands: Commands {
     @ObservedObject var viewModel: EncryptionViewModel
     @ObservedObject var previewModel: PreviewModel
+    @ObservedObject var textModel: TextEncryptionModel
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -34,6 +35,9 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut("y")
             .disabled(!PreviewCoordinator.canPreviewSelection(viewModel: viewModel, previewModel: previewModel))
+
+            Button("Encrypt or Decrypt Text…", action: textModel.present)
+                .keyboardShortcut("t")
 
             Button("Clear Finished", action: viewModel.clearFinished)
                 .keyboardShortcut("k")

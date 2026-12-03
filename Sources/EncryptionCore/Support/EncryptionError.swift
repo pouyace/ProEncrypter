@@ -10,6 +10,8 @@ public enum EncryptionError: LocalizedError, Equatable, Sendable {
     case keyDerivationFailed
     case invalidFileName
     case tooLargeForPreview(limit: UInt64)
+    /// Pasted text holds no complete ProEncrypter block, or the block is not valid base64.
+    case noEncryptedText
 
     /// Messages are looked up in the host app's `Localizable.strings` (English is the key).
     public var errorDescription: String? {
@@ -28,6 +30,8 @@ public enum EncryptionError: LocalizedError, Equatable, Sendable {
             return String(localized: "Could not derive an encryption key from the password.")
         case .invalidFileName:
             return String(localized: "The encrypted file contains an invalid file name.")
+        case .noEncryptedText:
+            return String(localized: "No complete encrypted text block was found. Paste everything from BEGIN to END.")
         case .tooLargeForPreview(let limit):
             let size = ByteSize.format(Int64(clamping: limit))
             return String(localized: "This file is too large to preview (limit \(size)). Decrypt it instead.")

@@ -1,0 +1,93 @@
+import AppKit
+import SwiftUI
+
+/// Type or paste a message: plain text is encrypted into a block to paste anywhere,
+/// a pasted block is decrypted back to the message.
+struct TextEncryptionSheet: View {
+    @ObservedObject var model: TextEncryptionModel
+    @State private var isRevealed = false
+    @State private var didCopy = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            header
+
+            TextEditor(text: $model.input)
+                .font(model.mode == .decrypt ? .system(.caption, design: .monospaced) : .body)
+                .frame(minHeight: 110)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+                .accessibilityLabel("Message")
+
+            PasswordField(title: "Password", text: $model.password, isRevealed: $isRevealed)
+
+            if let error = model.errorMessage {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+            if let result = model.result {
+                resultView(result)
+            }
+
+            footer
+        }
+        .padding(22)
+        .frame(width: 520)
+        .interactiveDismissDisabled(model.isWorking)
+        .onChange(of: model.result) { _ in didCopy = false }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Image(systemName: model.mode == .decrypt ? "lock.open.fill" : "text.bubble.fill")
+                .foregroundStyle(Theme.accentGradient)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.mode == .decrypt ? "Decrypt Text" : "Encrypt Text")
+                    .font(.headline)
+                Text(model.mode == .decrypt
+                     ? "A ProEncrypter block was found — enter its password."
+                     : "Type a message, or paste a ProEncrypter block to decrypt it.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func resultView(_ result: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ScrollView {
+                Text(result)
+                    .font(model.mode == .encrypt ? .system(.caption, design: .monospaced) : .body)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(8)
+            }
+            .frame(maxHeight: 160)
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(result, forType: .string)
+                didCopy = true
+            } label: {
+                Label(didCopy ? "Copied" : "Copy", systemImage: didCopy ? "checkmark" : "doc.on.doc")
+            }
+        }
+    }
+
+    private var footer: some View {
+        HStack {
+            if model.isWorking {
+                ProgressView()
+                    .controlSize(.small)
+            }
+            Spacer()
+            Button("Done") { model.dismiss() }
+                .keyboardShortcut(.cancelAction)
+                .disabled(model.isWorking)
+            Button(model.mode == .decrypt ? "Decrypt" : "Encrypt") { model.run() }
+                .keyboardShortcut(.defaultAction)
+                .disabled(!model.canRun)
+        }
+    }
+}

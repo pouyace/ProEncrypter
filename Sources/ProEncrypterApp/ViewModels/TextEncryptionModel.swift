@@ -1,0 +1,70 @@
+import EncryptionCore
+import Foundation
+
+/// State of the "Encrypt or Decrypt Text" sheet. Whether it encrypts or decrypts follows from
+/// the input: a pasted ProEncrypter block is decrypted, anything else is encrypted.
+@MainActor
+final class TextEncryptionModel: ObservableObject {
+    enum Mode: Equatable {
+        case encrypt, decrypt
+    }
+
+    @Published var isPresented = false
+    /// Editing the input invalidates the previous result.
+    @Published var input = "" { didSet { if input != oldValue { clearResult() } } }
+    @Published var password = ""
+    @Published private(set) var result: String?
+    @Published private(set) var errorMessage: String?
+    @Published private(set) var isWorking = false
+
+    private let sealer: TextSealing
+    private let preferencesModel: PreferencesModel
+
+    init(sealer: TextSealing = TextEncryptionService(), preferencesModel: PreferencesModel) {
+        self.sealer = sealer
+        self.preferencesModel = preferencesModel
+    }
+
+    var mode: Mode { TextArmor.containsBlock(input) ? .decrypt : .encrypt }
+    var canRun: Bool { !isWorking && !input.isEmpty && !password.isEmpty }
+
+    func present() {
+        isPresented = true
+    }
+
+    @discardableResult
+    func run() -> Task<Void, Never>? {
+        guard canRun else { return nil }
+        let input = input
+        let password = password
+        let mode = mode
+        let level = preferencesModel.preferences.securityLevel
+        isWorking = true
+        clearResult()
+
+        return Task {
+            defer { isWorking = false }
+            do {
+                switch mode {
+                case .encrypt: result = try await sealer.encrypt(input, password: password, securityLevel: level)
+                case .decrypt: result = try await sealer.decrypt(input, password: password)
+                }
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    /// Closes the sheet and forgets everything typed or decrypted — also used when the Mac locks.
+    func dismiss() {
+        isPresented = false
+        input = ""
+        password = ""
+        clearResult()
+    }
+
+    private func clearResult() {
+        result = nil
+        errorMessage = nil
+    }
+}

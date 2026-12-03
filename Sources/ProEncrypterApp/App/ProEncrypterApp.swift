@@ -9,6 +9,7 @@ struct ProEncrypterApp: App {
     @StateObject private var viewModel: EncryptionViewModel
     @StateObject private var previewModel: PreviewModel
     @StateObject private var changePasswordModel: ChangePasswordModel
+    @StateObject private var textModel: TextEncryptionModel
 
     /// Composition root: the one place where shared objects are created and wired together.
     init() {
@@ -32,11 +33,17 @@ struct ProEncrypterApp: App {
             viewModel?.refreshInspection(for: url)
         }
         _changePasswordModel = StateObject(wrappedValue: changePasswordModel)
+        _textModel = StateObject(wrappedValue: TextEncryptionModel(preferencesModel: preferences))
     }
 
     var body: some Scene {
         WindowGroup {
-            ContentView(viewModel: viewModel, previewModel: previewModel, changePasswordModel: changePasswordModel)
+            ContentView(
+                viewModel: viewModel,
+                previewModel: previewModel,
+                changePasswordModel: changePasswordModel,
+                textModel: textModel
+            )
                 .environmentObject(preferences)
                 .frame(minWidth: 580, minHeight: 680)
                 .onAppear {
@@ -45,15 +52,19 @@ struct ProEncrypterApp: App {
                     appDelegate.fileOpenQueue.attach { [viewModel] urls in viewModel.add(urls) }
                     appDelegate.startActivityMonitor(
                         onTick: { [viewModel] in viewModel.clearPasswordIfIdle() },
-                        onLock: { [viewModel, changePasswordModel] in
-                            if viewModel.systemDidLock() { changePasswordModel.dismiss() }
+                        onLock: { [viewModel, changePasswordModel, textModel] in
+                            // Every password field follows the same auto-clear choice; the text
+                            // sheet also forgets the message it shows.
+                            guard viewModel.systemDidLock() else { return }
+                            changePasswordModel.dismiss()
+                            textModel.dismiss()
                         }
                     )
                 }
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
-        .commands { AppCommands(viewModel: viewModel, previewModel: previewModel) }
+        .commands { AppCommands(viewModel: viewModel, previewModel: previewModel, textModel: textModel) }
 
         Settings {
             SettingsView()

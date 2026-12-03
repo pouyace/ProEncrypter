@@ -5,6 +5,7 @@ struct ContentView: View {
     @ObservedObject var viewModel: EncryptionViewModel
     @ObservedObject var previewModel: PreviewModel
     @ObservedObject var changePasswordModel: ChangePasswordModel
+    @ObservedObject var textModel: TextEncryptionModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -12,7 +13,7 @@ struct ContentView: View {
             BackgroundView()
 
             VStack(spacing: 18) {
-                HeaderView()
+                HeaderView(onEncryptText: textModel.present)
 
                 DropZoneView(
                     isCompact: !viewModel.items.isEmpty,
@@ -30,6 +31,10 @@ struct ContentView: View {
                 }
 
                 PasswordPanel(viewModel: viewModel)
+                    // Each sheet hangs off a different view so they never compete.
+                    .sheet(isPresented: $textModel.isPresented, onDismiss: textModel.dismiss) {
+                        TextEncryptionSheet(model: textModel)
+                    }
                 ActionBar(viewModel: viewModel)
             }
             .padding(24)
@@ -116,6 +121,8 @@ private struct BackgroundView: View {
 }
 
 private struct HeaderView: View {
+    let onEncryptText: () -> Void
+
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: "lock.shield.fill")
@@ -134,6 +141,11 @@ private struct HeaderView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+
+            Button(action: onEncryptText) {
+                Label("Text", systemImage: "text.bubble")
+            }
+            .help("Encrypt a message to paste into a chat or email, or decrypt one (⌘T)")
         }
         .padding(.top, 8)
     }

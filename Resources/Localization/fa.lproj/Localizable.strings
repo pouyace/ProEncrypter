@@ -153,3 +153,16 @@
 "Could not derive an encryption key from the password." = "ساخت کلید رمزگذاری از رمز عبور ممکن نشد.";
 "The encrypted file contains an invalid file name." = "فایل رمزگذاری‌شده نام فایل نامعتبری دارد.";
 "This file is too large to preview (limit %@). Decrypt it instead." = "این فایل برای پیش‌نمایش بیش از حد بزرگ است (حداکثر %@). به‌جای آن، فایل را رمزگشایی کنید.";
+
+/* Text encryption */
+"Text" = "متن";
+"Encrypt a message to paste into a chat or email, or decrypt one (⌘T)" = "پیامی را برای ارسال در گفتگو یا ایمیل رمزگذاری کنید، یا پیامی را رمزگشایی کنید (⌘T)";
+"Encrypt or Decrypt Text…" = "رمزگذاری یا رمزگشایی متن…";
+"Encrypt Text" = "رمزگذاری متن";
+"Decrypt Text" = "رمزگشایی متن";
+"A ProEncrypter block was found — enter its password." = "یک بلوک ProEncrypter پیدا شد — رمز عبور آن را وارد کنید.";
+"Type a message, or paste a ProEncrypter block to decrypt it." = "پیامی بنویسید، یا یک بلوک ProEncrypter را برای رمزگشایی جای‌گذاری کنید.";
+"Message" = "پیام";
+"Copy" = "کپی";
+"Copied" = "کپی شد";
+"No complete encrypted text block was found. Paste everything from BEGIN to END." = "هیچ بلوک رمزگذاری‌شدهٔ کاملی پیدا نشد. همه‌چیز را از BEGIN تا END جای‌گذاری کنید.";

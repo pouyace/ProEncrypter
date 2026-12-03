@@ -6,7 +6,6 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Encrypt a text snippet into an armored text block to paste into chats or email, and decrypt pasted blocks
 - [ ] "Encrypt with ProEncrypter" in Finder's Services menu (right-click → Services)
 - [ ] Optional keyfile as a second factor next to the password (format v3)
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
@@ -49,6 +48,7 @@ architecture review in the log at the bottom.
 - [x] "Hide exact file sizes": Padmé padding in format v2, kept across password changes and upgrades
 - [x] ⌘-click multi-selection; "Change Password…" and ⌫ apply to every selected file
 - [x] "Verify Integrity" for encrypted files: checks the password and every byte, writes nothing
+- [x] Encrypt or decrypt text (⌘T): messages become a padded, armored block to paste into chats or email
 
 ## Review log
 
@@ -357,3 +357,18 @@ architecture review in the log at the bottom.
   `VerifiedFileInfo`; `VerifiedFileInfo` gained a public initializer so test doubles can make one.
 - The report is a small value type (`VerificationReport`) so its text is testable; the view only
   binds it to an alert.
+
+### Iteration 25 — encrypted text blocks
+- No second crypto format: a text block *is* a `.pxenc` container (base64 between BEGIN/END
+  markers), so it gets the same KDF, AES-GCM records and tamper detection, and a saved block
+  can even be decrypted as a file. `TextArmor` (pure, string ↔ bytes) is separate from
+  `TextEncryptor` (crypto), and each is tested on its own.
+- Text is always size-padded: without it the block length gives away the message length,
+  which for short answers is the whole secret. Padmé's 1 KB floor makes short messages equal.
+- The engine streams through files, so `TextEncryptor` uses a private (0700) scratch folder
+  that only ever holds ciphertext and is removed before returning; a new in-memory
+  `DataByteSource` feeds the plaintext in. Refactoring the pipeline onto an output protocol
+  was considered and deferred — it would touch atomic writing for one small caller.
+- The sheet decides encrypt vs decrypt from the input (a pasted block ⇒ decrypt), so there is
+  no mode switch to get wrong. It is cleared on Done and, like every password field, when the
+  Mac locks (following the auto-clear preference).
