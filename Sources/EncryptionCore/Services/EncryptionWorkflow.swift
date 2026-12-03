@@ -75,9 +75,9 @@ public struct EncryptionWorkflow: Sendable {
         guard options.removesOriginal else { return try encrypt(progress) }
 
         // Two passes: encryption is the first half of the progress bar, verification the second.
-        let output = try encrypt(Self.scaled(progress, from: 0, span: 0.5))
+        let output = try encrypt(scaled(progress, from: 0, span: 0.5))
         do {
-            try decryptor.verify(fileAt: output, password: password, progress: Self.scaled(progress, from: 0.5, span: 0.5))
+            try decryptor.verify(fileAt: output, password: password, progress: scaled(progress, from: 0.5, span: 0.5))
         } catch {
             // Never keep a copy we could not read back; the originals stay untouched.
             try? FileManager.default.removeItem(at: output)
@@ -102,11 +102,5 @@ public struct EncryptionWorkflow: Sendable {
     @discardableResult
     public func verify(fileAt source: URL, password: String, progress: ProgressHandler? = nil) throws -> VerifiedFileInfo {
         try decryptor.verify(fileAt: source, password: password, progress: progress)
-    }
-
-    /// Maps a 0…1 sub-task progress into `start…start+span` of the overall bar.
-    private static func scaled(_ progress: ProgressHandler?, from start: Double, span: Double) -> ProgressHandler? {
-        guard let progress else { return nil }
-        return { @Sendable value in progress(start + value * span) }
     }
 }

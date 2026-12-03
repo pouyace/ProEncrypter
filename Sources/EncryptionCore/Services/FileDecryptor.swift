@@ -91,74 +91,11 @@ public struct FileDecryptor: Sendable {
         try container.streamPlaintext(progress: nil) { data.append($0) }
         return DecryptedContent(fileName: try container.metadata.sanitizedFileName(), data: data)
     }
-}
 
-// MARK: - Reading a container
-
-/// An encrypted file whose header and metadata have been read and authenticated,
-/// positioned at the first data record.
-private struct OpenedContainer {
-    private static let maximumMetadataLength = 64 * 1024
-
-    let metadata: FileMetadata
-    private let input: FileHandle
-    private let cipher: RecordCipher
-    private let maximumRecordLength: Int
-
-    init(source: URL, password: String, keyDeriver: KeyDeriving) throws {
-        guard !password.isEmpty else { throw EncryptionError.emptyPassword }
-
-        let input = try FileHandle(forReadingFrom: source)
-        do {
-            let header = try EncryptedFileHeader(parsing: try input.readExactly(EncryptedFileHeader.serializedLength))
-            let key = try keyDeriver.deriveKey(from: password, parameters: header.keyDerivation)
-            let cipher = RecordCipher(key: key, header: header)
-
-            guard let record = try RecordIO.read(from: input, maximumLength: Self.maximumMetadataLength),
-                  record.kind == .metadata else {
-                throw EncryptionError.corruptedFile
-            }
-            self.metadata = try FileMetadata.decode(from: try cipher.open(record.sealed, kind: .metadata, index: 0))
-            self.input = input
-            self.cipher = cipher
-            self.maximumRecordLength = Int(header.chunkSize) + RecordCipher.tagLength
-        } catch {
-            try? input.close()
-            throw error
-        }
-    }
-
-    func close() {
-        try? input.close()
-    }
-
-    /// Authenticates and decrypts every data record in order, handing plaintext to `sink`.
-    func streamPlaintext(progress: ProgressHandler?, sink: (Data) throws -> Void) throws {
-        let expectedBytes = metadata.originalByteCount
-        var index: UInt64 = 1
-        var processed: UInt64 = 0
-
-        progress?(0)
-        while true {
-            try Task.checkCancellation()
-            guard let record = try RecordIO.read(from: input, maximumLength: maximumRecordLength),
-                  record.kind != .metadata else {
-                // Reached EOF before the final record: the file was truncated.
-                throw EncryptionError.corruptedFile
-            }
-            let plaintext = try cipher.open(record.sealed, kind: record.kind, index: index)
-            try sink(plaintext)
-
-            processed += UInt64(plaintext.count)
-            progress?(expectedBytes == 0 ? 1 : min(1, Double(processed) / Double(expectedBytes)))
-
-            if record.kind == .finalData { break }
-            index += 1
-        }
-
-        // Nothing may follow the final record, and the size must match.
-        guard try input.readExactly(1).isEmpty, processed == expectedBytes else {
-            throw EncryptionError.corruptedFile
-        }
+    /// Opens `source` as a stream of authenticated plaintext, e.g. to re-encrypt it.
+    func plaintextSource(fileAt source: URL, password: String) throws -> DecryptingByteSource {
+        DecryptingByteSource(
+            container: try OpenedContainer(source: source, password: password, keyDeriver: keyDeriver)
+        )
     }
 }

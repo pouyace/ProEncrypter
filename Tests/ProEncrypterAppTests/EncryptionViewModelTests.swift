@@ -343,3 +343,22 @@ extension UserDefaults {
         return defaults
     }
 }
+
+@MainActor
+final class SavedPasswordRefreshTests: XCTestCase {
+    func testRefreshPicksUpAChangedSavedPassword() {
+        let locked = URL(fileURLWithPath: "/tmp/secret.pxenc")
+        let processor = FakeFileProcessor(encryptedFiles: [locked])
+        let viewModel = EncryptionViewModel(
+            processor: processor,
+            preferencesModel: PreferencesModel(store: PreferencesStore(defaults: .ephemeral())),
+            notifier: RecordingNotifier()
+        )
+        viewModel.add([locked])
+        XCTAssertFalse(viewModel.items[0].hasRememberedPassword)
+
+        processor.rememberedFiles = [locked]
+        viewModel.refreshSavedPassword(for: locked)
+        XCTAssertTrue(viewModel.items[0].hasRememberedPassword)
+    }
+}

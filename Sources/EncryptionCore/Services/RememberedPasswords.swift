@@ -33,7 +33,15 @@ public struct RememberedPasswords: Sendable {
     }
 
     public func forgetPassword(forEncryptedFileAt url: URL) {
-        EncryptedFileInspector.fileIdentifier(at: url).map(vault.removePassword(for:))
+        if let identifier = EncryptedFileInspector.fileIdentifier(at: url) {
+            vault.removePassword(for: identifier)
+        }
+    }
+
+    /// Forgets by identifier — for when the file at the old identity no longer exists,
+    /// e.g. after its password was changed.
+    public func forgetPassword(identifier: String) {
+        vault.removePassword(for: identifier)
     }
 
     /// Passwords worth trying for `url`, most likely first: the remembered one, then the typed one.

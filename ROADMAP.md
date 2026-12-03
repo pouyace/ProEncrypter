@@ -7,7 +7,8 @@ architecture review in the log at the bottom.
 ## Backlog (top = next)
 
 - [ ] Persian number formatting for byte sizes in file rows (ByteCountFormatter follows the locale; verify RTL layout on a real Mac)
-- [ ] Change password of an encrypted file without decrypting to disk (re-encrypt stream → stream)
+- [ ] Batch "Change Password…" for several selected files at once
+- [ ] Show which security level a `.pxenc` file uses (cheap, from the clear header)
 - [ ] Quick Look-style keyboard preview (space bar on a selected row)
 
 ## Done
@@ -32,6 +33,7 @@ architecture review in the log at the bottom.
 - [x] "One archive" option: many files → one `.pxenc`; decrypting recreates them in a folder
 - [x] Optional Keychain storage of each encrypted file's password; key badge, "Forget Saved Password"
 - [x] Drag finished rows out of the list (to Finder, Mail…); context menu with Show in Finder
+- [x] Change Password… on encrypted files: re-encrypted stream → stream, never plaintext on disk; atomic swap after verification
 - [x] Localisation: English + فارسی (right-to-left), language picker in Settings with Restart Now
 
 ## Review log
@@ -175,3 +177,20 @@ architecture review in the log at the bottom.
   encryption whose password the user just typed.
 - One `RememberedPasswords` is created at the composition root and shared by processing and preview.
 - `FileItem.Status.output` removes three copies of `if case .completed(let output)` from views.
+
+### Iteration 13 — change password without plaintext on disk
+- `OpenedContainer` moved out of `FileDecryptor` and became *pull*-based (`nextPlaintext()`); the
+  old push API `streamPlaintext` is now a three-line loop over it, so there is still one record
+  loop. The end-of-file and size checks run *before* the final chunk is handed out.
+- Re-encryption is pure composition: `DecryptingByteSource` (a `ByteSource` over the old container)
+  plugs into the same `FileEncryptor` pipeline used for files and archives — the Strategy from
+  iteration 10 paid off again. `FileEncryptor.encrypt(source:…)` gained an internal `outputName`.
+- Safety: stage under a hidden unique name → verify with the new password → `replaceItemAt`. Any
+  failure deletes the staged copy; tests assert the original is byte-identical and nothing is left.
+- The new copy uses the *current* security level, so changing a password also upgrades old files.
+- New file identity means the Keychain entry must move: the service captures the old identifier
+  first, forgets it, then saves under the new one (`forgetPassword(identifier:)`).
+- Interface segregation again: `PasswordChanging` + `ChangePasswordModel` instead of growing
+  `FileProcessing`/`EncryptionViewModel`. The `scaled` progress helper moved from the workflow to
+  the core so both use cases share it. `PasswordField`/`StrengthMeter` moved to `Components`.
+- Rows had three loose callbacks; replaced with a `FileRowView.Actions` value (`nil` hides one).

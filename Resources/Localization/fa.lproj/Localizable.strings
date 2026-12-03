@@ -105,6 +105,13 @@
 "Each newly encrypted file's password is stored in your login Keychain, so you can open it here without typing. Anyone using your unlocked Mac account could open those files too." = "رمز عبور هر فایلی که از این پس رمزگذاری شود در Keychain حساب شما ذخیره می‌شود تا بدون تایپ کردن باز شود. هر کسی که به حساب باز مک شما دسترسی داشته باشد هم می‌تواند آن فایل‌ها را باز کند.";
 "Password saved in Keychain" = "رمز عبور در Keychain ذخیره شده است";
 "Forget Saved Password" = "فراموش کردن رمز ذخیره‌شده";
+"Change Password…" = "تغییر رمز عبور…";
+"Change Password" = "تغییر رمز عبور";
+"Current password" = "رمز عبور فعلی";
+"New password" = "رمز عبور جدید";
+"Confirm new password" = "تکرار رمز عبور جدید";
+"The password saved in Keychain will be used." = "از رمز ذخیره‌شده در Keychain استفاده می‌شود.";
+"The file is re-encrypted in place; its contents are never written to disk unencrypted." = "فایل در همان‌جا دوباره رمزگذاری می‌شود و محتوای آن هرگز بدون رمز روی دیسک نوشته نمی‌شود.";
 
 /* Errors */
 "Please enter a password." = "لطفاً رمز عبور را وارد کنید.";

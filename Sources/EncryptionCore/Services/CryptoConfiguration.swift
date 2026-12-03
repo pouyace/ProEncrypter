@@ -40,3 +40,9 @@ public struct EncryptionOptions: Equatable, Sendable {
 
 /// Receives a fraction in `0...1` while a file is processed. Called on a background thread.
 public typealias ProgressHandler = @Sendable (Double) -> Void
+
+/// Maps a 0…1 sub-task progress into `start…start+span` of an overall bar.
+func scaled(_ progress: ProgressHandler?, from start: Double, span: Double) -> ProgressHandler? {
+    guard let progress else { return nil }
+    return { @Sendable value in progress(start + value * span) }
+}

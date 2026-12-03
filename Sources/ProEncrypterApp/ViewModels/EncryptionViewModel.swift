@@ -99,6 +99,14 @@ final class EncryptionViewModel: ObservableObject {
         items[index].hasRememberedPassword = false
     }
 
+    /// Re-reads whether a file's password is saved, e.g. after it was changed.
+    func refreshSavedPassword(for url: URL) {
+        let isSaved = processor.hasRememberedPassword(for: url)
+        for index in items.indices where items[index].url == url {
+            items[index].hasRememberedPassword = isSaved
+        }
+    }
+
     func remove(_ item: FileItem) {
         guard !isProcessing || item.status.isFinished else { return }
         items.removeAll { $0.id == item.id }

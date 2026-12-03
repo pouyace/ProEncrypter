@@ -4,6 +4,7 @@ import SwiftUI
 struct ContentView: View {
     @ObservedObject var viewModel: EncryptionViewModel
     @ObservedObject var previewModel: PreviewModel
+    @ObservedObject var changePasswordModel: ChangePasswordModel
 
     var body: some View {
         ZStack {
@@ -19,7 +20,11 @@ struct ContentView: View {
                 )
 
                 if !viewModel.items.isEmpty {
-                    FileListView(viewModel: viewModel, previewModel: previewModel)
+                    FileListView(
+                        viewModel: viewModel,
+                        previewModel: previewModel,
+                        onChangePassword: { changePasswordModel.begin($0) }
+                    )
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
 
@@ -28,6 +33,13 @@ struct ContentView: View {
             }
             .padding(24)
             .animation(.spring(response: 0.35, dampingFraction: 0.85), value: viewModel.items.isEmpty)
+            // Attached to the inner stack so it never competes with the preview sheet below.
+            .sheet(isPresented: Binding(
+                get: { changePasswordModel.target != nil },
+                set: { if !$0 { changePasswordModel.dismiss() } }
+            )) {
+                ChangePasswordSheet(model: changePasswordModel)
+            }
         }
         .fileImporter(
             isPresented: $viewModel.isFileImporterPresented,

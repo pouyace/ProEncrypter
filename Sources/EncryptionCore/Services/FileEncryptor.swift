@@ -53,9 +53,11 @@ public struct FileEncryptor: Sendable {
 
     // MARK: - Shared pipeline
 
-    private func encrypt(
+    /// Encrypts any byte stream. `outputName` overrides the name derived from `originalName`.
+    func encrypt(
         source: ByteSource,
         originalName: String,
+        outputName preferredOutputName: String? = nil,
         into directory: URL,
         password: String,
         options: EncryptionOptions,
@@ -71,7 +73,7 @@ public struct FileEncryptor: Sendable {
         let cipher = RecordCipher(key: key, header: header)
         let metadata = FileMetadata(originalFileName: originalName, originalByteCount: source.totalByteCount)
 
-        let outputName = outputFileName(forOriginalName: originalName, options: options)
+        let outputName = preferredOutputName ?? outputFileName(forOriginalName: originalName, options: options)
         return try AtomicFileWriter.write(toDirectory: directory, preferredName: outputName) { output in
             try output.write(contentsOf: header.serialized())
             try RecordIO.write(

@@ -5,6 +5,7 @@ import SwiftUI
 struct FileListView: View {
     @ObservedObject var viewModel: EncryptionViewModel
     @ObservedObject var previewModel: PreviewModel
+    let onChangePassword: (FileItem) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -32,8 +33,7 @@ struct FileListView: View {
                         FileRowView(
                             item: item,
                             preview: previewAction(for: item),
-                            onRemove: { viewModel.remove(item) },
-                            onForgetPassword: { viewModel.forgetPassword(for: item) }
+                            actions: actions(for: item)
                         )
                     }
                 }
@@ -41,6 +41,15 @@ struct FileListView: View {
             .frame(minHeight: 80, maxHeight: .infinity)
         }
         .card()
+    }
+
+    private func actions(for item: FileItem) -> FileRowView.Actions {
+        let canChangePassword = item.operation == .decrypt && item.status == .pending && !viewModel.isProcessing
+        return FileRowView.Actions(
+            remove: { viewModel.remove(item) },
+            forgetPassword: { viewModel.forgetPassword(for: item) },
+            changePassword: canChangePassword ? { onChangePassword(item) } : nil
+        )
     }
 
     /// Pending encrypted files get a preview button; everything else gets none.
@@ -64,8 +73,14 @@ struct FileRowView: View {
 
     let item: FileItem
     let preview: PreviewAction?
-    let onRemove: () -> Void
-    let onForgetPassword: () -> Void
+    /// What the row's buttons and context menu can do; `nil` hides an action.
+    struct Actions {
+        let remove: () -> Void
+        let forgetPassword: () -> Void
+        let changePassword: (() -> Void)?
+    }
+
+    let actions: Actions
 
     @State private var isHovering = false
 
@@ -107,8 +122,11 @@ struct FileRowView: View {
             if let output = item.status.output {
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([output]) }
             }
+            if let changePassword = actions.changePassword {
+                Button("Change Password…", action: changePassword)
+            }
             if item.hasRememberedPassword {
-                Button("Forget Saved Password", action: onForgetPassword)
+                Button("Forget Saved Password", action: actions.forgetPassword)
             }
         }
     }
@@ -138,7 +156,7 @@ struct FileRowView: View {
                 if let preview {
                     previewButton(preview)
                 }
-                Button(action: onRemove) {
+                Button(action: actions.remove) {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.secondary)
                 }

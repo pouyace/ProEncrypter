@@ -8,22 +8,33 @@ struct ProEncrypterApp: App {
     @StateObject private var preferences: PreferencesModel
     @StateObject private var viewModel: EncryptionViewModel
     @StateObject private var previewModel: PreviewModel
+    @StateObject private var changePasswordModel: ChangePasswordModel
 
     /// Composition root: the one place where shared objects are created and wired together.
     init() {
         let preferences = PreferencesModel()
         let passwords = RememberedPasswords(vault: KeychainPasswordVault())
         _preferences = StateObject(wrappedValue: preferences)
-        _viewModel = StateObject(wrappedValue: EncryptionViewModel(
+        let viewModel = EncryptionViewModel(
             processor: FileProcessingService(passwords: passwords),
             preferencesModel: preferences
-        ))
+        )
+        _viewModel = StateObject(wrappedValue: viewModel)
         _previewModel = StateObject(wrappedValue: PreviewModel(previewer: FilePreviewService(passwords: passwords)))
+
+        let changePasswordModel = ChangePasswordModel(
+            changer: PasswordChangeService(passwords: passwords),
+            preferencesModel: preferences
+        )
+        changePasswordModel.onPasswordChanged = { [weak viewModel] url in
+            viewModel?.refreshSavedPassword(for: url)
+        }
+        _changePasswordModel = StateObject(wrappedValue: changePasswordModel)
     }
 
     var body: some Scene {
         WindowGroup {
-            ContentView(viewModel: viewModel, previewModel: previewModel)
+            ContentView(viewModel: viewModel, previewModel: previewModel, changePasswordModel: changePasswordModel)
                 .environmentObject(preferences)
                 .frame(minWidth: 580, minHeight: 680)
                 .onAppear {
