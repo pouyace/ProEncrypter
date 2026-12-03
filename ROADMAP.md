@@ -8,7 +8,6 @@ architecture review in the log at the bottom.
 
 - [ ] Persian number formatting for byte sizes in file rows (ByteCountFormatter follows the locale; verify RTL layout on a real Mac)
 - [ ] Batch "Change Password…" for several selected files at once (needs multi-selection)
-- [ ] Completion notification for upgrade runs (BatchSummary gains an "upgraded" count)
 - [ ] Optional size padding so ciphertext length hides the exact plaintext size (format v2)
 
 ## Done
@@ -44,6 +43,7 @@ architecture review in the log at the bottom.
 - [x] "Upgrade N Weaker Files": one cancellable run with per-row progress; rows stay encrypted and return to pending
 - [x] CI: concurrency group (drop superseded runs), 30-min timeout, Node 24 action versions
 - [x] Localisation: English + فارسی (right-to-left), language picker in Settings with Restart Now
+- [x] Completion notification for upgrade runs ("2 files upgraded"), with failures and cancellations counted
 
 ## Review log
 
@@ -287,3 +287,13 @@ architecture review in the log at the bottom.
 - One `PasswordChangeService` instance is shared by the sheet and the batch run (composition root).
 - CI: runs for superseded commits are cancelled (macOS capacity was causing 15-minute queues),
   a job timeout bounds hangs, and actions moved off the deprecated Node 20 runtime.
+
+### Iteration 20 — upgrade runs report how they went
+- Upgraded rows return to *pending*, so the row status can no longer tell a success from a
+  cancellation. Rather than reading status back, `run(_:work:)` now returns a `RunOutcome`
+  (`succeeded` / `failed` / `cancelled`) — the caller learns the result from the work itself.
+- `BatchSummary.record(_:as:)` folds an outcome into the summary with a key path for the success
+  counter, so the upgrade loop stays three lines and the counting is unit-tested on its own.
+- Files skipped after Cancel are counted as cancelled, matching how encryption runs report them.
+- `upgraded` is a separate counter (not folded into `encrypted`): the user did not encrypt new
+  files, and "2 files encrypted" after an upgrade would read as if copies had been made.

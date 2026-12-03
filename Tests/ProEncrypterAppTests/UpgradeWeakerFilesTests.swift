@@ -8,6 +8,7 @@ final class UpgradeWeakerFilesTests: XCTestCase {
     private var changer: FakePasswordChanger!
     private var preferences: PreferencesModel!
     private var viewModel: EncryptionViewModel!
+    private var notifier: RecordingNotifier!
 
     private let old = URL(fileURLWithPath: "/tmp/old.pxenc")
     private let older = URL(fileURLWithPath: "/tmp/older.pxenc")
@@ -21,10 +22,11 @@ final class UpgradeWeakerFilesTests: XCTestCase {
         changer.onChange = { [processor] url, level in processor?.securityLevels[url] = level }
         preferences = PreferencesModel(store: PreferencesStore(defaults: .ephemeral()))
         preferences.preferences.securityLevel = .high
+        notifier = RecordingNotifier()
         viewModel = EncryptionViewModel(
             processor: processor,
             preferencesModel: preferences,
-            notifier: RecordingNotifier(),
+            notifier: notifier,
             passwordChanger: changer
         )
         viewModel.add([old, older, current, photo])
@@ -60,6 +62,20 @@ final class UpgradeWeakerFilesTests: XCTestCase {
         XCTAssertEqual(viewModel.items[0].status, .failed(message: EncryptionError.wrongPassword.localizedDescription))
         XCTAssertEqual(viewModel.items[1].status, .pending)
         XCTAssertEqual(viewModel.items[1].securityLevel, .high)
+        XCTAssertEqual(notifier.summaries.map(\.upgraded), [1])
+        XCTAssertEqual(notifier.summaries.map(\.failed), [1])
+    }
+
+    func testFinishedUpgradeRunIsAnnounced() async throws {
+        viewModel.password = "pw"
+
+        await viewModel.upgradeWeakerFiles()?.value
+
+        let summary = try XCTUnwrap(notifier.summaries.last)
+        XCTAssertEqual(notifier.summaries.count, 1)
+        XCTAssertEqual(summary.upgraded, 2)
+        XCTAssertEqual(summary.title, "All done")
+        XCTAssertEqual(summary.body, "2 files upgraded.")
     }
 
     func testSavedPasswordsAllowUpgradingWithoutTyping() {

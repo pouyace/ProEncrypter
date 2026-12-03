@@ -71,6 +71,7 @@
 "%lld files" = "%lld فایل";
 "%@ encrypted" = "%@ رمزگذاری شد";
 "%@ decrypted" = "%@ رمزگشایی شد";
+"%@ upgraded" = "%@ ارتقا یافت";
 "%lld failed" = "%lld ناموفق";
 "%lld cancelled" = "%lld لغو شد";
 "Nothing was processed." = "هیچ فایلی پردازش نشد.";

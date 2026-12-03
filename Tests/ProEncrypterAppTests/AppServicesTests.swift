@@ -46,6 +46,21 @@ final class BatchSummaryTests: XCTestCase {
         XCTAssertEqual(summary.body, "4 cancelled.")
     }
 
+    func testUpgradesAreCountedApart() {
+        let summary = BatchSummary(decrypted: 1, upgraded: 2)
+        XCTAssertEqual(summary.succeeded, 3)
+        XCTAssertEqual(summary.body, "1 file decrypted, 2 files upgraded.")
+    }
+
+    func testRecordingOutcomes() {
+        var summary = BatchSummary()
+        summary.record(.succeeded, as: \.upgraded)
+        summary.record(.succeeded, as: \.encrypted)
+        summary.record(.failed, as: \.upgraded)
+        summary.record(.cancelled, as: \.upgraded)
+        XCTAssertEqual(summary, BatchSummary(encrypted: 1, upgraded: 1, failed: 1, cancelled: 1))
+    }
+
     func testCountsItemsByStatusAndOperation() {
         let url = URL(fileURLWithPath: "/tmp/x")
         var items = [

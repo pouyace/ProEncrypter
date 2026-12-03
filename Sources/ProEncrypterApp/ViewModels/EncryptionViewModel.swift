@@ -257,8 +257,15 @@ final class EncryptionViewModel: ObservableObject {
                 isProcessing = false
                 runTask = nil
             }
-            for item in targets where !Task.isCancelled {
-                await run([item.id], whenDone: { _ in .pending }, whenCancelled: .pending) { [passwordChanger] progress in
+            let clock = ContinuousClock()
+            let startedAt = clock.now
+            var summary = BatchSummary()
+            for item in targets {
+                guard !Task.isCancelled else {
+                    summary.cancelled += 1
+                    continue
+                }
+                let outcome = await run([item.id], whenDone: { _ in .pending }, whenCancelled: .pending) { [passwordChanger] progress in
                     try await passwordChanger.changePassword(
                         of: item.url,
                         from: password,
@@ -269,8 +276,11 @@ final class EncryptionViewModel: ObservableObject {
                     )
                     return item.url
                 }
+                summary.record(outcome, as: \.upgraded)
                 refreshInspection(for: item.url)
             }
+            summary.duration = clock.now - startedAt
+            notifier.batchDidFinish(summary)
         }
         runTask = task
         return task
@@ -324,26 +334,33 @@ final class EncryptionViewModel: ObservableObject {
     }
 
     /// Runs one unit of work that produces a single output for `ids`, keeping their status in sync.
-    /// The outcome mappings let a run that leaves files in place (an upgrade) return rows to pending.
+    /// The outcome mappings let a run that leaves files in place (an upgrade) return rows to pending,
+    /// so the returned outcome — not the row status — says how the work ended.
+    @discardableResult
     private func run(
         _ ids: [FileItem.ID],
         whenDone: (URL) -> FileItem.Status = { .completed(output: $0) },
         whenCancelled: FileItem.Status = .cancelled,
         work: (@escaping ProgressHandler) async throws -> URL
-    ) async {
+    ) async -> RunOutcome {
         ids.forEach { updateStatus(of: $0, to: .processing(progress: 0)) }
         let progress: ProgressHandler = { [weak self] value in
             Task { @MainActor in ids.forEach { self?.updateProgress(of: $0, to: value) } }
         }
-        let outcome: FileItem.Status
+        let status: FileItem.Status
+        let outcome: RunOutcome
         do {
-            outcome = whenDone(try await work(progress))
+            status = whenDone(try await work(progress))
+            outcome = .succeeded
         } catch is CancellationError {
-            outcome = whenCancelled
+            status = whenCancelled
+            outcome = .cancelled
         } catch {
-            outcome = .failed(message: error.localizedDescription)
+            status = .failed(message: error.localizedDescription)
+            outcome = .failed
         }
-        ids.forEach { updateStatus(of: $0, to: outcome) }
+        ids.forEach { updateStatus(of: $0, to: status) }
+        return outcome
     }
 
     private static func archiveName(date: Date = Date()) -> String {
