@@ -166,3 +166,5 @@
 "Copy" = "کپی";
 "Copied" = "کپی شد";
 "No complete encrypted text block was found. Paste everything from BEGIN to END." = "هیچ بلوک رمزگذاری‌شدهٔ کاملی پیدا نشد. همه‌چیز را از BEGIN تا END جای‌گذاری کنید.";
+"No files were selected." = "هیچ فایلی انتخاب نشده است.";
+"No text was selected." = "هیچ متنی انتخاب نشده است.";

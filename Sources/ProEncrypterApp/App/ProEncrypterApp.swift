@@ -50,6 +50,9 @@ struct ProEncrypterApp: App {
                     // Files opened from Finder / the Dock join the queue, even those that
                     // arrived while the app was still launching.
                     appDelegate.fileOpenQueue.attach { [viewModel] urls in viewModel.add(urls) }
+                    appDelegate.textQueue.attach { [textModel] texts in
+                        if let text = texts.last { textModel.receive(text) }
+                    }
                     appDelegate.startActivityMonitor(
                         onTick: { [viewModel] in viewModel.clearPasswordIfIdle() },
                         onLock: { [viewModel, changePasswordModel, textModel] in
@@ -75,6 +78,9 @@ struct ProEncrypterApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let fileOpenQueue = FileOpenQueue()
+    /// Text sent from another app's Services menu, waiting for the text sheet.
+    let textQueue = DeliveryQueue<String>()
+    private lazy var servicesProvider = ServicesProvider(files: fileOpenQueue, texts: textQueue)
     private var activityMonitor: SystemActivityMonitor?
 
     /// Starts watching for idle time and screen locks (once, however often the window appears).
@@ -90,6 +96,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Needed when launched via `swift run` (no app bundle) to get a Dock icon and focus.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        // Right-click → Services in Finder and in any app with selected text.
+        NSApp.servicesProvider = servicesProvider
+        NSUpdateDynamicServices()
     }
 
     /// Double-clicked `.pxenc` files, "Open With", and files dropped on the Dock icon.
@@ -100,28 +109,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
-    }
-}
-
-/// Holds URLs the system asked us to open until the UI is ready to receive them.
-final class FileOpenQueue {
-    private var pending: [URL] = []
-    private var handler: (([URL]) -> Void)?
-
-    func attach(_ handler: @escaping ([URL]) -> Void) {
-        self.handler = handler
-        flush()
-    }
-
-    func enqueue(_ urls: [URL]) {
-        pending.append(contentsOf: urls)
-        flush()
-    }
-
-    private func flush() {
-        guard let handler, !pending.isEmpty else { return }
-        let urls = pending
-        pending.removeAll()
-        handler(urls)
     }
 }

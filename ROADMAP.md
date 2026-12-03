@@ -6,7 +6,6 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] "Encrypt with ProEncrypter" in Finder's Services menu (right-click → Services)
 - [ ] Optional keyfile as a second factor next to the password (format v3)
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
@@ -49,6 +48,7 @@ architecture review in the log at the bottom.
 - [x] ⌘-click multi-selection; "Change Password…" and ⌫ apply to every selected file
 - [x] "Verify Integrity" for encrypted files: checks the password and every byte, writes nothing
 - [x] Encrypt or decrypt text (⌘T): messages become a padded, armored block to paste into chats or email
+- [x] Services menu: "Encrypt or Decrypt with ProEncrypter" for Finder files and for selected text in any app
 
 ## Review log
 
@@ -372,3 +372,17 @@ architecture review in the log at the bottom.
 - The sheet decides encrypt vs decrypt from the input (a pasted block ⇒ decrypt), so there is
   no mode switch to get wrong. It is cleared on Done and, like every password field, when the
   Mac locks (following the auto-clear preference).
+
+### Iteration 26 — Services menu
+- Two entries instead of the planned one: Finder files go to the queue (the queue already
+  tells encrypt from decrypt), and selected text anywhere — e.g. a block in Mail — opens the
+  text sheet, which makes last iteration's feature reachable without copy and paste.
+- `FileOpenQueue` became a generic `DeliveryQueue<Element>` (with `FileOpenQueue` as an alias),
+  so text from a Services request that arrives before the window exists is buffered the same
+  way as files from Finder, with the same "delivered exactly once" tests.
+- `ServicesProvider` keeps the Objective-C entry points two lines long; the logic sits in
+  `receiveFiles`/`receiveText`, tested with private pasteboards (`NSPasteboard.withUniqueName`).
+- Info.plist and code are checked against each other in a test (every `NSMessage` has a
+  handler, every menu title has a Persian translation in `ServicesMenu.strings`), and CI now
+  lints Info.plist and every `.strings` table, not just `Localizable.strings`.
+- A received text never runs by itself; it is shown in the sheet so the user decides.

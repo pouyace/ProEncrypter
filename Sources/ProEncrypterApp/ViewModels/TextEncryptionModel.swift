@@ -32,6 +32,14 @@ final class TextEncryptionModel: ObservableObject {
         isPresented = true
     }
 
+    /// Text from another app (Services menu): shown ready to encrypt — or, if it is a block,
+    /// to decrypt. The password is kept if one was already typed; nothing runs by itself.
+    func receive(_ text: String) {
+        guard !isWorking else { return }
+        input = text
+        present()
+    }
+
     @discardableResult
     func run() -> Task<Void, Never>? {
         guard canRun else { return nil }

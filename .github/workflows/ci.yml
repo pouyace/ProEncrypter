@@ -20,7 +20,7 @@ jobs:
         run: swift --version
 
       - name: Lint string tables
-        run: plutil -lint Resources/Localization/*.lproj/Localizable.strings
+        run: plutil -lint Resources/Info.plist Resources/Localization/*.lproj/*.strings
 
       - name: Build
         run: swift build

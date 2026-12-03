@@ -38,6 +38,46 @@
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
 
+    <!-- Right-click → Services: files in Finder join the queue (encrypted ones are decrypted),
+         selected text in any app opens the text sheet. Handled by ServicesProvider. -->
+    <key>NSServices</key>
+    <array>
+        <dict>
+            <key>NSMenuItem</key>
+            <dict>
+                <key>default</key>
+                <string>Encrypt or Decrypt with ProEncrypter</string>
+            </dict>
+            <key>NSMessage</key>
+            <string>processFiles</string>
+            <key>NSPortName</key>
+            <string>ProEncrypter</string>
+            <key>NSRequiredContext</key>
+            <dict/>
+            <key>NSSendFileTypes</key>
+            <array>
+                <string>public.item</string>
+            </array>
+        </dict>
+        <dict>
+            <key>NSMenuItem</key>
+            <dict>
+                <key>default</key>
+                <string>Encrypt or Decrypt Text with ProEncrypter</string>
+            </dict>
+            <key>NSMessage</key>
+            <string>processText</string>
+            <key>NSPortName</key>
+            <string>ProEncrypter</string>
+            <key>NSRequiredContext</key>
+            <dict/>
+            <key>NSSendTypes</key>
+            <array>
+                <string>public.utf8-plain-text</string>
+            </array>
+        </dict>
+    </array>
+
     <!-- Declares the .pxenc file type so Finder shows our icon and opens ProEncrypter on double-click. -->
     <key>UTExportedTypeDeclarations</key>
     <array>

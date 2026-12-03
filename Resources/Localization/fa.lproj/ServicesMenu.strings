@@ -1,0 +1,3 @@
+/* Titles of the Services menu entries declared in Info.plist (NSServices). */
+"Encrypt or Decrypt with ProEncrypter" = "رمزگذاری یا رمزگشایی با ProEncrypter";
+"Encrypt or Decrypt Text with ProEncrypter" = "رمزگذاری یا رمزگشایی متن با ProEncrypter";
