@@ -43,7 +43,7 @@ struct FileItem: Identifiable, Equatable {
     var name: String { url.lastPathComponent }
 
     var formattedSize: String {
-        ByteCountFormatter.string(fromByteCount: byteCount, countStyle: .file)
+        ByteSize.format(byteCount)
     }
 
     var category: FileCategory {

@@ -6,7 +6,7 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Persian number formatting for byte sizes in file rows (ByteCountFormatter follows the locale; verify RTL layout on a real Mac)
+- [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 - [ ] Batch "Change Password…" for several selected files at once (needs multi-selection)
 - [ ] Optional size padding so ciphertext length hides the exact plaintext size (format v2)
 
@@ -44,6 +44,7 @@ architecture review in the log at the bottom.
 - [x] CI: concurrency group (drop superseded runs), 30-min timeout, Node 24 action versions
 - [x] Localisation: English + فارسی (right-to-left), language picker in Settings with Restart Now
 - [x] Completion notification for upgrade runs ("2 files upgraded"), with failures and cancellations counted
+- [x] File sizes in the interface locale's digits ("۱٫۵ مگابایت" in Persian) through one `ByteSize` formatter
 
 ## Review log
 
@@ -297,3 +298,15 @@ architecture review in the log at the bottom.
 - Files skipped after Cancel are counted as cancelled, matching how encryption runs report them.
 - `upgraded` is a separate counter (not folded into `encrypted`): the user did not encrypt new
   files, and "2 files encrypted" after an upgrade would read as if copies had been made.
+
+### Iteration 21 — one size formatter, locale-aware
+- Three call sites (row size, preview sheet, the core's "too large to preview" error) each called
+  `ByteCountFormatter` directly. They now go through `ByteSize.format(_:locale:)` in the core,
+  so the style is defined once and the locale can be injected — which is what makes the
+  Persian-digits behaviour testable on CI without switching the runner's language.
+- It uses `ByteCountFormatStyle` rather than the legacy formatter: the latter has no locale
+  parameter at all, so it could only ever be tested in whatever locale the machine runs.
+- The default stays `.autoupdatingCurrent`: the app's language choice already sets
+  `AppleLanguages`, so the current locale is Persian after the relaunch and no plumbing is needed.
+- The `UInt64` preview limit is converted with `Int64(clamping:)` instead of a trapping init.
+- What remains of the Persian item is a manual RTL pass on a real Mac, kept in the backlog.

@@ -33,7 +33,7 @@ password to get the original back.
 - A sound when long runs finish, and a notification if you switched to another app
 - Choose an output folder or save next to the original — remembered between launches
 - Optional "Move originals to Trash", only after the encrypted copy is verified with your password
-- English and فارسی (Persian, right-to-left) — follows the system language or pick one in Settings
+- English and فارسی (Persian, right-to-left, with Persian digits in sizes and counts) — follows the system language or pick one in Settings
 
 ## Requirements
 

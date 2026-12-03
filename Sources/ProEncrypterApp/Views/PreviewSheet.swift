@@ -1,3 +1,4 @@
+import EncryptionCore
 import SwiftUI
 
 /// Shows a decrypted file straight from memory.
@@ -57,7 +58,7 @@ struct PreviewSheet: View {
                     .foregroundStyle(.secondary)
                 Text("No preview for this kind of file")
                     .font(.headline)
-                Text("\(ByteCountFormatter.string(fromByteCount: Int64(byteCount), countStyle: .file)) decrypted successfully — the password is correct. Decrypt the file to open it.")
+                Text("\(ByteSize.format(byteCount)) decrypted successfully — the password is correct. Decrypt the file to open it.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

@@ -29,7 +29,7 @@ public enum EncryptionError: LocalizedError, Equatable, Sendable {
         case .invalidFileName:
             return String(localized: "The encrypted file contains an invalid file name.")
         case .tooLargeForPreview(let limit):
-            let size = ByteCountFormatter.string(fromByteCount: Int64(limit), countStyle: .file)
+            let size = ByteSize.format(Int64(clamping: limit))
             return String(localized: "This file is too large to preview (limit \(size)). Decrypt it instead.")
         }
     }

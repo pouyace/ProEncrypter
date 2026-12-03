@@ -97,3 +97,21 @@ final class SecureWipeTests: XCTestCase {
         XCTAssertNotEqual(firstBytes, Data(count: 32), "Not an all-zero key")
     }
 }
+
+final class ByteSizeTests: XCTestCase {
+    func testEnglishUsesWesternDigits() {
+        XCTAssertEqual(ByteSize.format(Int64(1_500_000), locale: Locale(identifier: "en_US")), "1.5 MB")
+    }
+
+    func testPersianUsesPersianDigits() {
+        let text = ByteSize.format(Int64(1_500_000), locale: Locale(identifier: "fa_IR"))
+        let persianDigits = Set("۰۱۲۳۴۵۶۷۸۹")
+        XCTAssertTrue(text.contains(where: persianDigits.contains), text)
+        XCTAssertFalse(text.contains { $0.isASCII && $0.isNumber }, text)
+    }
+
+    func testIntAndInt64AgreeOnTheSameCount() {
+        let locale = Locale(identifier: "en_US")
+        XCTAssertEqual(ByteSize.format(2048, locale: locale), ByteSize.format(Int64(2048), locale: locale))
+    }
+}
