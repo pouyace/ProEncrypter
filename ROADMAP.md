@@ -7,9 +7,8 @@ architecture review in the log at the bottom.
 ## Backlog (top = next)
 
 - [ ] Persian number formatting for byte sizes in file rows (ByteCountFormatter follows the locale; verify RTL layout on a real Mac)
-- [ ] Batch "Change Password…" for several selected files at once (needs multi-selection)
-- [ ] Arrow keys move the row selection; ⌫ removes the selected row
-- [ ] "Upgrade security" hint when a file's level is below the current setting
+- [ ] Batch "Change Password…" / "Upgrade Security…" for several selected files at once (needs multi-selection)
+- [ ] Accessibility pass: VoiceOver labels for row badges and actions, Reduce Motion
 
 ## Done
 
@@ -36,6 +35,8 @@ architecture review in the log at the bottom.
 - [x] Change Password… on encrypted files: re-encrypted stream → stream, never plaintext on disk; atomic swap after verification
 - [x] Security level of each `.pxenc` shown on its row, read from the clear header (no password)
 - [x] Row selection; Space toggles a Quick Look-style preview, ⌘Y in the Encryption menu
+- [x] Weaker-than-current files flagged in orange; "Upgrade Security…" re-encrypts keeping the password
+- [x] Finder-like list keys: ↑/↓ move the selection (auto-scrolls), ⌫ removes the selected row
 - [x] Localisation: English + فارسی (right-to-left), language picker in Settings with Restart Now
 
 ## Review log
@@ -214,3 +215,17 @@ architecture review in the log at the bottom.
 - `SpaceKeyMonitor` is an `NSViewRepresentable` so it knows its own window: Space only acts in
   the main window or a sheet on it, never while typing (field editor is an `NSText`), and keys it
   does not use continue to the focused control.
+
+### Iteration 15 — upgrade security, list keys
+- "Upgrade" is not a new pipeline: it is a password change where the new password is the old
+  one. `PasswordChanging` takes `to: String?` (`nil` = keep), and the service returns the
+  password that actually worked from `PasswordCandidates.attempt`, so a *saved* password can be
+  kept without the UI ever seeing it. One sheet serves both, switched by a "Keep the current
+  password" toggle.
+- `SecurityLevel` became `Comparable` (by iteration cost), which made the rule a one-liner:
+  `FileItem.isWeaker(than:)`. An unknown level makes no claim either way.
+- The Space-only monitor grew into `ListKeyMonitor` + a small `ListKey` enum (Space, ↑, ↓, ⌫/⌦).
+  The "never while typing" rule matters more now: ⌫ in the password field must stay ⌫. Keys
+  the list does not use (e.g. arrows with an empty list) still reach the focused control.
+- Selection movement and "remove and select the neighbour" are view-model methods with tests;
+  the view only maps keys to them and keeps the selection scrolled into view.

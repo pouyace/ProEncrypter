@@ -50,6 +50,11 @@ struct FileItem: Identifiable, Equatable {
         operation == .decrypt ? .encrypted : FileCategory(url: url)
     }
 
+    /// Encrypted with a weaker key derivation than `level` — worth an upgrade.
+    func isWeaker(than level: SecurityLevel) -> Bool {
+        securityLevel.map { $0 < level } ?? false
+    }
+
     /// Copies what inspection found; only encrypted files carry these details.
     mutating func apply(_ inspection: FileInspection) {
         let isEncrypted = operation == .decrypt

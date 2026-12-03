@@ -126,6 +126,12 @@ final class SecurityLevelInspectionTests: XCTestCase {
         }
     }
 
+    func testLevelsAreOrderedByStrength() {
+        XCTAssertLessThan(SecurityLevel.standard, .high)
+        XCTAssertLessThan(SecurityLevel.high, .maximum)
+        XCTAssertEqual(SecurityLevel.allCases.sorted(), SecurityLevel.allCases)
+    }
+
     func testLevelIsReadFromTheHeaderWithoutAPassword() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("LevelTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

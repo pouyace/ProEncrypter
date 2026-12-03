@@ -1,11 +1,14 @@
 import AppKit
+import EncryptionCore
 import SwiftUI
 
 /// The queue of files and their individual progress.
 struct FileListView: View {
     @ObservedObject var viewModel: EncryptionViewModel
     @ObservedObject var previewModel: PreviewModel
-    let onChangePassword: (FileItem) -> Void
+    /// Opens the re-encrypt sheet; `keepingPassword` makes it a security-level upgrade.
+    let onChangePassword: (_ item: FileItem, _ keepingPassword: Bool) -> Void
+    @EnvironmentObject private var preferencesModel: PreferencesModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -27,16 +30,24 @@ struct FileListView: View {
                     .disabled(viewModel.isProcessing)
             }
 
-            ScrollView {
-                LazyVStack(spacing: 6) {
-                    ForEach(viewModel.items) { item in
-                        FileRowView(
-                            item: item,
-                            isSelected: viewModel.selectedItemID == item.id,
-                            preview: previewAction(for: item),
-                            actions: actions(for: item)
-                        )
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 6) {
+                        ForEach(viewModel.items) { item in
+                            FileRowView(
+                                item: item,
+                                isSelected: viewModel.selectedItemID == item.id,
+                                preferredLevel: preferencesModel.preferences.securityLevel,
+                                preview: previewAction(for: item),
+                                actions: actions(for: item)
+                            )
+                        }
                     }
+                }
+                // Keep the keyboard selection visible.
+                .onChange(of: viewModel.selectedItemID) { id in
+                    guard let id else { return }
+                    withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) }
                 }
             }
             .frame(minHeight: 80, maxHeight: .infinity)
@@ -50,7 +61,10 @@ struct FileListView: View {
             select: { viewModel.select(item) },
             remove: { viewModel.remove(item) },
             forgetPassword: { viewModel.forgetPassword(for: item) },
-            changePassword: canChangePassword ? { onChangePassword(item) } : nil
+            changePassword: canChangePassword ? { onChangePassword(item, false) } : nil,
+            upgradeSecurity: canChangePassword && item.isWeaker(than: preferencesModel.preferences.securityLevel)
+                ? { onChangePassword(item, true) }
+                : nil
         )
     }
 
@@ -75,6 +89,8 @@ struct FileRowView: View {
 
     let item: FileItem
     let isSelected: Bool
+    /// The level new files get; older, weaker files are flagged.
+    let preferredLevel: SecurityLevel
     let preview: PreviewAction?
     /// What the row's buttons and context menu can do; `nil` hides an action.
     struct Actions {
@@ -82,6 +98,7 @@ struct FileRowView: View {
         let remove: () -> Void
         let forgetPassword: () -> Void
         let changePassword: (() -> Void)?
+        let upgradeSecurity: (() -> Void)?
     }
 
     let actions: Actions
@@ -106,10 +123,7 @@ struct FileRowView: View {
                             .help("Password saved in Keychain")
                     }
                     if let level = item.securityLevel {
-                        Label(level.title, systemImage: "shield.lefthalf.filled")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .help("Security level this file was encrypted with")
+                        SecurityBadge(level: level, preferredLevel: preferredLevel)
                     }
                     Text(item.formattedSize)
                         .font(.caption)
@@ -140,6 +154,9 @@ struct FileRowView: View {
             }
             if let changePassword = actions.changePassword {
                 Button("Change Password…", action: changePassword)
+            }
+            if let upgradeSecurity = actions.upgradeSecurity {
+                Button("Upgrade Security…", action: upgradeSecurity)
             }
             if item.hasRememberedPassword {
                 Button("Forget Saved Password", action: actions.forgetPassword)
@@ -228,6 +245,22 @@ private struct FileIconView: View {
             .foregroundStyle(.white)
             .frame(width: 34, height: 34)
             .background(Theme.color(for: category).gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+}
+
+/// The level an encrypted file was locked with; orange when weaker than the current setting.
+private struct SecurityBadge: View {
+    let level: SecurityLevel
+    let preferredLevel: SecurityLevel
+
+    var body: some View {
+        let isWeaker = level < preferredLevel
+        Label(level.title, systemImage: isWeaker ? "exclamationmark.shield" : "shield.lefthalf.filled")
+            .font(.caption2)
+            .foregroundStyle(isWeaker ? Color.orange : Color.secondary)
+            .help(isWeaker
+                ? Text("Weaker than your current setting (\(preferredLevel.title)). Right-click › Upgrade Security… to re-encrypt it.")
+                : Text("Security level this file was encrypted with"))
     }
 }
 

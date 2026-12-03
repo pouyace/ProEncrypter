@@ -50,6 +50,36 @@ final class PreviewCoordinatorTests: XCTestCase {
         XCTAssertTrue(previewer.requests.isEmpty)
     }
 
+    func testArrowKeysMoveTheSelectionWithinBounds() {
+        viewModel.moveSelection(by: 1)
+        XCTAssertEqual(viewModel.selectedItem?.url, photo, "Down with nothing selected starts at the top")
+        viewModel.moveSelection(by: 1)
+        XCTAssertEqual(viewModel.selectedItem?.url, locked)
+        viewModel.moveSelection(by: 1)
+        XCTAssertEqual(viewModel.selectedItem?.url, locked, "Stays on the last row")
+        viewModel.moveSelection(by: -5)
+        XCTAssertEqual(viewModel.selectedItem?.url, photo, "Stays on the first row")
+    }
+
+    func testDeleteRemovesTheSelectedRowAndSelectsTheNextOne() {
+        viewModel.select(viewModel.items[0])
+        viewModel.removeSelected()
+        XCTAssertEqual(viewModel.items.map(\.url), [locked])
+        XCTAssertEqual(viewModel.selectedItem?.url, locked)
+
+        viewModel.removeSelected()
+        XCTAssertTrue(viewModel.items.isEmpty)
+        XCTAssertNil(viewModel.selectedItemID)
+    }
+
+    func testWeakerFilesAreFlaggedForUpgrade() {
+        var item = viewModel.items[1]
+        XCTAssertFalse(item.isWeaker(than: .maximum), "Unknown level: no claim")
+        item.securityLevel = .standard
+        XCTAssertTrue(item.isWeaker(than: .high))
+        XCTAssertFalse(item.isWeaker(than: .standard))
+    }
+
     func testRemovingTheSelectedRowClearsTheSelection() {
         viewModel.select(viewModel.items[0])
         viewModel.remove(viewModel.items[0])

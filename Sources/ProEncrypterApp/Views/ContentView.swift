@@ -23,7 +23,7 @@ struct ContentView: View {
                     FileListView(
                         viewModel: viewModel,
                         previewModel: previewModel,
-                        onChangePassword: { changePasswordModel.begin($0) }
+                        onChangePassword: { changePasswordModel.begin($0, keepingPassword: $1) }
                     )
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
@@ -48,7 +48,7 @@ struct ContentView: View {
         ) { result in
             if case .success(let urls) = result { viewModel.add(urls) }
         }
-        .background(SpaceKeyMonitor { handleSpaceKey(fromSheet: $0) })
+        .background(ListKeyMonitor { handleListKey($0, fromSheet: $1) })
         .sheet(item: $previewModel.preview) { preview in
             PreviewSheet(preview: preview)
         }
@@ -63,14 +63,25 @@ struct ContentView: View {
         )
     }
 
-    /// Space toggles the preview of the selected row, like Quick Look in Finder.
-    private func handleSpaceKey(fromSheet: Bool) -> Bool {
-        if previewModel.preview != nil {
+    /// Finder-like list keys: Space toggles a preview, arrows move the selection, ⌫ removes the row.
+    private func handleListKey(_ key: ListKey, fromSheet: Bool) -> Bool {
+        if key == .space, previewModel.preview != nil {
             previewModel.preview = nil
             return true
         }
-        guard !fromSheet else { return false }
-        return PreviewCoordinator.previewSelection(viewModel: viewModel, previewModel: previewModel)
+        guard !fromSheet, !viewModel.items.isEmpty else { return false }
+        switch key {
+        case .space:
+            return PreviewCoordinator.previewSelection(viewModel: viewModel, previewModel: previewModel)
+        case .up:
+            viewModel.moveSelection(by: -1)
+        case .down:
+            viewModel.moveSelection(by: 1)
+        case .delete:
+            guard viewModel.selectedItem != nil else { return false }
+            viewModel.removeSelected()
+        }
+        return true
     }
 }
 

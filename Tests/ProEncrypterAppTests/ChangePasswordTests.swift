@@ -1,3 +1,4 @@
+import CryptoKit
 import EncryptionCore
 import XCTest
 @testable import ProEncrypterApp
@@ -73,6 +74,25 @@ final class ChangePasswordModelTests: XCTestCase {
         XCTAssertEqual(request?.remember, true)
     }
 
+    func testUpgradeKeepsThePasswordAndNeedsNoNewOne() async {
+        preferences.preferences.securityLevel = .maximum
+        model.begin(encrypted, keepingPassword: true)
+        XCTAssertTrue(model.keepsPassword)
+        XCTAssertFalse(model.canSubmit, "Still needs the current password")
+
+        model.currentPassword = "old"
+        XCTAssertTrue(model.canSubmit, "No new password required")
+        XCTAssertEqual(model.targetLevel, .maximum)
+
+        await model.submit()?.value
+
+        let request = changer.requests.first
+        XCTAssertEqual(request?.old, "old")
+        XCTAssertNil(request?.new ?? nil, "nil means keep the current password")
+        XCTAssertEqual(request?.level, .maximum)
+        XCTAssertFalse(model.keepsPassword, "Reset for the next use")
+    }
+
     func testFailureKeepsTheSheetOpenWithAnError() async {
         changer.error = EncryptionError.wrongPassword
         model.begin(encrypted)
@@ -101,6 +121,31 @@ final class PasswordChangeServiceTests: XCTestCase {
         try? FileManager.default.removeItem(at: workspace)
     }
 
+    func testUpgradeReEncryptsAtTheNewLevelWithTheSamePassword() async throws {
+        let fast = FastTestKeyDeriver()
+        let passwords = RememberedPasswords(vault: InMemoryPasswordVault())
+        let service = PasswordChangeService(
+            makeChanger: { level in
+                PasswordChanger(
+                    encryptor: FileEncryptor(configuration: level.configuration, keyDeriver: fast),
+                    decryptor: FileDecryptor(keyDeriver: fast)
+                )
+            },
+            passwords: passwords
+        )
+        let source = workspace.appendingPathComponent("old.txt")
+        try Data("legacy".utf8).write(to: source)
+        let encrypted = try FileEncryptor(configuration: SecurityLevel.standard.configuration, keyDeriver: fast)
+            .encrypt(fileAt: source, into: workspace, password: "same")
+        XCTAssertEqual(EncryptedFileInspector.securityLevel(at: encrypted), .standard)
+
+        try await service.changePassword(of: encrypted, from: "same", to: nil, securityLevel: .high, remembersPassword: true)
+
+        XCTAssertEqual(EncryptedFileInspector.securityLevel(at: encrypted), .high)
+        XCTAssertEqual(try FileDecryptor(keyDeriver: fast).decryptInMemory(fileAt: encrypted, password: "same").data, Data("legacy".utf8))
+        XCTAssertEqual(passwords.candidates(typed: "", forEncryptedFileAt: encrypted), ["same"], "The kept password is saved")
+    }
+
     func testSavedPasswordFollowsTheFileToItsNewIdentity() async throws {
         let configuration = CryptoConfiguration(chunkSize: 64, iterations: 1_000)
         let vault = InMemoryPasswordVault()
@@ -125,7 +170,7 @@ final class PasswordChangeServiceTests: XCTestCase {
 }
 
 final class FakePasswordChanger: PasswordChanging, @unchecked Sendable {
-    struct Request { let url: URL; let old: String; let new: String; let level: SecurityLevel; let remember: Bool }
+    struct Request { let url: URL; let old: String; let new: String?; let level: SecurityLevel; let remember: Bool }
 
     private let lock = NSLock()
     private var _requests: [Request] = []
@@ -140,7 +185,7 @@ final class FakePasswordChanger: PasswordChanging, @unchecked Sendable {
     func changePassword(
         of url: URL,
         from oldPassword: String,
-        to newPassword: String,
+        to newPassword: String?,
         securityLevel: SecurityLevel,
         remembersPassword: Bool
     ) async throws {
@@ -150,5 +195,12 @@ final class FakePasswordChanger: PasswordChanging, @unchecked Sendable {
             return _error
         }()
         if let error { throw error }
+    }
+}
+
+/// Skips PBKDF2's deliberate slowness so tests can use the real Standard/High iteration counts.
+struct FastTestKeyDeriver: KeyDeriving {
+    func deriveKey(from password: String, parameters: KeyDerivationParameters) throws -> SymmetricKey {
+        SymmetricKey(data: SHA256.hash(data: Data(password.utf8) + parameters.salt))
     }
 }

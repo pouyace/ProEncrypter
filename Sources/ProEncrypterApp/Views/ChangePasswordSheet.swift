@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Re-locks one encrypted file with a new password, in place.
+/// Re-locks one encrypted file in place: with a new password, or the same one at a stronger level.
 struct ChangePasswordSheet: View {
     @ObservedObject var model: ChangePasswordModel
     @State private var isRevealed = false
@@ -20,27 +20,11 @@ struct ChangePasswordSheet: View {
 
             Divider()
 
-            HStack {
-                StrengthMeter(strength: model.newPasswordStrength)
-                Spacer()
-                Button {
-                    let generated = model.generatePassword()
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(generated, forType: .string)
-                    isRevealed = true
-                } label: {
-                    Label("Generate", systemImage: "wand.and.stars")
-                }
-                .buttonStyle(.borderless)
-                .help("Create a strong random password and copy it to the clipboard")
-            }
-            PasswordField(title: "New password", text: $model.newPassword, isRevealed: $isRevealed)
-            PasswordField(title: "Confirm new password", text: $model.confirmation, isRevealed: $isRevealed)
+            Toggle("Keep the current password", isOn: $model.keepsPassword)
+                .disabled(model.isWorking)
 
-            if model.showsMismatchWarning {
-                Label("Passwords don't match", systemImage: "exclamationmark.circle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.red)
+            if !model.keepsPassword {
+                newPasswordFields
             }
             if let error = model.errorMessage {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
@@ -48,7 +32,7 @@ struct ChangePasswordSheet: View {
                     .foregroundStyle(.red)
             }
 
-            Text("The file is re-encrypted in place; its contents are never written to disk unencrypted.")
+            Label("Re-encrypted at \(model.targetLevel.title) security, in place — the contents are never written to disk unencrypted.", systemImage: "shield.lefthalf.filled")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
@@ -59,12 +43,38 @@ struct ChangePasswordSheet: View {
         .interactiveDismissDisabled(model.isWorking)
     }
 
+    @ViewBuilder
+    private var newPasswordFields: some View {
+        HStack {
+            StrengthMeter(strength: model.newPasswordStrength)
+            Spacer()
+            Button {
+                let generated = model.generatePassword()
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(generated, forType: .string)
+                isRevealed = true
+            } label: {
+                Label("Generate", systemImage: "wand.and.stars")
+            }
+            .buttonStyle(.borderless)
+            .help("Create a strong random password and copy it to the clipboard")
+        }
+        PasswordField(title: "New password", text: $model.newPassword, isRevealed: $isRevealed)
+        PasswordField(title: "Confirm new password", text: $model.confirmation, isRevealed: $isRevealed)
+
+        if model.showsMismatchWarning {
+            Label("Passwords don't match", systemImage: "exclamationmark.circle.fill")
+                .font(.caption)
+                .foregroundStyle(.red)
+        }
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
             Image(systemName: "key.horizontal.fill")
                 .foregroundStyle(Theme.accentGradient)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Change Password")
+                Text(model.keepsPassword ? "Upgrade Security" : "Change Password")
                     .font(.headline)
                 Text(model.target?.name ?? "")
                     .font(.caption)
@@ -85,7 +95,7 @@ struct ChangePasswordSheet: View {
             Button("Cancel") { model.dismiss() }
                 .keyboardShortcut(.cancelAction)
                 .disabled(model.isWorking)
-            Button("Change Password") { model.submit() }
+            Button(model.keepsPassword ? "Upgrade" : "Change Password") { model.submit() }
                 .keyboardShortcut(.defaultAction)
                 .disabled(!model.canSubmit)
         }

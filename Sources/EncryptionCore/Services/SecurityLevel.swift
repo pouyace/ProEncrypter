@@ -5,7 +5,7 @@ import Foundation
 ///
 /// The iteration count is written into every file's header, so files encrypted at any level
 /// can always be decrypted, whatever the current setting.
-public enum SecurityLevel: String, CaseIterable, Identifiable, Sendable {
+public enum SecurityLevel: String, CaseIterable, Identifiable, Comparable, Sendable {
     case standard
     case high
     case maximum
@@ -24,6 +24,11 @@ public enum SecurityLevel: String, CaseIterable, Identifiable, Sendable {
     public init?(iterations: UInt32) {
         guard let level = Self.allCases.last(where: { $0.iterations <= iterations }) else { return nil }
         self = level
+    }
+
+    /// Ordered by key-derivation cost, so "weaker than" reads naturally: `.standard < .high`.
+    public static func < (lhs: SecurityLevel, rhs: SecurityLevel) -> Bool {
+        lhs.iterations < rhs.iterations
     }
 
     public var title: String {

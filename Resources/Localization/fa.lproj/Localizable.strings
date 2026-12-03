@@ -107,13 +107,18 @@
 "Forget Saved Password" = "فراموش کردن رمز ذخیره‌شده";
 "Change Password…" = "تغییر رمز عبور…";
 "Preview Selected File" = "پیش‌نمایش فایل انتخاب‌شده";
+"Upgrade Security…" = "ارتقای امنیت…";
+"Upgrade Security" = "ارتقای امنیت";
+"Upgrade" = "ارتقا";
+"Keep the current password" = "رمز عبور فعلی حفظ شود";
+"Re-encrypted at %@ security, in place — the contents are never written to disk unencrypted." = "در همان‌جا با امنیت %@ دوباره رمزگذاری می‌شود — محتوا هرگز بدون رمز روی دیسک نوشته نمی‌شود.";
+"Weaker than your current setting (%@). Right-click › Upgrade Security… to re-encrypt it." = "ضعیف‌تر از تنظیم فعلی شما (%@). برای رمزگذاری دوباره، راست‌کلیک › ارتقای امنیت…";
 "Security level this file was encrypted with" = "سطح امنیتی که این فایل با آن رمزگذاری شده است";
 "Change Password" = "تغییر رمز عبور";
 "Current password" = "رمز عبور فعلی";
 "New password" = "رمز عبور جدید";
 "Confirm new password" = "تکرار رمز عبور جدید";
 "The password saved in Keychain will be used." = "از رمز ذخیره‌شده در Keychain استفاده می‌شود.";
-"The file is re-encrypted in place; its contents are never written to disk unencrypted." = "فایل در همان‌جا دوباره رمزگذاری می‌شود و محتوای آن هرگز بدون رمز روی دیسک نوشته نمی‌شود.";
 
 /* Errors */
 "Please enter a password." = "لطفاً رمز عبور را وارد کنید.";

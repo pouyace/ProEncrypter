@@ -1,13 +1,14 @@
 import EncryptionCore
 import Foundation
 
-/// Re-locks an encrypted file with a new password. Its own protocol (like `FilePreviewing`) so
+/// Re-locks an encrypted file with a new password — or with the same one at a stronger level. Its own protocol (like `FilePreviewing`) so
 /// the processing queue's interface does not grow with every feature.
 protocol PasswordChanging: Sendable {
+    /// `newPassword == nil` keeps the current password and only re-encrypts at `securityLevel`.
     func changePassword(
         of url: URL,
         from oldPassword: String,
-        to newPassword: String,
+        to newPassword: String?,
         securityLevel: SecurityLevel,
         remembersPassword: Bool
     ) async throws
@@ -32,7 +33,7 @@ struct PasswordChangeService: PasswordChanging {
     func changePassword(
         of url: URL,
         from oldPassword: String,
-        to newPassword: String,
+        to newPassword: String?,
         securityLevel: SecurityLevel,
         remembersPassword: Bool
     ) async throws {
@@ -45,8 +46,11 @@ struct PasswordChangeService: PasswordChanging {
             let wasSaved = passwords.hasPassword(forEncryptedFileAt: url)
 
             let candidates = passwords.candidates(typed: oldPassword, forEncryptedFileAt: url)
-            try PasswordCandidates.attempt(candidates) { old in
-                try changer.changePassword(ofFileAt: url, from: old, to: newPassword)
+            // Returns the password the file ends up with (the old one when keeping it).
+            let finalPassword = try PasswordCandidates.attempt(candidates) { old -> String in
+                let new = newPassword ?? old
+                try changer.changePassword(ofFileAt: url, from: old, to: new)
+                return new
             }
 
             if let previousIdentifier {
@@ -54,7 +58,7 @@ struct PasswordChangeService: PasswordChanging {
             }
             if wasSaved || remembersPassword {
                 // Best effort, as when encrypting: the file itself is already safely re-locked.
-                try? passwords.remember(newPassword, forEncryptedFileAt: url)
+                try? passwords.remember(finalPassword, forEncryptedFileAt: url)
             }
         }.value
     }

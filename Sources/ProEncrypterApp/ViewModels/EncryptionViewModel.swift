@@ -115,6 +115,26 @@ final class EncryptionViewModel: ObservableObject {
         selectedItemID = item.id
     }
 
+    /// Moves the selection by `offset` rows, starting at the first/last row when nothing is selected.
+    func moveSelection(by offset: Int) {
+        guard !items.isEmpty else { return }
+        guard let current = items.firstIndex(where: { $0.id == selectedItemID }) else {
+            selectedItemID = (offset >= 0 ? items.first : items.last)?.id
+            return
+        }
+        let target = min(max(current + offset, 0), items.count - 1)
+        selectedItemID = items[target].id
+    }
+
+    /// Removes the selected row and selects the one that takes its place, Finder style.
+    func removeSelected() {
+        guard let index = items.firstIndex(where: { $0.id == selectedItemID }) else { return }
+        let countBefore = items.count
+        remove(items[index])
+        guard items.count < countBefore else { return }   // not removable right now
+        selectedItemID = items.isEmpty ? nil : items[min(index, items.count - 1)].id
+    }
+
     func remove(_ item: FileItem) {
         guard !isProcessing || item.status.isFinished else { return }
         items.removeAll { $0.id == item.id }
