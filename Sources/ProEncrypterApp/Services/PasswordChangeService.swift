@@ -10,7 +10,8 @@ protocol PasswordChanging: Sendable {
         from oldPassword: String,
         to newPassword: String?,
         securityLevel: SecurityLevel,
-        remembersPassword: Bool
+        remembersPassword: Bool,
+        progress: ProgressHandler?
     ) async throws
 }
 
@@ -35,12 +36,13 @@ struct PasswordChangeService: PasswordChanging {
         from oldPassword: String,
         to newPassword: String?,
         securityLevel: SecurityLevel,
-        remembersPassword: Bool
+        remembersPassword: Bool,
+        progress: ProgressHandler?
     ) async throws {
         let changer = makeChanger(securityLevel)
         let passwords = passwords
 
-        try await Task.detached(priority: .userInitiated) {
+        let work = Task.detached(priority: .userInitiated) {
             // The file gets a new identity (fresh salt), so a saved entry must move with it.
             let previousIdentifier = EncryptedFileInspector.fileIdentifier(at: url)
             let wasSaved = passwords.hasPassword(forEncryptedFileAt: url)
@@ -49,7 +51,7 @@ struct PasswordChangeService: PasswordChanging {
             // Returns the password the file ends up with (the old one when keeping it).
             let finalPassword = try PasswordCandidates.attempt(candidates) { old -> String in
                 let new = newPassword ?? old
-                try changer.changePassword(ofFileAt: url, from: old, to: new)
+                try changer.changePassword(ofFileAt: url, from: old, to: new, progress: progress)
                 return new
             }
 
@@ -60,6 +62,12 @@ struct PasswordChangeService: PasswordChanging {
                 // Best effort, as when encrypting: the file itself is already safely re-locked.
                 try? passwords.remember(finalPassword, forEncryptedFileAt: url)
             }
-        }.value
+        }
+        // Cancelling the caller stops re-encryption between chunks; the original stays intact.
+        try await withTaskCancellationHandler {
+            try await work.value
+        } onCancel: {
+            work.cancel()
+        }
     }
 }

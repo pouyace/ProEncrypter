@@ -14,16 +14,18 @@ struct ProEncrypterApp: App {
     init() {
         let preferences = PreferencesModel()
         let passwords = RememberedPasswords(vault: KeychainPasswordVault())
+        let passwordChanger = PasswordChangeService(passwords: passwords)
         _preferences = StateObject(wrappedValue: preferences)
         let viewModel = EncryptionViewModel(
             processor: FileProcessingService(passwords: passwords),
-            preferencesModel: preferences
+            preferencesModel: preferences,
+            passwordChanger: passwordChanger
         )
         _viewModel = StateObject(wrappedValue: viewModel)
         _previewModel = StateObject(wrappedValue: PreviewModel(previewer: FilePreviewService(passwords: passwords)))
 
         let changePasswordModel = ChangePasswordModel(
-            changer: PasswordChangeService(passwords: passwords),
+            changer: passwordChanger,
             preferencesModel: preferences
         )
         changePasswordModel.onPasswordChanged = { [weak viewModel] url in

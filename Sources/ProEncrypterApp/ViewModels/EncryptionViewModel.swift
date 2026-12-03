@@ -14,6 +14,7 @@ final class EncryptionViewModel: ObservableObject {
     @Published var selectedItemID: FileItem.ID?
 
     private let processor: FileProcessing
+    private let passwordChanger: PasswordChanging
     private let preferencesModel: PreferencesModel
     private let notifier: any BatchCompletionNotifying
     private var runTask: Task<Void, Never>?
@@ -24,9 +25,11 @@ final class EncryptionViewModel: ObservableObject {
         processor: FileProcessing = FileProcessingService(),
         preferencesModel: PreferencesModel,
         notifier: any BatchCompletionNotifying = SystemBatchNotifier(),
+        passwordChanger: PasswordChanging = PasswordChangeService(),
         now: @escaping () -> Date = Date.init
     ) {
         self.processor = processor
+        self.passwordChanger = passwordChanger
         self.preferencesModel = preferencesModel
         self.notifier = notifier
         self.now = now
@@ -216,6 +219,63 @@ final class EncryptionViewModel: ObservableObject {
         runTask?.cancel()
     }
 
+    // MARK: - Upgrading weaker files
+
+    /// Pending encrypted files locked at a lower level than the current setting.
+    var weakerItems: [FileItem] {
+        let level = preferencesModel.preferences.securityLevel
+        return pendingItems.filter { $0.operation == .decrypt && $0.isWeaker(than: level) }
+    }
+
+    /// Each weaker file needs either the typed password or a saved one.
+    var canUpgradeWeakerFiles: Bool {
+        !isProcessing
+            && !weakerItems.isEmpty
+            && weakerItems.allSatisfy { !password.isEmpty || $0.hasRememberedPassword }
+    }
+
+    var upgradeTitle: String {
+        let count = weakerItems.count
+        return count == 1
+            ? String(localized: "Upgrade 1 Weaker File")
+            : String(localized: "Upgrade \(count) Weaker Files")
+    }
+
+    /// Re-encrypts every weaker file at the current level, keeping its password. Rows show
+    /// progress like any run and return to *pending* afterwards: the file is still encrypted.
+    @discardableResult
+    func upgradeWeakerFiles() -> Task<Void, Never>? {
+        guard canUpgradeWeakerFiles else { return nil }
+        notePasswordUse()
+        let targets = weakerItems
+        let password = password
+        let preferences = preferencesModel.preferences
+
+        let task = Task {
+            isProcessing = true
+            defer {
+                isProcessing = false
+                runTask = nil
+            }
+            for item in targets where !Task.isCancelled {
+                await run([item.id], whenDone: { _ in .pending }, whenCancelled: .pending) { [passwordChanger] progress in
+                    try await passwordChanger.changePassword(
+                        of: item.url,
+                        from: password,
+                        to: nil,
+                        securityLevel: preferences.securityLevel,
+                        remembersPassword: preferences.remembersPasswords,
+                        progress: progress
+                    )
+                    return item.url
+                }
+                refreshInspection(for: item.url)
+            }
+        }
+        runTask = task
+        return task
+    }
+
     private func processPendingItems() async {
         isProcessing = true
         defer {
@@ -264,16 +324,22 @@ final class EncryptionViewModel: ObservableObject {
     }
 
     /// Runs one unit of work that produces a single output for `ids`, keeping their status in sync.
-    private func run(_ ids: [FileItem.ID], work: (@escaping ProgressHandler) async throws -> URL) async {
+    /// The outcome mappings let a run that leaves files in place (an upgrade) return rows to pending.
+    private func run(
+        _ ids: [FileItem.ID],
+        whenDone: (URL) -> FileItem.Status = { .completed(output: $0) },
+        whenCancelled: FileItem.Status = .cancelled,
+        work: (@escaping ProgressHandler) async throws -> URL
+    ) async {
         ids.forEach { updateStatus(of: $0, to: .processing(progress: 0)) }
         let progress: ProgressHandler = { [weak self] value in
             Task { @MainActor in ids.forEach { self?.updateProgress(of: $0, to: value) } }
         }
         let outcome: FileItem.Status
         do {
-            outcome = .completed(output: try await work(progress))
+            outcome = whenDone(try await work(progress))
         } catch is CancellationError {
-            outcome = .cancelled
+            outcome = whenCancelled
         } catch {
             outcome = .failed(message: error.localizedDescription)
         }

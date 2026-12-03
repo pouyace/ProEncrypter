@@ -26,6 +26,17 @@ struct FileListView: View {
                     Button("Clear Finished", action: viewModel.clearFinished)
                         .buttonStyle(.borderless)
                 }
+                if !viewModel.weakerItems.isEmpty {
+                    Button {
+                        viewModel.upgradeWeakerFiles()
+                    } label: {
+                        Label(viewModel.upgradeTitle, systemImage: "arrow.up.forward.circle")
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.orange)
+                    .disabled(!viewModel.canUpgradeWeakerFiles)
+                    .help(Text("Re-encrypts them at \(preferencesModel.preferences.securityLevel.title) security with the typed or saved password; passwords stay the same."))
+                }
                 Button("Remove All", action: viewModel.removeAll)
                     .buttonStyle(.borderless)
                     .disabled(viewModel.isProcessing)

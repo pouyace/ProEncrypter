@@ -22,6 +22,11 @@ struct AppCommands: Commands {
                 .keyboardShortcut(".", modifiers: .command)
                 .disabled(!viewModel.isProcessing)
 
+            if !viewModel.weakerItems.isEmpty {
+                Button(viewModel.upgradeTitle) { viewModel.upgradeWeakerFiles() }
+                    .disabled(!viewModel.canUpgradeWeakerFiles)
+            }
+
             Divider()
 
             Button("Preview Selected File") {

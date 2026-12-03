@@ -7,8 +7,8 @@ architecture review in the log at the bottom.
 ## Backlog (top = next)
 
 - [ ] Persian number formatting for byte sizes in file rows (ByteCountFormatter follows the locale; verify RTL layout on a real Mac)
-- [ ] Batch "Change Password…" / "Upgrade Security…" for several selected files at once (needs multi-selection)
-- [ ] "Upgrade All Weaker Files" batch command (re-encrypt every flagged row in one run)
+- [ ] Batch "Change Password…" for several selected files at once (needs multi-selection)
+- [ ] Completion notification for upgrade runs (BatchSummary gains an "upgraded" count)
 - [ ] Optional size padding so ciphertext length hides the exact plaintext size (format v2)
 
 ## Done
@@ -41,6 +41,8 @@ architecture review in the log at the bottom.
 - [x] Accessibility: one spoken summary per row, labelled icon buttons, row commands as VoiceOver actions, Reduce Motion
 - [x] Password auto-clear: after 1/5/15 idle minutes (default 5) and when the Mac sleeps or locks
 - [x] Key-derivation buffers wiped with `memset_s` on every path; SECURITY.md documents the threat model and limits
+- [x] "Upgrade N Weaker Files": one cancellable run with per-row progress; rows stay encrypted and return to pending
+- [x] CI: concurrency group (drop superseded runs), 30-min timeout, Node 24 action versions
 - [x] Localisation: English + فارسی (right-to-left), language picker in Settings with Restart Now
 
 ## Review log
@@ -271,3 +273,17 @@ architecture review in the log at the bottom.
   on the backlog as optional padding in a future format version, rather than silently ignored.
 - CI note: one run was cancelled by GitHub ("job not acquired by runner", macOS capacity), not by
   a test; it was re-run rather than treated as green.
+
+### Iteration 19 — batch upgrade as a real run
+- Rejected a separate batch model with its own progress UI: it would have needed a second
+  "busy" flag that Start, preview and the change-password sheet all had to respect. Instead the
+  upgrade is a run of `EncryptionViewModel`, so `isProcessing`, Cancel and the per-row progress
+  ring come for free and nothing can run concurrently on the same files.
+- `run(_:work:)` gained two outcome mappings (`whenDone`, `whenCancelled`) rather than a copy:
+  an upgrade leaves the file encrypted where it was, so rows go back to *pending* (still ready to
+  decrypt) and `refreshInspection` updates their badge.
+- `PasswordChanging` now takes `progress` and forwards cancellation into its detached task (it
+  previously ignored Cancel); the core already checks cancellation per chunk and cleans up.
+- One `PasswordChangeService` instance is shared by the sheet and the batch run (composition root).
+- CI: runs for superseded commits are cancelled (macOS capacity was causing 15-minute queues),
+  a job timeout bounds hangs, and actions moved off the deprecated Node 20 runtime.

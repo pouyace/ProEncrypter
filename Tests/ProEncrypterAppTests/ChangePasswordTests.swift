@@ -139,7 +139,7 @@ final class PasswordChangeServiceTests: XCTestCase {
             .encrypt(fileAt: source, into: workspace, password: "same")
         XCTAssertEqual(EncryptedFileInspector.securityLevel(at: encrypted), .standard)
 
-        try await service.changePassword(of: encrypted, from: "same", to: nil, securityLevel: .high, remembersPassword: true)
+        try await service.changePassword(of: encrypted, from: "same", to: nil, securityLevel: .high, remembersPassword: true, progress: nil)
 
         XCTAssertEqual(EncryptedFileInspector.securityLevel(at: encrypted), .high)
         XCTAssertEqual(try FileDecryptor(keyDeriver: fast).decryptInMemory(fileAt: encrypted, password: "same").data, Data("legacy".utf8))
@@ -161,7 +161,7 @@ final class PasswordChangeServiceTests: XCTestCase {
         let oldIdentifier = try XCTUnwrap(EncryptedFileInspector.fileIdentifier(at: encrypted))
 
         // Empty "current password": the saved one is used.
-        try await service.changePassword(of: encrypted, from: "", to: "new", securityLevel: .standard, remembersPassword: false)
+        try await service.changePassword(of: encrypted, from: "", to: "new", securityLevel: .standard, remembersPassword: false, progress: nil)
 
         XCTAssertFalse(vault.containsPassword(for: oldIdentifier), "The stale entry is removed")
         XCTAssertEqual(passwords.candidates(typed: "", forEncryptedFileAt: encrypted), ["new"])
@@ -187,15 +187,22 @@ final class FakePasswordChanger: PasswordChanging, @unchecked Sendable {
         from oldPassword: String,
         to newPassword: String?,
         securityLevel: SecurityLevel,
-        remembersPassword: Bool
+        remembersPassword: Bool,
+        progress: ProgressHandler?
     ) async throws {
+        progress?(1)
         let error: Error? = {
             lock.lock(); defer { lock.unlock() }
             _requests.append(Request(url: url, old: oldPassword, new: newPassword, level: securityLevel, remember: remembersPassword))
             return _error
         }()
-        if let error { throw error }
+        if let error = error ?? failures[url] { throw error }
+        onChange?(url, securityLevel)
     }
+
+    /// Per-file failures, and a hook so tests can mirror the file's new level elsewhere.
+    var failures: [URL: Error] = [:]
+    var onChange: ((URL, SecurityLevel) -> Void)?
 }
 
 /// Skips PBKDF2's deliberate slowness so tests can use the real Standard/High iteration counts.

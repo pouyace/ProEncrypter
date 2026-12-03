@@ -82,7 +82,8 @@ final class ChangePasswordModel: ObservableObject {
                     from: old,
                     to: new,
                     securityLevel: preferences.securityLevel,
-                    remembersPassword: preferences.remembersPasswords
+                    remembersPassword: preferences.remembersPasswords,
+                    progress: nil
                 )
                 isWorking = false
                 onPasswordChanged?(target.url)

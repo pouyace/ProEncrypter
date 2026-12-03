@@ -4,11 +4,17 @@ on:
   push:
   pull_request:
 
+# macOS runners are scarce; a newer push to the same branch makes an older queued run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-test:
     runs-on: macos-15
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Toolchain
         run: swift --version
@@ -30,7 +36,7 @@ jobs:
           cd build && zip -qry ProEncrypter.zip ProEncrypter.app
 
       - name: Upload app
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: ProEncrypter-app
           path: build/ProEncrypter.zip
