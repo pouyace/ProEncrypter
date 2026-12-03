@@ -7,7 +7,8 @@ architecture review in the log at the bottom.
 ## Backlog (top = next)
 
 - [ ] Store password in Keychain (optional, per-file)
-- [ ] Localisation (English / فارسی)
+- [ ] Persian number formatting for byte sizes in file rows (ByteCountFormatter follows the locale; verify RTL layout on a real Mac)
+- [ ] Drag a finished row out of the list to Finder
 
 ## Done
 
@@ -29,6 +30,7 @@ architecture review in the log at the bottom.
 - [x] Preview encrypted images/text in memory (👁 on the row) — nothing is written to disk
 - [x] Caps Lock warning under the password field
 - [x] "One archive" option: many files → one `.pxenc`; decrypting recreates them in a folder
+- [x] Localisation: English + فارسی (right-to-left), language picker in Settings with Restart Now
 
 ## Review log
 
@@ -135,3 +137,19 @@ architecture review in the log at the bottom.
 - Workflow: encrypt→verify→trash generalised into `encryptVerifyingIfNeeded`, shared by single
   files and archives. View model: one `run(_:work:)` helper replaces duplicated status handling;
   `plan(_:combiningIntoArchive:)` is a pure, tested function.
+
+### Iteration 11 — English / فارسی
+- SwiftUI literals already resolve as `LocalizedStringKey`; strings built in view models, models
+  and the core switched to `String(localized:)`. Two spots typed as `String` silently skipped
+  translation (`PasswordField.title`, the "Same folder" fallback) — now `LocalizedStringKey`/localized.
+- The core stays resource-free: its messages are keys looked up in the *host app's* table, so a
+  different host could supply its own wording. English text is the key, so no English table is
+  needed except where wording differs (the list separator).
+- Plain `.strings` tables live in `Resources/Localization` and are copied by `build-app.sh` — SPM
+  `Bundle.module` for an executable target would add a second bundle to ship for no gain.
+- Archive names now format dates with `en_US_POSIX`: a Persian locale would otherwise switch the
+  file name to the Solar Hijri calendar and Persian digits mid-way through a sort order.
+- Language choice is a small `LanguageStore` (per-app `AppleLanguages` override, "System" clears
+  it) tested against ephemeral defaults; relaunching is isolated in `AppRelauncher`.
+- Tests guard the tables: they must parse, every translation keeps the key's placeholders, and the
+  keys the code generates (`%@`, `%lld`) really resolve to the Persian text. CI lints with `plutil`.

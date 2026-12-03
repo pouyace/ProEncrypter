@@ -11,7 +11,7 @@ struct OutputFolderRow: View {
                 .foregroundStyle(.secondary)
             Text("Save to:")
                 .foregroundStyle(.secondary)
-            Text(directory?.lastPathComponent ?? "Same folder as original")
+            Text(directory?.lastPathComponent ?? String(localized: "Same folder as original"))
                 .fontWeight(.medium)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -33,7 +33,7 @@ struct OutputFolderRow: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
-        panel.prompt = "Choose"
+        panel.prompt = String(localized: "Choose")
         return panel.runModal() == .OK ? panel.url : nil
     }
 }

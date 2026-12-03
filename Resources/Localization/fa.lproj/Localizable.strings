@@ -1,0 +1,112 @@
+/* Persian (فارسی) — keys are the English source strings. */
+
+/* Main window */
+"ProEncrypter" = "ProEncrypter";
+"AES-256 encryption for your photos, videos and documents" = "رمزگذاری AES-256 برای عکس‌ها، ویدیوها و اسناد شما";
+"Drop files here" = "فایل‌ها را اینجا رها کنید";
+"Images, movies, text, whole folders — anything. Encrypted .pxenc files are detected automatically." = "عکس، فیلم، متن، کل پوشه‌ها — هر چیزی. فایل‌های رمزگذاری‌شدهٔ ‎.pxenc‎ خودکار شناسایی می‌شوند.";
+"Browse…" = "انتخاب فایل…";
+"Drop more files, or" = "فایل‌های بیشتری رها کنید، یا";
+"Files" = "فایل‌ها";
+"Clear Finished" = "پاک کردن تمام‌شده‌ها";
+"Remove All" = "حذف همه";
+"Remove from list" = "حذف از فهرست";
+"Show in Finder" = "نمایش در Finder";
+"Cancelled" = "لغو شد";
+"Encrypt" = "رمزگذاری";
+"Decrypt" = "رمزگشایی";
+"Progress" = "پیشرفت";
+"%lld percent" = "%lld درصد";
+"Preview without saving" = "پیش‌نمایش بدون ذخیره";
+"Enter the password to preview" = "برای پیش‌نمایش، رمز عبور را وارد کنید";
+"Can't preview this file" = "پیش‌نمایش این فایل ممکن نیست";
+"OK" = "باشه";
+"Cancel" = "لغو";
+
+/* Password panel */
+"Password" = "رمز عبور";
+"Confirm password" = "تکرار رمز عبور";
+"Generate" = "ساخت رمز";
+"Create a strong random password and copy it to the clipboard" = "یک رمز عبور تصادفی قوی می‌سازد و در کلیپ‌بورد کپی می‌کند";
+"Copied — store it safely" = "کپی شد — آن را جای امنی نگه دارید";
+"Caps Lock is on" = "Caps Lock روشن است";
+"Passwords don't match" = "رمزهای عبور یکسان نیستند";
+"There is no way to recover a forgotten password. Keep it somewhere safe." = "رمز عبور فراموش‌شده به هیچ وجه قابل بازیابی نیست. آن را جای امنی نگه دارید.";
+"Hide password" = "پنهان کردن رمز عبور";
+"Show password" = "نمایش رمز عبور";
+"Password strength: %@" = "قدرت رمز عبور: %@";
+"Weak" = "ضعیف";
+"Fair" = "متوسط";
+"Good" = "خوب";
+"Strong" = "قوی";
+
+/* Options */
+"Save to:" = "ذخیره در:";
+"Same folder as original" = "همان پوشهٔ فایل اصلی";
+"Reset" = "بازنشانی";
+"Choose…" = "انتخاب…";
+"Choose" = "انتخاب";
+"Hide file names" = "پنهان کردن نام فایل‌ها";
+"Encrypted files get a random name. The real name is restored when decrypting." = "فایل‌های رمزگذاری‌شده نامی تصادفی می‌گیرند. نام واقعی هنگام رمزگشایی بازگردانده می‌شود.";
+"Move originals to Trash" = "انتقال فایل‌های اصلی به سطل زباله";
+"After encrypting, the new file is verified with your password; only then is the original moved to the Trash." = "پس از رمزگذاری، فایل جدید با رمز عبور شما بررسی می‌شود و تنها پس از آن، فایل اصلی به سطل زباله می‌رود.";
+"One archive" = "یک آرشیو";
+"Encrypt all selected files into a single .pxenc archive. Decrypting it recreates them in a folder." = "همهٔ فایل‌های انتخاب‌شده را در یک آرشیو ‎.pxenc‎ رمزگذاری می‌کند. رمزگشایی آن، فایل‌ها را در یک پوشه بازمی‌سازد.";
+
+/* Action button */
+"Add files to begin" = "برای شروع، فایل اضافه کنید";
+"Encrypt %@" = "رمزگذاری %@";
+"Encrypt %@ into One Archive" = "رمزگذاری %@ در یک آرشیو";
+"Decrypt %@" = "رمزگشایی %@";
+"Process %@" = "پردازش %@";
+"1 File" = "۱ فایل";
+"%lld Files" = "%lld فایل";
+"Encrypted Files %@" = "فایل‌های رمزگذاری‌شده %@";
+
+/* Completion notification */
+"All done" = "همه انجام شد";
+"Finished with 1 error" = "پایان با ۱ خطا";
+"Finished with %lld errors" = "پایان با %lld خطا";
+"1 file" = "۱ فایل";
+"%lld files" = "%lld فایل";
+"%@ encrypted" = "%@ رمزگذاری شد";
+"%@ decrypted" = "%@ رمزگشایی شد";
+"%lld failed" = "%lld ناموفق";
+"%lld cancelled" = "%lld لغو شد";
+"Nothing was processed." = "هیچ فایلی پردازش نشد.";
+"list.separator" = "، ";
+
+/* Preview */
+"Done" = "تمام";
+"No preview for this kind of file" = "برای این نوع فایل پیش‌نمایشی وجود ندارد";
+"%@ decrypted successfully — the password is correct. Decrypt the file to open it." = "%@ با موفقیت رمزگشایی شد — رمز عبور درست است. برای باز کردن، فایل را رمزگشایی کنید.";
+"Shown from memory only — nothing was written to disk." = "فقط از حافظه نمایش داده شد — چیزی روی دیسک نوشته نشد.";
+
+/* Menus */
+"Add Files…" = "افزودن فایل…";
+"Encryption" = "رمزگذاری";
+
+/* Settings */
+"Security level" = "سطح امنیت";
+"Standard" = "استاندارد";
+"High" = "بالا";
+"Maximum" = "حداکثر";
+"Recommended. Fast, and strong with a good password." = "پیشنهادی. سریع، و با یک رمز عبور خوب، قوی.";
+"About 2.5× slower to brute-force." = "حمله با حدس رمز حدود ۲٫۵ برابر کندتر می‌شود.";
+"About 7× slower to brute-force. Unlocking takes a few seconds." = "حمله با حدس رمز حدود ۷ برابر کندتر می‌شود. باز کردن قفل چند ثانیه طول می‌کشد.";
+"Applies to newly encrypted files. Existing files always open, whatever the level." = "برای فایل‌هایی که از این پس رمزگذاری می‌شوند اعمال می‌شود. فایل‌های موجود با هر سطحی باز می‌شوند.";
+"Defaults" = "پیش‌فرض‌ها";
+"Language" = "زبان";
+"System" = "زبان سیستم";
+"Takes effect after ProEncrypter restarts." = "پس از اجرای دوبارهٔ ProEncrypter اعمال می‌شود.";
+"Restart Now" = "اجرای دوباره";
+
+/* Errors */
+"Please enter a password." = "لطفاً رمز عبور را وارد کنید.";
+"This file was not encrypted by ProEncrypter." = "این فایل با ProEncrypter رمزگذاری نشده است.";
+"This file uses format version %lld, which this app does not support yet." = "این فایل از نسخهٔ %lld قالب استفاده می‌کند که این برنامه هنوز پشتیبانی نمی‌کند.";
+"The encrypted file is damaged or has been tampered with." = "فایل رمزگذاری‌شده آسیب دیده یا دستکاری شده است.";
+"Wrong password (or the file is damaged)." = "رمز عبور اشتباه است (یا فایل آسیب دیده است).";
+"Could not derive an encryption key from the password." = "ساخت کلید رمزگذاری از رمز عبور ممکن نشد.";
+"The encrypted file contains an invalid file name." = "فایل رمزگذاری‌شده نام فایل نامعتبری دارد.";
+"This file is too large to preview (limit %@). Decrypt it instead." = "این فایل برای پیش‌نمایش بیش از حد بزرگ است (حداکثر %@). به‌جای آن، فایل را رمزگشایی کنید.";

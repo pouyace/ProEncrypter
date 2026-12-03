@@ -1,9 +1,14 @@
 import EncryptionCore
 import SwiftUI
 
-/// The ⌘, window: security level and default options.
+/// The ⌘, window: security level, default options and interface language.
 struct SettingsView: View {
     @EnvironmentObject private var preferencesModel: PreferencesModel
+    @State private var language = Self.languageAtLaunch
+
+    private let languageStore = LanguageStore()
+    /// Read once: the language the running app is actually displayed in.
+    private static let languageAtLaunch = LanguageStore().selection
 
     var body: some View {
         Form {
@@ -31,6 +36,29 @@ struct SettingsView: View {
                     .toggleStyle(.switch)
             } header: {
                 Label("Defaults", systemImage: "slider.horizontal.3")
+            }
+
+            Section {
+                Picker("Language", selection: $language) {
+                    ForEach(AppLanguage.allCases) { option in
+                        Text(verbatim: option.title).tag(option)
+                    }
+                }
+                .onChange(of: language) { languageStore.select($0) }
+
+                if language != Self.languageAtLaunch {
+                    HStack {
+                        Text("Takes effect after ProEncrypter restarts.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        if AppRelauncher.isAvailable {
+                            Button("Restart Now") { AppRelauncher.relaunch() }
+                        }
+                    }
+                }
+            } header: {
+                Label("Language", systemImage: "globe")
             }
         }
         .formStyle(.grouped)

@@ -22,17 +22,17 @@ public enum SecurityLevel: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .standard: return "Standard"
-        case .high: return "High"
-        case .maximum: return "Maximum"
+        case .standard: return String(localized: "Standard")
+        case .high: return String(localized: "High")
+        case .maximum: return String(localized: "Maximum")
         }
     }
 
     public var summary: String {
         switch self {
-        case .standard: return "Recommended. Fast, and strong with a good password."
-        case .high: return "About 2.5× slower to brute-force."
-        case .maximum: return "About 7× slower to brute-force. Unlocking takes a few seconds."
+        case .standard: return String(localized: "Recommended. Fast, and strong with a good password.")
+        case .high: return String(localized: "About 2.5× slower to brute-force.")
+        case .maximum: return String(localized: "About 7× slower to brute-force. Unlocking takes a few seconds.")
         }
     }
 

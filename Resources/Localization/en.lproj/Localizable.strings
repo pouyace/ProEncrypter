@@ -1,0 +1,3 @@
+/* English is the development language: every key is its own English text,
+   so this table only lists keys whose wording differs from the key. */
+"list.separator" = ", ";

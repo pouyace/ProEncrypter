@@ -37,6 +37,9 @@ cp "$ROOT/Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
 make_icns "$ROOT/Resources/Icons/AppIcon.png" "$RESOURCES_DIR/AppIcon.icns"
 make_icns "$ROOT/Resources/Icons/DocumentIcon.png" "$RESOURCES_DIR/DocumentIcon.icns"
 
+# String tables (en, fa). SwiftUI and String(localized:) look them up in the main bundle.
+cp -R "$ROOT/Resources/Localization/"*.lproj "$RESOURCES_DIR/"
+
 # Ad-hoc signature so Gatekeeper lets the locally built app launch.
 codesign --force --deep --sign - "$APP_DIR"
 

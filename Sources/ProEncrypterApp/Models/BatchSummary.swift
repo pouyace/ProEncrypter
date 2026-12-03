@@ -32,21 +32,23 @@ struct BatchSummary: Equatable {
     var succeeded: Int { encrypted + decrypted }
 
     var title: String {
-        if failed > 0 { return failed == 1 ? "Finished with 1 error" : "Finished with \(failed) errors" }
-        if succeeded == 0 && cancelled > 0 { return "Cancelled" }
-        return "All done"
+        if failed > 0 { return failed == 1 ? String(localized: "Finished with 1 error") : String(localized: "Finished with \(failed) errors") }
+        if succeeded == 0 && cancelled > 0 { return String(localized: "Cancelled") }
+        return String(localized: "All done")
     }
 
     var body: String {
         var parts: [String] = []
-        if encrypted > 0 { parts.append("\(Self.files(encrypted)) encrypted") }
-        if decrypted > 0 { parts.append("\(Self.files(decrypted)) decrypted") }
-        if failed > 0 { parts.append("\(failed) failed") }
-        if cancelled > 0 { parts.append("\(cancelled) cancelled") }
-        return parts.isEmpty ? "Nothing was processed." : parts.joined(separator: ", ") + "."
+        if encrypted > 0 { parts.append(String(localized: "\(Self.files(encrypted)) encrypted")) }
+        if decrypted > 0 { parts.append(String(localized: "\(Self.files(decrypted)) decrypted")) }
+        if failed > 0 { parts.append(String(localized: "\(failed) failed")) }
+        if cancelled > 0 { parts.append(String(localized: "\(cancelled) cancelled")) }
+        guard !parts.isEmpty else { return String(localized: "Nothing was processed.") }
+        let separator = String(localized: "list.separator", defaultValue: ", ")
+        return parts.joined(separator: separator) + "."
     }
 
     private static func files(_ count: Int) -> String {
-        count == 1 ? "1 file" : "\(count) files"
+        count == 1 ? String(localized: "1 file") : String(localized: "\(count) files")
     }
 }

@@ -11,25 +11,26 @@ public enum EncryptionError: LocalizedError, Equatable, Sendable {
     case invalidFileName
     case tooLargeForPreview(limit: UInt64)
 
+    /// Messages are looked up in the host app's `Localizable.strings` (English is the key).
     public var errorDescription: String? {
         switch self {
         case .emptyPassword:
-            return "Please enter a password."
+            return String(localized: "Please enter a password.")
         case .notAnEncryptedFile:
-            return "This file was not encrypted by ProEncrypter."
+            return String(localized: "This file was not encrypted by ProEncrypter.")
         case .unsupportedVersion(let version):
-            return "This file uses format version \(version), which this app does not support yet."
+            return String(localized: "This file uses format version \(Int(version)), which this app does not support yet.")
         case .corruptedFile:
-            return "The encrypted file is damaged or has been tampered with."
+            return String(localized: "The encrypted file is damaged or has been tampered with.")
         case .wrongPassword:
-            return "Wrong password (or the file is damaged)."
+            return String(localized: "Wrong password (or the file is damaged).")
         case .keyDerivationFailed:
-            return "Could not derive an encryption key from the password."
+            return String(localized: "Could not derive an encryption key from the password.")
         case .invalidFileName:
-            return "The encrypted file contains an invalid file name."
+            return String(localized: "The encrypted file contains an invalid file name.")
         case .tooLargeForPreview(let limit):
             let size = ByteCountFormatter.string(fromByteCount: Int64(limit), countStyle: .file)
-            return "This file is too large to preview (limit \(size)). Decrypt it instead."
+            return String(localized: "This file is too large to preview (limit \(size)). Decrypt it instead.")
         }
     }
 }

@@ -79,7 +79,7 @@ struct PasswordPanel: View {
 }
 
 private struct PasswordField: View {
-    let title: String
+    let title: LocalizedStringKey
     @Binding var text: String
     @Binding var isRevealed: Bool
 

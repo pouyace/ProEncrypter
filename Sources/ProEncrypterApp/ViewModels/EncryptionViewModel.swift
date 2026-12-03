@@ -51,11 +51,11 @@ final class EncryptionViewModel: ObservableObject {
         let decryptCount = pending.count - encryptCount
         let archives = preferencesModel.preferences.combinesIntoArchive && encryptCount >= 2
         switch (encryptCount, decryptCount) {
-        case (0, 0): return "Add files to begin"
-        case (_, 0) where archives: return "Encrypt \(Self.fileCount(encryptCount)) into One Archive"
-        case (_, 0): return "Encrypt \(Self.fileCount(encryptCount))"
-        case (0, _): return "Decrypt \(Self.fileCount(decryptCount))"
-        default: return "Process \(Self.fileCount(pending.count))"
+        case (0, 0): return String(localized: "Add files to begin")
+        case (_, 0) where archives: return String(localized: "Encrypt \(Self.fileCount(encryptCount)) into One Archive")
+        case (_, 0): return String(localized: "Encrypt \(Self.fileCount(encryptCount))")
+        case (0, _): return String(localized: "Decrypt \(Self.fileCount(decryptCount))")
+        default: return String(localized: "Process \(Self.fileCount(pending.count))")
         }
     }
 
@@ -195,8 +195,9 @@ final class EncryptionViewModel: ObservableObject {
 
     private static func archiveName(date: Date = Date()) -> String {
         let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")  // stable, Gregorian, ASCII digits in file names
         formatter.dateFormat = "yyyy-MM-dd HH.mm"
-        return "Encrypted Files \(formatter.string(from: date))"
+        return String(localized: "Encrypted Files \(formatter.string(from: date))")
     }
 
     /// Snapshot of the password and preferences, taken once so a run is unaffected by later edits.
@@ -228,7 +229,7 @@ final class EncryptionViewModel: ObservableObject {
     // MARK: - Helpers
 
     private static func fileCount(_ count: Int) -> String {
-        count == 1 ? "1 File" : "\(count) Files"
+        count == 1 ? String(localized: "1 File") : String(localized: "\(count) Files")
     }
 
     private static func size(of url: URL) -> Int64 {

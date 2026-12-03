@@ -11,10 +11,10 @@ public enum PasswordStrength: Int, Comparable, CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .empty: return ""
-        case .weak: return "Weak"
-        case .fair: return "Fair"
-        case .good: return "Good"
-        case .strong: return "Strong"
+        case .weak: return String(localized: "Weak")
+        case .fair: return String(localized: "Fair")
+        case .good: return String(localized: "Good")
+        case .strong: return String(localized: "Strong")
         }
     }
 

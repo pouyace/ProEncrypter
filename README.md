@@ -24,6 +24,7 @@ password to get the original back.
 - A sound when long runs finish, and a notification if you switched to another app
 - Choose an output folder or save next to the original — remembered between launches
 - Optional "Move originals to Trash", only after the encrypted copy is verified with your password
+- English and فارسی (Persian, right-to-left) — follows the system language or pick one in Settings
 
 ## Requirements
 
@@ -41,6 +42,9 @@ Build a double-clickable app bundle into `build/ProEncrypter.app`:
 ```bash
 scripts/build-app.sh
 ```
+
+Translations live in `Resources/Localization/<lang>.lproj/Localizable.strings` (keys are the
+English text) and are copied into the app bundle by `build-app.sh`.
 
 Regenerate the icons after editing `Resources/Icons/*.svg` (needs Node + Playwright):
 
