@@ -7,6 +7,7 @@ struct DropZoneView: View {
     let onBrowse: () -> Void
 
     @State private var isTargeted = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
@@ -25,7 +26,7 @@ struct DropZoneView: View {
                     style: StrokeStyle(lineWidth: 2, dash: [8, 6])
                 )
         )
-        .scaleEffect(isTargeted ? 1.01 : 1)
+        .scaleEffect(isTargeted && !reduceMotion ? 1.01 : 1)
         .animation(.easeOut(duration: 0.2), value: isTargeted)
         .dropDestination(for: URL.self) { urls, _ in
             onDrop(urls)
@@ -39,6 +40,7 @@ struct DropZoneView: View {
                 .font(.system(size: 46, weight: .light))
                 .foregroundStyle(Theme.accentGradient)
                 .symbolRenderingMode(.hierarchical)
+                .accessibilityHidden(true)
             Text("Drop files here")
                 .font(.title3.weight(.semibold))
             Text("Images, movies, text, whole folders — anything. Encrypted .pxenc files are detected automatically.")
@@ -56,6 +58,7 @@ struct DropZoneView: View {
             Image(systemName: "plus.circle.fill")
                 .font(.title2)
                 .foregroundStyle(Theme.accentGradient)
+                .accessibilityHidden(true)
             Text("Drop more files, or")
                 .foregroundStyle(.secondary)
             Button("Browse…", action: onBrowse)

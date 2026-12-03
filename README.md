@@ -27,6 +27,7 @@ password to get the original back.
 - Each encrypted file shows the security level it was locked with — read without the password;
   older, weaker files are flagged and can be upgraded in place while keeping their password
 - Finder-like list: ↑/↓ to select, Space to preview, ⌫ to remove
+- VoiceOver-friendly rows and actions; honours Reduce Motion
 - A sound when long runs finish, and a notification if you switched to another app
 - Choose an output folder or save next to the original — remembered between launches
 - Optional "Move originals to Trash", only after the encrypted copy is verified with your password

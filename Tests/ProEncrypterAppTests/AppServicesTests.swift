@@ -126,3 +126,25 @@ final class PreferencesStoreTests: XCTestCase {
         XCTAssertNil(store.load().outputDirectory)
     }
 }
+
+final class AccessibilitySummaryTests: XCTestCase {
+    func testSummarySpellsOutWhatTheBadgesShow() {
+        var item = FileItem(url: URL(fileURLWithPath: "/tmp/secret.pxenc"), operation: .decrypt, byteCount: 0)
+        item.securityLevel = .high
+        item.hasRememberedPassword = true
+        item.status = .processing(progress: 0.42)
+
+        XCTAssertEqual(
+            item.accessibilitySummary,
+            "secret.pxenc, will be decrypted, \(item.formattedSize), High security, password saved in Keychain, 42 percent done"
+        )
+    }
+
+    func testPlainPendingFileAndFailureMessage() {
+        var item = FileItem(url: URL(fileURLWithPath: "/tmp/photo.jpg"), operation: .encrypt, byteCount: 0)
+        XCTAssertTrue(item.accessibilitySummary.hasSuffix("will be encrypted, \(item.formattedSize), waiting"))
+
+        item.status = .failed(message: "Disk full")
+        XCTAssertTrue(item.accessibilitySummary.hasSuffix("failed: Disk full"))
+    }
+}

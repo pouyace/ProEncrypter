@@ -8,7 +8,7 @@ architecture review in the log at the bottom.
 
 - [ ] Persian number formatting for byte sizes in file rows (ByteCountFormatter follows the locale; verify RTL layout on a real Mac)
 - [ ] Batch "Change Password…" / "Upgrade Security…" for several selected files at once (needs multi-selection)
-- [ ] Accessibility pass: VoiceOver labels for row badges and actions, Reduce Motion
+- [ ] Optional auto-lock: clear the password field after N minutes idle or when the screen locks
 
 ## Done
 
@@ -37,6 +37,7 @@ architecture review in the log at the bottom.
 - [x] Row selection; Space toggles a Quick Look-style preview, ⌘Y in the Encryption menu
 - [x] Weaker-than-current files flagged in orange; "Upgrade Security…" re-encrypts keeping the password
 - [x] Finder-like list keys: ↑/↓ move the selection (auto-scrolls), ⌫ removes the selected row
+- [x] Accessibility: one spoken summary per row, labelled icon buttons, row commands as VoiceOver actions, Reduce Motion
 - [x] Localisation: English + فارسی (right-to-left), language picker in Settings with Restart Now
 
 ## Review log
@@ -229,3 +230,15 @@ architecture review in the log at the bottom.
   the list does not use (e.g. arrows with an empty list) still reach the focused control.
 - Selection movement and "remove and select the neighbour" are view-model methods with tests;
   the view only maps keys to them and keeps the selection scrolled into view.
+
+### Iteration 16 — accessibility, file split
+- `FileListView.swift` had reached ~310 lines with the list plus five row types. `FileRowView` and
+  its private badges moved to their own file; the list file is back to the list and its wiring.
+- VoiceOver: the row's name/badge cluster is one element whose label is
+  `FileItem.accessibilitySummary` — a pure, tested, localised string — instead of a trail of
+  "lock fill, image, shield…". Icon-only buttons got labels; purely decorative icons and status
+  glyphs already covered by the summary are hidden.
+- The context-menu items are built once (`menuItems`) and exposed both as the context menu and
+  as `accessibilityActions`, so the two can never disagree.
+- Reduce Motion: no slide-in, spring or drop-zone zoom, and selection scrolling jumps instead of
+  animating. Opacity fades stay, which Apple's guidance treats as safe.

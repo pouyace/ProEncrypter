@@ -108,6 +108,16 @@
 "Change Password…" = "تغییر رمز عبور…";
 "Preview Selected File" = "پیش‌نمایش فایل انتخاب‌شده";
 "Upgrade Security…" = "ارتقای امنیت…";
+"Preview" = "پیش‌نمایش";
+"will be encrypted" = "رمزگذاری می‌شود";
+"will be decrypted" = "رمزگشایی می‌شود";
+"%@ security" = "امنیت %@";
+"password saved in Keychain" = "رمز در Keychain ذخیره شده";
+"waiting" = "در انتظار";
+"%lld percent done" = "%lld درصد انجام شده";
+"done" = "انجام شد";
+"failed: %@" = "ناموفق: %@";
+"cancelled" = "لغو شد";
 "Upgrade Security" = "ارتقای امنیت";
 "Upgrade" = "ارتقا";
 "Keep the current password" = "رمز عبور فعلی حفظ شود";

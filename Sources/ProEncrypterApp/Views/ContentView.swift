@@ -5,6 +5,7 @@ struct ContentView: View {
     @ObservedObject var viewModel: EncryptionViewModel
     @ObservedObject var previewModel: PreviewModel
     @ObservedObject var changePasswordModel: ChangePasswordModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -25,14 +26,14 @@ struct ContentView: View {
                         previewModel: previewModel,
                         onChangePassword: { changePasswordModel.begin($0, keepingPassword: $1) }
                     )
-                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
                 }
 
                 PasswordPanel(viewModel: viewModel)
                 ActionBar(viewModel: viewModel)
             }
             .padding(24)
-            .animation(.spring(response: 0.35, dampingFraction: 0.85), value: viewModel.items.isEmpty)
+            .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: viewModel.items.isEmpty)
             // Attached to the inner stack so it never competes with the preview sheet below.
             .sheet(isPresented: Binding(
                 get: { changePasswordModel.target != nil },
@@ -113,6 +114,7 @@ private struct HeaderView: View {
                 .frame(width: 52, height: 52)
                 .background(Theme.accentGradient, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .shadow(color: .purple.opacity(0.4), radius: 8, y: 3)
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("ProEncrypter")
