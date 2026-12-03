@@ -46,6 +46,15 @@ struct SettingsView: View {
                 Text("Each newly encrypted file's password is stored in your login Keychain, so you can open it here without typing. Anyone using your unlocked Mac account could open those files too.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+
+                Picker("Clear typed password", selection: $preferencesModel.preferences.passwordAutoClear) {
+                    ForEach(PasswordAutoClear.allCases) { option in
+                        Text(verbatim: option.title).tag(option)
+                    }
+                }
+                Text("After this much time unused, and whenever the Mac sleeps or the screen locks.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             } header: {
                 Label("Passwords", systemImage: "key.horizontal")
             }

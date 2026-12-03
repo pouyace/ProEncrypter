@@ -107,7 +107,8 @@ final class PreferencesStoreTests: XCTestCase {
             removesOriginals: true,
             combinesIntoArchive: true,
             securityLevel: .maximum,
-            remembersPasswords: true
+            remembersPasswords: true,
+            passwordAutoClear: .never
         )
         store.save(saved)
 
@@ -117,7 +118,14 @@ final class PreferencesStoreTests: XCTestCase {
         XCTAssertEqual(loaded.combinesIntoArchive, true)
         XCTAssertEqual(loaded.securityLevel, .maximum)
         XCTAssertEqual(loaded.remembersPasswords, true)
+        XCTAssertEqual(loaded.passwordAutoClear, .never, "'Never' (0) must not be mistaken for 'missing'")
         XCTAssertEqual(loaded.outputDirectory?.standardizedFileURL.path, folder.standardizedFileURL.path)
+    }
+
+    func testAutoClearDefaultsToFiveMinutes() {
+        XCTAssertEqual(PreferencesStore(defaults: .ephemeral()).load().passwordAutoClear, .fiveMinutes)
+        XCTAssertNil(PasswordAutoClear.never.timeout)
+        XCTAssertEqual(PasswordAutoClear.fifteenMinutes.timeout, 900)
     }
 
     func testMissingOutputFolderFallsBackToSameFolder() {

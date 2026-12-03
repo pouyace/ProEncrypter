@@ -8,7 +8,7 @@ architecture review in the log at the bottom.
 
 - [ ] Persian number formatting for byte sizes in file rows (ByteCountFormatter follows the locale; verify RTL layout on a real Mac)
 - [ ] Batch "Change Password…" / "Upgrade Security…" for several selected files at once (needs multi-selection)
-- [ ] Optional auto-lock: clear the password field after N minutes idle or when the screen locks
+- [ ] Wipe password memory more aggressively (SecureField buffers are outside our control; document the limits)
 
 ## Done
 
@@ -38,6 +38,7 @@ architecture review in the log at the bottom.
 - [x] Weaker-than-current files flagged in orange; "Upgrade Security…" re-encrypts keeping the password
 - [x] Finder-like list keys: ↑/↓ move the selection (auto-scrolls), ⌫ removes the selected row
 - [x] Accessibility: one spoken summary per row, labelled icon buttons, row commands as VoiceOver actions, Reduce Motion
+- [x] Password auto-clear: after 1/5/15 idle minutes (default 5) and when the Mac sleeps or locks
 - [x] Localisation: English + فارسی (right-to-left), language picker in Settings with Restart Now
 
 ## Review log
@@ -242,3 +243,17 @@ architecture review in the log at the bottom.
   as `accessibilityActions`, so the two can never disagree.
 - Reduce Motion: no slide-in, spring or drop-zone zoom, and selection scrolling jumps instead of
   animating. Opacity fades stay, which Apple's guidance treats as safe.
+
+### Iteration 17 — password auto-clear
+- Split by testability: the *policy* (idle timeout, what counts as use, what a lock does) lives in
+  `EncryptionViewModel` with an injected clock (`now: () -> Date`), so tests move time forward
+  instead of sleeping. The *mechanism* — a timer plus sleep / screen-lock / user-switch
+  notifications — is `SystemActivityMonitor`, a thin AppKit adapter with no decisions in it.
+- "Use" means typing in either field or starting a run; a run in progress holds its own copy of
+  the password (taken by `makeSettings`), so clearing the fields never disturbs it.
+- A lock also closes the change-password sheet, but only when the view model reports it cleared
+  (`systemDidLock() -> Bool`), so "Never" really means never everywhere.
+- Persistence bug avoided: `UserDefaults.integer(forKey:)` reads a missing key as 0, which is
+  `.never` here; the store reads `object(forKey:)` so the default stays 5 minutes. Tested.
+- The monitor is owned by `AppDelegate` and started from the window's `onAppear` — same pattern
+  as `FileOpenQueue`, and idempotent if the window reappears.

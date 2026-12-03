@@ -6,8 +6,8 @@ import Foundation
 final class EncryptionViewModel: ObservableObject {
     @Published private(set) var items: [FileItem] = []
     @Published private(set) var isProcessing = false
-    @Published var password = ""
-    @Published var confirmation = ""
+    @Published var password = "" { didSet { notePasswordUse() } }
+    @Published var confirmation = "" { didSet { notePasswordUse() } }
     /// Presentation state for the file picker, so both the Browse button and ⌘O can open it.
     @Published var isFileImporterPresented = false
     /// The row last clicked; Space / ⌘Y preview it.
@@ -17,15 +17,20 @@ final class EncryptionViewModel: ObservableObject {
     private let preferencesModel: PreferencesModel
     private let notifier: any BatchCompletionNotifying
     private var runTask: Task<Void, Never>?
+    private let now: () -> Date
+    private var lastPasswordUse: Date
 
     init(
         processor: FileProcessing = FileProcessingService(),
         preferencesModel: PreferencesModel,
-        notifier: any BatchCompletionNotifying = SystemBatchNotifier()
+        notifier: any BatchCompletionNotifying = SystemBatchNotifier(),
+        now: @escaping () -> Date = Date.init
     ) {
         self.processor = processor
         self.preferencesModel = preferencesModel
         self.notifier = notifier
+        self.now = now
+        self.lastPasswordUse = now()
     }
 
     // MARK: - Derived state
@@ -165,12 +170,43 @@ final class EncryptionViewModel: ObservableObject {
         return generated
     }
 
+    // MARK: - Password auto-clear
+
+    /// Wipes both password fields.
+    func clearPassword() {
+        password = ""
+        confirmation = ""
+    }
+
+    /// Clears the password once it has gone unused for longer than the user's setting.
+    /// Called periodically; a run in progress keeps its own copy, so clearing never disturbs it.
+    func clearPasswordIfIdle() {
+        guard let timeout = preferencesModel.preferences.passwordAutoClear.timeout,
+              !password.isEmpty || !confirmation.isEmpty,
+              now().timeIntervalSince(lastPasswordUse) >= timeout else { return }
+        clearPassword()
+    }
+
+    /// The Mac is going to sleep or the screen locked: nobody is watching the window.
+    /// Returns whether passwords were cleared, so other password fields can follow suit.
+    @discardableResult
+    func systemDidLock() -> Bool {
+        guard preferencesModel.preferences.passwordAutoClear != .never else { return false }
+        clearPassword()
+        return true
+    }
+
+    private func notePasswordUse() {
+        lastPasswordUse = now()
+    }
+
     // MARK: - Processing
 
     /// Starts processing every pending file. The returned task lets callers (and tests) await the run.
     @discardableResult
     func start() -> Task<Void, Never>? {
         guard canStart else { return nil }
+        notePasswordUse()
         let task = Task { await processPendingItems() }
         runTask = task
         return task

@@ -12,6 +12,27 @@ struct Preferences: Equatable {
     var securityLevel: SecurityLevel = .standard
     /// Save the password of each newly encrypted file in the Keychain.
     var remembersPasswords = false
+    /// Clear the password fields after this much idle time, and when the Mac sleeps or locks.
+    var passwordAutoClear: PasswordAutoClear = .fiveMinutes
+}
+
+/// When the typed password is wiped from memory if it has not been used.
+enum PasswordAutoClear: Int, CaseIterable, Identifiable {
+    case never = 0
+    case oneMinute = 1
+    case fiveMinutes = 5
+    case fifteenMinutes = 15
+
+    var id: Int { rawValue }
+
+    /// Idle time before clearing; `nil` keeps the password until the app quits.
+    var timeout: TimeInterval? {
+        self == .never ? nil : TimeInterval(rawValue * 60)
+    }
+
+    var title: String {
+        self == .never ? String(localized: "Never") : String(localized: "After \(rawValue) min")
+    }
 }
 
 /// Loads and saves `Preferences` in `UserDefaults`.
@@ -23,6 +44,7 @@ struct PreferencesStore {
         static let combinesIntoArchive = "combinesIntoArchive"
         static let securityLevel = "securityLevel"
         static let remembersPasswords = "remembersPasswords"
+        static let passwordAutoClear = "passwordAutoClearMinutes"
     }
 
     private let defaults: UserDefaults
@@ -38,7 +60,10 @@ struct PreferencesStore {
             removesOriginals: defaults.bool(forKey: Key.removesOriginals),
             combinesIntoArchive: defaults.bool(forKey: Key.combinesIntoArchive),
             securityLevel: defaults.string(forKey: Key.securityLevel).flatMap(SecurityLevel.init) ?? .standard,
-            remembersPasswords: defaults.bool(forKey: Key.remembersPasswords)
+            remembersPasswords: defaults.bool(forKey: Key.remembersPasswords),
+            // `integer(forKey:)` would read a missing value as 0 = never; the default is 5 minutes.
+            passwordAutoClear: (defaults.object(forKey: Key.passwordAutoClear) as? Int)
+                .flatMap(PasswordAutoClear.init(rawValue:)) ?? .fiveMinutes
         )
     }
 
@@ -49,6 +74,7 @@ struct PreferencesStore {
         defaults.set(preferences.combinesIntoArchive, forKey: Key.combinesIntoArchive)
         defaults.set(preferences.securityLevel.rawValue, forKey: Key.securityLevel)
         defaults.set(preferences.remembersPasswords, forKey: Key.remembersPasswords)
+        defaults.set(preferences.passwordAutoClear.rawValue, forKey: Key.passwordAutoClear)
     }
 
     /// A remembered folder that was since deleted or unmounted falls back to "next to the original".

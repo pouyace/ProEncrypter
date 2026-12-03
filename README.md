@@ -21,6 +21,7 @@ password to get the original back.
 - Per-file progress, cancel at any time, reveal results in Finder
 - Preview encrypted photos and text right in the app — decrypted in memory only, never saved
 - Optional: save each file's password in your Keychain and open it later without typing (off by default)
+- The typed password is cleared after a few idle minutes and whenever the Mac sleeps or locks
 - Drag finished files straight out of the list into Finder or Mail
 - Change the password of an encrypted file in place — re-encrypted stream to stream, never decrypted to disk
 - Keyboard-first: ⌘O add files, ⌘↩ start, ⌘. cancel, ⌘K clear finished, ⌘Y preview the selected file

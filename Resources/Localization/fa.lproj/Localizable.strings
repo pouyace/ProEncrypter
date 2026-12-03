@@ -109,6 +109,10 @@
 "Preview Selected File" = "پیش‌نمایش فایل انتخاب‌شده";
 "Upgrade Security…" = "ارتقای امنیت…";
 "Preview" = "پیش‌نمایش";
+"Never" = "هرگز";
+"After %lld min" = "پس از %lld دقیقه";
+"Clear typed password" = "پاک کردن رمز تایپ‌شده";
+"After this much time unused, and whenever the Mac sleeps or the screen locks." = "پس از این مدت بی‌استفاده ماندن، و هر بار که مک به خواب می‌رود یا صفحه قفل می‌شود.";
 "will be encrypted" = "رمزگذاری می‌شود";
 "will be decrypted" = "رمزگشایی می‌شود";
 "%@ security" = "امنیت %@";

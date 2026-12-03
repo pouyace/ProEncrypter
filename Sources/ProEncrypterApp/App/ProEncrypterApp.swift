@@ -41,6 +41,12 @@ struct ProEncrypterApp: App {
                     // Files opened from Finder / the Dock join the queue, even those that
                     // arrived while the app was still launching.
                     appDelegate.fileOpenQueue.attach { [viewModel] urls in viewModel.add(urls) }
+                    appDelegate.startActivityMonitor(
+                        onTick: { [viewModel] in viewModel.clearPasswordIfIdle() },
+                        onLock: { [viewModel, changePasswordModel] in
+                            if viewModel.systemDidLock() { changePasswordModel.dismiss() }
+                        }
+                    )
                 }
         }
         .windowStyle(.hiddenTitleBar)
@@ -56,6 +62,16 @@ struct ProEncrypterApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let fileOpenQueue = FileOpenQueue()
+    private var activityMonitor: SystemActivityMonitor?
+
+    /// Starts watching for idle time and screen locks (once, however often the window appears).
+    @MainActor
+    func startActivityMonitor(onTick: @escaping SystemActivityMonitor.Handler, onLock: @escaping SystemActivityMonitor.Handler) {
+        guard activityMonitor == nil else { return }
+        let monitor = SystemActivityMonitor(onTick: onTick, onLock: onLock)
+        monitor.start()
+        activityMonitor = monitor
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Needed when launched via `swift run` (no app bundle) to get a Dock icon and focus.
