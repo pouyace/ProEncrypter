@@ -15,6 +15,8 @@ final class EncryptionViewModel: ObservableObject {
     @Published private(set) var selectedItemID: FileItem.ID?
     /// Every selected row (⌘-click adds or removes one); always contains the focused row.
     @Published private(set) var selectedItemIDs: Set<FileItem.ID> = []
+    /// The outcome of the last successful "Verify Integrity", shown until dismissed.
+    @Published var verification: VerificationReport?
 
     private let processor: FileProcessing
     private let passwordChanger: PasswordChanging
@@ -314,6 +316,44 @@ final class EncryptionViewModel: ObservableObject {
             }
             summary.duration = clock.now - startedAt
             notifier.batchDidFinish(summary)
+        }
+        runTask = task
+        return task
+    }
+
+    // MARK: - Verify
+
+    /// A ready encrypted file can be checked with the typed or its saved password.
+    func canVerify(_ item: FileItem) -> Bool {
+        !isProcessing
+            && item.operation == .decrypt
+            && item.status == .pending
+            && (!password.isEmpty || item.hasRememberedPassword)
+    }
+
+    /// Reads the whole file with the password and authenticates every byte, writing nothing.
+    /// The row shows progress like a run and returns to *pending*; a wrong password or damage
+    /// marks it failed with the reason, success opens a report.
+    @discardableResult
+    func verify(_ item: FileItem) -> Task<Void, Never>? {
+        guard canVerify(item) else { return nil }
+        notePasswordUse()
+        let password = password
+
+        let task = Task {
+            isProcessing = true
+            defer {
+                isProcessing = false
+                runTask = nil
+            }
+            var info: VerifiedFileInfo?
+            await run([item.id], whenDone: { _ in .pending }, whenCancelled: .pending) { [processor] progress in
+                info = try await processor.verify(item.url, password: password, progress: progress)
+                return item.url
+            }
+            if let info {
+                verification = VerificationReport(fileName: item.name, contents: info)
+            }
         }
         runTask = task
         return task

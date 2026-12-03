@@ -78,7 +78,8 @@ struct FileListView: View {
             changePassword: canChangePassword ? { onChangePassword(viewModel.passwordChangeGroup(for: item), false) } : nil,
             upgradeSecurity: canChangePassword && item.isWeaker(than: preferencesModel.preferences.securityLevel)
                 ? { onChangePassword([item], true) }
-                : nil
+                : nil,
+            verify: viewModel.canVerify(item) ? { viewModel.verify(item) } : nil
         )
     }
 

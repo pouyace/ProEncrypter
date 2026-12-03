@@ -17,6 +17,7 @@ struct FileRowView: View {
         let forgetPassword: () -> Void
         let changePassword: (() -> Void)?
         let upgradeSecurity: (() -> Void)?
+        let verify: (() -> Void)?
     }
 
     let item: FileItem
@@ -84,6 +85,9 @@ struct FileRowView: View {
     private var menuItems: some View {
         if let output = item.status.output {
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([output]) }
+        }
+        if let verify = actions.verify {
+            Button("Verify Integrity", action: verify)
         }
         if let changePassword = actions.changePassword {
             Button("Change Password…", action: changePassword)

@@ -4,6 +4,11 @@ import Foundation
 public struct VerifiedFileInfo: Equatable, Sendable {
     public let originalFileName: String
     public let originalByteCount: UInt64
+
+    public init(originalFileName: String, originalByteCount: UInt64) {
+        self.originalFileName = originalFileName
+        self.originalByteCount = originalByteCount
+    }
 }
 
 /// A decrypted file held only in memory.

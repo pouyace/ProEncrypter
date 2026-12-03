@@ -24,6 +24,7 @@ password to get the original back.
 - Optional: save each file's password in your Keychain and open it later without typing (off by default)
 - The typed password is cleared after a few idle minutes and whenever the Mac sleeps or locks
 - Drag finished files straight out of the list into Finder or Mail
+- Verify an encrypted file: checks the password and that every byte is authentic, without decrypting to disk
 - Change the password of an encrypted file in place — re-encrypted stream to stream, never decrypted to disk
 - Keyboard-first: ⌘O add files, ⌘↩ start, ⌘. cancel, ⌘K clear finished, ⌘Y preview the selected file
 - Each encrypted file shows the security level it was locked with — read without the password;

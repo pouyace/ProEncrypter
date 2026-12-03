@@ -110,6 +110,9 @@
 "Password saved in Keychain" = "رمز عبور در Keychain ذخیره شده است";
 "Forget Saved Password" = "فراموش کردن رمز ذخیره‌شده";
 "Change Password…" = "تغییر رمز عبور…";
+"Verify Integrity" = "بررسی سلامت فایل";
+"The file is intact" = "فایل سالم است";
+"It opens with the password and every byte is authentic. It contains:" = "با این رمز عبور باز می‌شود و تمام بایت‌های آن اصیل است. محتوای آن:";
 "Preview Selected File" = "پیش‌نمایش فایل انتخاب‌شده";
 "Upgrade Security…" = "ارتقای امنیت…";
 "Preview" = "پیش‌نمایش";

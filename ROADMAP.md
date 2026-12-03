@@ -1,11 +1,14 @@
 # Roadmap & Review Log
 
-Development happens in ~30-minute iterations. Each iteration picks the next items below,
+Development happens in iterations (every 30 minutes at first, now every 5 hours). Each iteration picks the next items below,
 implements them with tests, keeps CI green, and records a short clean-code /
 architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
+- [ ] Encrypt a text snippet into an armored text block to paste into chats or email, and decrypt pasted blocks
+- [ ] "Encrypt with ProEncrypter" in Finder's Services menu (right-click → Services)
+- [ ] Optional keyfile as a second factor next to the password (format v3)
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
 ## Done
@@ -45,6 +48,7 @@ architecture review in the log at the bottom.
 - [x] File sizes in the interface locale's digits ("۱٫۵ مگابایت" in Persian) through one `ByteSize` formatter
 - [x] "Hide exact file sizes": Padmé padding in format v2, kept across password changes and upgrades
 - [x] ⌘-click multi-selection; "Change Password…" and ⌫ apply to every selected file
+- [x] "Verify Integrity" for encrypted files: checks the password and every byte, writes nothing
 
 ## Review log
 
@@ -341,3 +345,15 @@ architecture review in the log at the bottom.
   refreshes its row immediately, and the sheet stays open with only the files that failed.
 - Upgrade-in-place stays per file from the row menu; upgrading many files is already the
   "Upgrade N Weaker Files" run, so the group path is only for real password changes.
+
+### Iteration 24 — verify integrity (first 5-hour iteration)
+- The backlog was empty, so new feature items were added: armored text encryption, a Finder
+  Services entry and an optional keyfile second factor.
+- Verify reuses three existing pieces rather than adding a mode: the core's `FileDecryptor.verify`,
+  `PasswordCandidates` (saved password first, then the typed one), and the view model's `run`
+  with `whenDone: .pending` — the same mapping the upgrade run uses, so the row shows progress
+  and a damaged or wrongly-locked file is marked failed with the reason.
+- `runInBackground` became generic over its result instead of a second copy for
+  `VerifiedFileInfo`; `VerifiedFileInfo` gained a public initializer so test doubles can make one.
+- The report is a small value type (`VerificationReport`) so its text is testable; the view only
+  binds it to an alert.

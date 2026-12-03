@@ -319,6 +319,19 @@ final class FakeFileProcessor: FileProcessing, @unchecked Sendable {
         return Self.output(for: url)
     }
 
+    private var _verifiedFiles: [(url: URL, password: String)] = []
+    var verifiedFiles: [(url: URL, password: String)] { locked { _verifiedFiles } }
+
+    func verify(_ url: URL, password: String, progress: @escaping ProgressHandler) async throws -> VerifiedFileInfo {
+        let shouldFail = locked { () -> Bool in
+            _verifiedFiles.append((url, password))
+            return _failingFiles.contains(url)
+        }
+        progress(1)
+        if shouldFail { throw EncryptionError.corruptedFile }
+        return VerifiedFileInfo(originalFileName: "inside.jpg", originalByteCount: 1_500_000)
+    }
+
     static let archiveOutput = URL(fileURLWithPath: "/tmp/archive.pxbundle.pxenc")
     private var _archivedBatches: [[URL]] = []
     var archivedBatches: [[URL]] { locked { _archivedBatches } }

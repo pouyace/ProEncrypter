@@ -54,6 +54,16 @@ struct ContentView: View {
             PreviewSheet(preview: preview)
         }
         .alert(
+            viewModel.verification?.title ?? "",
+            isPresented: Binding(
+                get: { viewModel.verification != nil },
+                set: { if !$0 { viewModel.verification = nil } }
+            ),
+            presenting: viewModel.verification,
+            actions: { _ in Button("OK", role: .cancel) {} },
+            message: { Text($0.message) }
+        )
+        .alert(
             "Can't preview this file",
             isPresented: Binding(
                 get: { previewModel.errorMessage != nil },

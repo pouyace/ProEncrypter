@@ -43,6 +43,26 @@ final class FileProcessingServicePasswordTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: decrypted, encoding: .utf8), "dear diary")
     }
 
+    func testVerifyChecksTheWholeFileAndWritesNothing() async throws {
+        let source = workspace.appendingPathComponent("photo.jpg")
+        try Data(repeating: 7, count: 500).write(to: source)
+        let encrypted = try await service.process(
+            source, operation: .encrypt, settings: settings(password: "pw", remember: false), progress: { _ in }
+        )
+        let before = try FileManager.default.contentsOfDirectory(atPath: workspace.path).sorted()
+
+        let info = try await service.verify(encrypted, password: "pw", progress: { _ in })
+
+        XCTAssertEqual(info, VerifiedFileInfo(originalFileName: "photo.jpg", originalByteCount: 500))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: workspace.path).sorted(), before)
+        do {
+            _ = try await service.verify(encrypted, password: "wrong", progress: { _ in })
+            XCTFail("A wrong password must not verify")
+        } catch {
+            XCTAssertEqual(error as? EncryptionError, .wrongPassword)
+        }
+    }
+
     func testInspectionTellsPlainFromEncryptedFiles() async throws {
         let source = workspace.appendingPathComponent("plain.txt")
         try Data("x".utf8).write(to: source)

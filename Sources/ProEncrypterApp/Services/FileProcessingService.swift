@@ -35,6 +35,12 @@ protocol FileProcessing: Sendable {
         settings: ProcessingSettings,
         progress: @escaping ProgressHandler
     ) async throws -> URL
+    /// Checks the password and every byte of an encrypted file, writing nothing.
+    func verify(
+        _ url: URL,
+        password: String,
+        progress: @escaping ProgressHandler
+    ) async throws -> VerifiedFileInfo
     /// Encrypts several files into one archive; decrypting it recreates them in a folder.
     func encryptArchive(
         _ urls: [URL],
@@ -111,6 +117,19 @@ struct FileProcessingService: FileProcessing {
         }
     }
 
+    func verify(
+        _ url: URL,
+        password: String,
+        progress: @escaping ProgressHandler
+    ) async throws -> VerifiedFileInfo {
+        let candidates = passwords.candidates(typed: password, forEncryptedFileAt: url)
+        return try await Self.runInBackground {
+            try PasswordCandidates.attempt(candidates) { password in
+                try FileDecryptor().verify(fileAt: url, password: password, progress: progress)
+            }
+        }
+    }
+
     func encryptArchive(
         _ urls: [URL],
         named name: String,
@@ -144,7 +163,9 @@ struct FileProcessingService: FileProcessing {
     }
 
     /// Heavy, blocking work runs off the main actor; cancellation of the caller is forwarded.
-    private static func runInBackground(_ work: @escaping @Sendable () throws -> URL) async throws -> URL {
+    private static func runInBackground<Result: Sendable>(
+        _ work: @escaping @Sendable () throws -> Result
+    ) async throws -> Result {
         let task = Task.detached(priority: .userInitiated, operation: work)
         return try await withTaskCancellationHandler {
             try await task.value
