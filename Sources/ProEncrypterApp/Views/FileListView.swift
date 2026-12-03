@@ -7,7 +7,8 @@ struct FileListView: View {
     @ObservedObject var viewModel: EncryptionViewModel
     @ObservedObject var previewModel: PreviewModel
     /// Opens the re-encrypt sheet; `keepingPassword` makes it a security-level upgrade.
-    let onChangePassword: (_ item: FileItem, _ keepingPassword: Bool) -> Void
+    /// Several files when the row is part of a multi-selection.
+    let onChangePassword: (_ items: [FileItem], _ keepingPassword: Bool) -> Void
     @EnvironmentObject private var preferencesModel: PreferencesModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -48,7 +49,7 @@ struct FileListView: View {
                         ForEach(viewModel.items) { item in
                             FileRowView(
                                 item: item,
-                                isSelected: viewModel.selectedItemID == item.id,
+                                isSelected: viewModel.isSelected(item),
                                 preferredLevel: preferencesModel.preferences.securityLevel,
                                 preview: previewAction(for: item),
                                 actions: actions(for: item)
@@ -70,12 +71,13 @@ struct FileListView: View {
     private func actions(for item: FileItem) -> FileRowView.Actions {
         let canChangePassword = item.operation == .decrypt && item.status == .pending && !viewModel.isProcessing
         return FileRowView.Actions(
-            select: { viewModel.select(item) },
+            // ⌘-click adds to or removes from the selection, as in Finder.
+            select: { viewModel.select(item, extending: NSEvent.modifierFlags.contains(.command)) },
             remove: { viewModel.remove(item) },
             forgetPassword: { viewModel.forgetPassword(for: item) },
-            changePassword: canChangePassword ? { onChangePassword(item, false) } : nil,
+            changePassword: canChangePassword ? { onChangePassword(viewModel.passwordChangeGroup(for: item), false) } : nil,
             upgradeSecurity: canChangePassword && item.isWeaker(than: preferencesModel.preferences.securityLevel)
-                ? { onChangePassword(item, true) }
+                ? { onChangePassword([item], true) }
                 : nil
         )
     }

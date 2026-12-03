@@ -71,6 +71,7 @@
 "Finished with %lld errors" = "پایان با %lld خطا";
 "1 file" = "۱ فایل";
 "%lld files" = "%lld فایل";
+"%lld of %lld files were not changed." = "%lld فایل از %lld فایل تغییر نکرد.";
 "%@ encrypted" = "%@ رمزگذاری شد";
 "%@ decrypted" = "%@ رمزگشایی شد";
 "%@ upgraded" = "%@ ارتقا یافت";

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Re-locks one encrypted file in place: with a new password, or the same one at a stronger level.
+/// Re-locks one or more encrypted files in place: with a new password, or the same one at a stronger level.
 struct ChangePasswordSheet: View {
     @ObservedObject var model: ChangePasswordModel
     @State private var isRevealed = false
@@ -76,7 +76,7 @@ struct ChangePasswordSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.keepsPassword ? "Upgrade Security" : "Change Password")
                     .font(.headline)
-                Text(model.target?.name ?? "")
+                Text(model.subject)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

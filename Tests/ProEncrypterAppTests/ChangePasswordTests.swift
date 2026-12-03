@@ -19,9 +19,10 @@ final class ChangePasswordModelTests: XCTestCase {
 
     func testOnlyEncryptedFilesCanBeChanged() {
         model.begin(FileItem(url: URL(fileURLWithPath: "/tmp/a.jpg"), operation: .encrypt, byteCount: 1))
-        XCTAssertNil(model.target)
+        XCTAssertFalse(model.isPresented)
         model.begin(encrypted)
-        XCTAssertEqual(model.target?.url, encrypted.url)
+        XCTAssertEqual(model.targets.map(\.url), [encrypted.url])
+        XCTAssertEqual(model.subject, "secret.pxenc")
     }
 
     func testSubmitRequiresCurrentAndMatchingNewPassword() {
@@ -64,7 +65,7 @@ final class ChangePasswordModelTests: XCTestCase {
         await model.submit()?.value
 
         XCTAssertEqual(changed, [encrypted.url])
-        XCTAssertNil(model.target)
+        XCTAssertFalse(model.isPresented)
         XCTAssertFalse(model.isWorking)
         XCTAssertEqual(model.newPassword, "", "Passwords are cleared")
         let request = try? XCTUnwrap(changer.requests.first)
@@ -101,9 +102,62 @@ final class ChangePasswordModelTests: XCTestCase {
 
         await model.submit()?.value
 
-        XCTAssertNotNil(model.target)
+        XCTAssertTrue(model.isPresented)
         XCTAssertEqual(model.errorMessage, EncryptionError.wrongPassword.localizedDescription)
         XCTAssertFalse(model.isWorking)
+    }
+
+    // MARK: - Several files
+
+    private let second = FileItem(url: URL(fileURLWithPath: "/tmp/second.pxenc"), operation: .decrypt, byteCount: 10)
+    private let third = FileItem(url: URL(fileURLWithPath: "/tmp/third.pxenc"), operation: .decrypt, byteCount: 10)
+
+    func testGroupGetsTheSameNewPasswordAndClosesWhenAllSucceed() async {
+        var changed: [URL] = []
+        model.onPasswordChanged = { changed.append($0) }
+        model.begin([encrypted, FileItem(url: URL(fileURLWithPath: "/tmp/a.jpg"), operation: .encrypt, byteCount: 1), second])
+        XCTAssertEqual(model.targets.map(\.url), [encrypted.url, second.url], "Unencrypted files are left out")
+        XCTAssertEqual(model.subject, "2 files")
+        model.currentPassword = "old"
+        model.generatePassword()
+        let new = model.newPassword
+
+        await model.submit()?.value
+
+        XCTAssertEqual(changer.requests.map(\.url), [encrypted.url, second.url])
+        XCTAssertTrue(changer.requests.allSatisfy { $0.old == "old" && $0.new == new })
+        XCTAssertEqual(changed, [encrypted.url, second.url])
+        XCTAssertFalse(model.isPresented)
+    }
+
+    func testGroupFailureKeepsOnlyTheFailedFiles() async {
+        changer.failures = [second.url: EncryptionError.wrongPassword]
+        var changed: [URL] = []
+        model.onPasswordChanged = { changed.append($0) }
+        model.begin([encrypted, second, third])
+        model.currentPassword = "old"
+        model.generatePassword()
+
+        await model.submit()?.value
+
+        XCTAssertEqual(changer.requests.count, 3, "One failure does not stop the others")
+        XCTAssertEqual(changed, [encrypted.url, third.url])
+        XCTAssertEqual(model.targets.map(\.url), [second.url])
+        XCTAssertEqual(
+            model.errorMessage,
+            "1 of 3 files were not changed. second.pxenc: " + EncryptionError.wrongPassword.localizedDescription
+        )
+    }
+
+    func testCurrentPasswordIsOptionalOnlyWhenEveryFileHasASavedOne() {
+        var saved = encrypted
+        saved.hasRememberedPassword = true
+        model.begin([saved, second])
+        XCTAssertTrue(model.needsCurrentPassword)
+        var savedToo = second
+        savedToo.hasRememberedPassword = true
+        model.begin([saved, savedToo])
+        XCTAssertFalse(model.needsCurrentPassword)
     }
 }
 

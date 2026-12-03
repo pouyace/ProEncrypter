@@ -7,7 +7,6 @@ architecture review in the log at the bottom.
 ## Backlog (top = next)
 
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
-- [ ] Batch "Change Password…" for several selected files at once (needs multi-selection)
 
 ## Done
 
@@ -45,6 +44,7 @@ architecture review in the log at the bottom.
 - [x] Completion notification for upgrade runs ("2 files upgraded"), with failures and cancellations counted
 - [x] File sizes in the interface locale's digits ("۱٫۵ مگابایت" in Persian) through one `ByteSize` formatter
 - [x] "Hide exact file sizes": Padmé padding in format v2, kept across password changes and upgrades
+- [x] ⌘-click multi-selection; "Change Password…" and ⌫ apply to every selected file
 
 ## Review log
 
@@ -327,3 +327,17 @@ architecture review in the log at the bottom.
   reveal a size the user chose to hide.
 - Review: a `%` in a SwiftUI help string would be read as a format specifier by the
   localized-string lookup, so the help text spells out "percent".
+
+### Iteration 23 — multi-selection and group password change
+- Selection is now a set plus a *focused* row. Keyboard navigation, preview (Space/⌘Y) and the
+  scroll-into-view still follow the focus, so single-selection behaviour is unchanged and
+  `PreviewCoordinator` needed no edits. `selectedItemID` became `private(set)`: the set and the
+  focus can only change together, through `select(_:extending:)`, `moveSelection` and `focus`.
+- The row decides nothing about groups: `passwordChangeGroup(for:)` in the view model answers
+  "which files does this action apply to" (the selected, ready, encrypted files — or just the
+  clicked one when it is outside the selection), and is unit-tested without any view.
+- `ChangePasswordModel` went from one `target` to `targets`. Files are changed one after another
+  through the same `PasswordChanging` service; a failure no longer aborts the rest, each success
+  refreshes its row immediately, and the sheet stays open with only the files that failed.
+- Upgrade-in-place stays per file from the row menu; upgrading many files is already the
+  "Upgrade N Weaker Files" run, so the group path is only for real password changes.

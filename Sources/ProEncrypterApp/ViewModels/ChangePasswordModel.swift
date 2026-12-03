@@ -1,13 +1,15 @@
 import EncryptionCore
 import Foundation
 
-/// State of the "Change Password…" / "Upgrade Security…" sheet for one encrypted file.
+/// State of the "Change Password…" / "Upgrade Security…" sheet for one or more encrypted files.
 ///
-/// Both re-encrypt the file at the current security level; upgrading just keeps the password.
+/// Both re-encrypt at the current security level; upgrading just keeps the password. With several
+/// files, the typed current password (or each file's saved one) unlocks them all, and all of them
+/// get the same new password.
 @MainActor
 final class ChangePasswordModel: ObservableObject {
-    /// The file being changed; non-nil while the sheet is shown.
-    @Published private(set) var target: FileItem?
+    /// The files being changed; the sheet is shown while this is non-empty.
+    @Published private(set) var targets: [FileItem] = []
     @Published var currentPassword = ""
     @Published var newPassword = ""
     @Published var confirmation = ""
@@ -29,8 +31,15 @@ final class ChangePasswordModel: ObservableObject {
 
     // MARK: - Derived state
 
-    /// With a saved password the current one may be left empty.
-    var needsCurrentPassword: Bool { !(target?.hasRememberedPassword ?? false) }
+    var isPresented: Bool { !targets.isEmpty }
+
+    /// "photo.jpg.pxenc", or "3 files" for a group.
+    var subject: String {
+        targets.count == 1 ? targets[0].name : String(localized: "\(targets.count) files")
+    }
+
+    /// The current password may be left empty only if every file has a saved one.
+    var needsCurrentPassword: Bool { targets.contains { !$0.hasRememberedPassword } }
     var newPasswordStrength: PasswordStrength { PasswordStrength.evaluate(newPassword) }
     var showsMismatchWarning: Bool { !confirmation.isEmpty && newPassword != confirmation }
 
@@ -38,7 +47,7 @@ final class ChangePasswordModel: ObservableObject {
     var targetLevel: SecurityLevel { preferencesModel.preferences.securityLevel }
 
     var canSubmit: Bool {
-        guard target != nil, !isWorking, !needsCurrentPassword || !currentPassword.isEmpty else { return false }
+        guard isPresented, !isWorking, !needsCurrentPassword || !currentPassword.isEmpty else { return false }
         if keepsPassword { return true }
         return !newPassword.isEmpty && newPassword == confirmation && newPassword != currentPassword
     }
@@ -46,15 +55,21 @@ final class ChangePasswordModel: ObservableObject {
     // MARK: - Actions
 
     func begin(_ item: FileItem, keepingPassword: Bool = false) {
-        guard item.operation == .decrypt, !isWorking else { return }
+        begin([item], keepingPassword: keepingPassword)
+    }
+
+    /// Opens the sheet for the encrypted files among `items`; does nothing if there are none.
+    func begin(_ items: [FileItem], keepingPassword: Bool = false) {
+        let encrypted = items.filter { $0.operation == .decrypt }
+        guard !encrypted.isEmpty, !isWorking else { return }
         clearFields()
         keepsPassword = keepingPassword
-        target = item
+        targets = encrypted
     }
 
     func dismiss() {
         guard !isWorking else { return }
-        target = nil
+        targets = []
         clearFields()
     }
 
@@ -66,9 +81,12 @@ final class ChangePasswordModel: ObservableObject {
         return generated
     }
 
+    /// Changes the files one after another. One failure does not stop the rest; afterwards the
+    /// sheet closes if all succeeded, or stays open with only the files that failed.
     @discardableResult
     func submit() -> Task<Void, Never>? {
-        guard canSubmit, let target else { return nil }
+        guard canSubmit else { return nil }
+        let targets = targets
         let preferences = preferencesModel.preferences
         let old = currentPassword
         let new: String? = keepsPassword ? nil : newPassword
@@ -76,23 +94,34 @@ final class ChangePasswordModel: ObservableObject {
         errorMessage = nil
 
         return Task {
-            do {
-                try await changer.changePassword(
-                    of: target.url,
-                    from: old,
-                    to: new,
-                    securityLevel: preferences.securityLevel,
-                    remembersPassword: preferences.remembersPasswords,
-                    progress: nil
-                )
-                isWorking = false
-                onPasswordChanged?(target.url)
-                dismiss()
-            } catch {
-                isWorking = false
-                errorMessage = error.localizedDescription
+            var failures: [(item: FileItem, error: Error)] = []
+            for target in targets {
+                do {
+                    try await changer.changePassword(
+                        of: target.url,
+                        from: old,
+                        to: new,
+                        securityLevel: preferences.securityLevel,
+                        remembersPassword: preferences.remembersPasswords,
+                        progress: nil
+                    )
+                    onPasswordChanged?(target.url)
+                } catch {
+                    failures.append((target, error))
+                }
             }
+            isWorking = false
+            guard let first = failures.first else { return dismiss() }
+            self.targets = failures.map(\.item)
+            errorMessage = failures.count == 1 && targets.count == 1
+                ? first.error.localizedDescription
+                : Self.groupFailureMessage(failed: failures.count, of: targets.count, first: first)
         }
+    }
+
+    private static func groupFailureMessage(failed: Int, of total: Int, first: (item: FileItem, error: Error)) -> String {
+        String(localized: "\(failed) of \(total) files were not changed.") + " "
+            + first.item.name + ": " + first.error.localizedDescription
     }
 
     private func clearFields() {

@@ -29,7 +29,8 @@ password to get the original back.
 - Each encrypted file shows the security level it was locked with — read without the password;
   older, weaker files are flagged and can be upgraded in place — one by one or all at once —
   while keeping their password; a notification reports how the upgrade went
-- Finder-like list: ↑/↓ to select, Space to preview, ⌫ to remove
+- Finder-like list: ↑/↓ to select, ⌘-click for several, Space to preview, ⌫ to remove
+- Change the password of several selected files at once
 - VoiceOver-friendly rows and actions; honours Reduce Motion
 - A sound when long runs finish, and a notification if you switched to another app
 - Choose an output folder or save next to the original — remembered between launches

@@ -11,7 +11,10 @@ final class EncryptionViewModel: ObservableObject {
     /// Presentation state for the file picker, so both the Browse button and ⌘O can open it.
     @Published var isFileImporterPresented = false
     /// The row last clicked; Space / ⌘Y preview it.
-    @Published var selectedItemID: FileItem.ID?
+    /// The focused row: keyboard navigation, preview and ⌫ start from it.
+    @Published private(set) var selectedItemID: FileItem.ID?
+    /// Every selected row (⌘-click adds or removes one); always contains the focused row.
+    @Published private(set) var selectedItemIDs: Set<FileItem.ID> = []
 
     private let processor: FileProcessing
     private let passwordChanger: PasswordChanging
@@ -119,28 +122,58 @@ final class EncryptionViewModel: ObservableObject {
         }
     }
 
-    func select(_ item: FileItem) {
-        selectedItemID = item.id
+    /// Selects `item` alone, or with `extending` (⌘-click) toggles it in the current selection.
+    func select(_ item: FileItem, extending: Bool = false) {
+        guard extending else {
+            focus(item.id)
+            return
+        }
+        if selectedItemIDs.contains(item.id) {
+            selectedItemIDs.remove(item.id)
+            if selectedItemID == item.id {
+                selectedItemID = items.first { selectedItemIDs.contains($0.id) }?.id
+            }
+        } else {
+            selectedItemIDs.insert(item.id)
+            selectedItemID = item.id
+        }
+    }
+
+    func isSelected(_ item: FileItem) -> Bool {
+        selectedItemIDs.contains(item.id)
+    }
+
+    /// The files a "Change Password…" on `item` applies to: the whole selection when `item` is part
+    /// of it (every selected encrypted file that is ready), otherwise just `item`.
+    func passwordChangeGroup(for item: FileItem) -> [FileItem] {
+        guard isSelected(item) else { return [item] }
+        let group = items.filter { isSelected($0) && $0.operation == .decrypt && $0.status == .pending }
+        return group.isEmpty ? [item] : group
+    }
+
+    private func focus(_ id: FileItem.ID?) {
+        selectedItemID = id
+        selectedItemIDs = id.map { [$0] } ?? []
     }
 
     /// Moves the selection by `offset` rows, starting at the first/last row when nothing is selected.
     func moveSelection(by offset: Int) {
         guard !items.isEmpty else { return }
         guard let current = items.firstIndex(where: { $0.id == selectedItemID }) else {
-            selectedItemID = (offset >= 0 ? items.first : items.last)?.id
+            focus((offset >= 0 ? items.first : items.last)?.id)
             return
         }
         let target = min(max(current + offset, 0), items.count - 1)
-        selectedItemID = items[target].id
+        focus(items[target].id)
     }
 
-    /// Removes the selected row and selects the one that takes its place, Finder style.
+    /// Removes the selected rows and selects the one that takes the focused row's place, Finder style.
     func removeSelected() {
         guard let index = items.firstIndex(where: { $0.id == selectedItemID }) else { return }
         let countBefore = items.count
-        remove(items[index])
+        items.filter(isSelected).forEach(remove)
         guard items.count < countBefore else { return }   // not removable right now
-        selectedItemID = items.isEmpty ? nil : items[min(index, items.count - 1)].id
+        focus(items.isEmpty ? nil : items[min(index, items.count - 1)].id)
     }
 
     func remove(_ item: FileItem) {

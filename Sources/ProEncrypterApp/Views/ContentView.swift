@@ -36,7 +36,7 @@ struct ContentView: View {
             .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: viewModel.items.isEmpty)
             // Attached to the inner stack so it never competes with the preview sheet below.
             .sheet(isPresented: Binding(
-                get: { changePasswordModel.target != nil },
+                get: { changePasswordModel.isPresented },
                 set: { if !$0 { changePasswordModel.dismiss() } }
             )) {
                 ChangePasswordSheet(model: changePasswordModel)
