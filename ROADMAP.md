@@ -6,7 +6,7 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Optional keyfile as a second factor next to the password (format v3)
+- [ ] Keyfile UI: choose or create a keyfile when encrypting, ask for it when a file needs one (core is done)
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
 ## Done
@@ -49,6 +49,7 @@ architecture review in the log at the bottom.
 - [x] "Verify Integrity" for encrypted files: checks the password and every byte, writes nothing
 - [x] Encrypt or decrypt text (⌘T): messages become a padded, armored block to paste into chats or email
 - [x] Services menu: "Encrypt or Decrypt with ProEncrypter" for Finder files and for selected text in any app
+- [x] Keyfile engine (format v3): password + keyfile via PBKDF2 then HKDF; padding optional per file
 
 ## Review log
 
@@ -386,3 +387,21 @@ architecture review in the log at the bottom.
   handler, every menu title has a Persian translation in `ServicesMenu.strings`), and CI now
   lints Info.plist and every `.strings` table, not just `Localizable.strings`.
 - A received text never runs by itself; it is shown in the sheet so the user decides.
+
+### Iteration 27 — keyfile engine (format v3)
+- The keyfile is a property of key derivation, so it lives there: `KeyfileKeyDeriver` wraps the
+  PBKDF2 deriver and mixes the keyfile digest in with HKDF. Encryptor, decryptor, archives,
+  verification and password changes needed no new parameters — they already take a
+  `KeyDeriving`, and the deriver now also says which algorithm new headers record.
+- Versions instead of flags, as in v2: v3 headers (same 35-byte layout) carry the keyfile
+  algorithm id, so older builds say "unsupported version" rather than "wrong password". With a
+  third case, padding moved from "implied by the version" to "recorded in the authenticated
+  metadata", checked per version by `permitsPadding` (v1 never, v2 always, v3 either way).
+- The header parser rejects any version/algorithm mismatch, so a v1/v2 file cannot be made to
+  require a keyfile, nor a v3 file to drop it.
+- Errors are specific: no keyfile given → `keyfileRequired` (before spending time on PBKDF2);
+  an empty or unreadable keyfile → `invalidKeyfile`. A wrong keyfile is indistinguishable from
+  a wrong password by design.
+- A keyfile deriver still opens files that never needed one, so selecting a keyfile cannot
+  lock the user out of older files in the same batch.
+- The UI (choosing/creating keyfiles, asking for one) is split into the next iteration.

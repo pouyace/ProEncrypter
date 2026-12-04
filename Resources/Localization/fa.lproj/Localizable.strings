@@ -168,3 +168,5 @@
 "No complete encrypted text block was found. Paste everything from BEGIN to END." = "هیچ بلوک رمزگذاری‌شدهٔ کاملی پیدا نشد. همه‌چیز را از BEGIN تا END جای‌گذاری کنید.";
 "No files were selected." = "هیچ فایلی انتخاب نشده است.";
 "No text was selected." = "هیچ متنی انتخاب نشده است.";
+"This file was locked with a keyfile. Choose the keyfile and try again." = "این فایل با یک فایل کلید قفل شده است. فایل کلید را انتخاب کنید و دوباره تلاش کنید.";
+"The keyfile is empty or cannot be read." = "فایل کلید خالی است یا خوانده نمی‌شود.";

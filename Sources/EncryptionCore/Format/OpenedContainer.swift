@@ -32,11 +32,12 @@ final class OpenedContainer {
             }
             let metadata = try FileMetadata.decode(from: try cipher.open(record.sealed, kind: .metadata, index: 0))
             // The (authenticated) header version and the metadata must agree about padding.
-            guard header.isPadded == (metadata.paddingByteCount != nil), metadata.storedByteCount != nil else {
+            let isPadded = metadata.paddingByteCount != nil
+            guard header.permitsPadding(isPadded), metadata.storedByteCount != nil else {
                 throw EncryptionError.corruptedFile
             }
             self.metadata = metadata
-            self.isPadded = header.isPadded
+            self.isPadded = isPadded
             self.input = input
             self.cipher = cipher
             self.maximumRecordLength = Int(header.chunkSize) + RecordCipher.tagLength

@@ -69,7 +69,8 @@ public struct FileEncryptor: Sendable {
         let header = EncryptedFileHeader.makeNew(
             iterations: configuration.iterations,
             chunkSize: UInt32(configuration.chunkSize),
-            padded: options.hidesFileSize
+            padded: options.hidesFileSize,
+            algorithm: keyDeriver.algorithm
         )
         let key = try keyDeriver.deriveKey(from: password, parameters: header.keyDerivation)
         let cipher = RecordCipher(key: key, header: header)

@@ -49,7 +49,7 @@ final class PaddedFileTests: XCTestCase {
             let original = Data((0..<size).map { UInt8(truncatingIfNeeded: $0 &* 7 &+ 3) })
             let encrypted = try encrypt(original, name: "clip-\(size).mov")
 
-            XCTAssertEqual(EncryptedFileInspector.header(at: encrypted)?.isPadded, true)
+            XCTAssertEqual(EncryptedFileInspector.header(at: encrypted)?.version, EncryptedFileHeader.paddedVersion)
             let content = try FileDecryptor().decryptInMemory(fileAt: encrypted, password: "pw")
             XCTAssertEqual(content.data, original, "size \(size)")
 

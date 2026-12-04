@@ -95,7 +95,7 @@ Sources/
 - **Protocols at the seams:** `KeyDeriving` and `FileProcessing` allow substitution in tests.
 - **Concurrency:** heavy work runs in detached tasks; cancellation is forwarded and checked per chunk.
 
-## File format (`.pxenc`, versions 1 and 2)
+## File format (`.pxenc`, versions 1–3)
 
 | Part | Contents |
 |------|----------|
@@ -104,8 +104,10 @@ Sources/
 | Records 1…n | encrypted file chunks; the last one is marked *final* |
 
 Version 2 is identical except that the chunks end with zero padding (Padmé size steps) and the
-metadata records how many padding bytes follow the content. Unpadded files are still written as
-version 1, so older builds keep opening them.
+metadata records how many padding bytes follow the content. Version 3 marks files that need a
+keyfile besides the password (KDF id 2: PBKDF2 of the password, then HKDF-SHA256 with the
+keyfile's SHA-256 as salt); its padding is optional and recorded in the metadata. Files without
+padding or keyfile are still written as version 1, so older builds keep opening them.
 
 Archives use the same container; the plaintext is a small bundle stream
 (`PXBNDL`, entry count, then name/size/bytes per file) and the inner name ends in `.pxbundle`.

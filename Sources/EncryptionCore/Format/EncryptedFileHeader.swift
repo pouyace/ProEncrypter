@@ -18,7 +18,10 @@ public struct EncryptedFileHeader: Equatable, Sendable {
     /// Same layout as v1; the plaintext stream ends with padding recorded in the metadata.
     /// A separate version makes older apps report "unsupported" instead of "damaged".
     public static let paddedVersion: UInt8 = 2
-    public static let supportedVersions: ClosedRange<UInt8> = 1...2
+    /// Same layout again; the key needs a keyfile too, and padding is optional (see the metadata).
+    /// Older apps report "unsupported" instead of "wrong password".
+    public static let keyfileVersion: UInt8 = 3
+    public static let supportedVersions: ClosedRange<UInt8> = 1...3
     public static let noncePrefixLength = 4
     public static let maximumChunkSize: UInt32 = 64 << 20
     public static let serializedLength =
@@ -42,17 +45,33 @@ public struct EncryptedFileHeader: Equatable, Sendable {
     }
 
     /// A header for a brand-new file with random salt and nonce prefix.
-    static func makeNew(iterations: UInt32, chunkSize: UInt32, padded: Bool = false) -> EncryptedFileHeader {
-        EncryptedFileHeader(
-            version: padded ? paddedVersion : currentVersion,
-            keyDerivation: .random(iterations: iterations),
+    static func makeNew(
+        iterations: UInt32,
+        chunkSize: UInt32,
+        padded: Bool = false,
+        algorithm: KDFAlgorithm = .pbkdf2SHA256
+    ) -> EncryptedFileHeader {
+        let version = algorithm == .pbkdf2SHA256Keyfile ? keyfileVersion : (padded ? paddedVersion : currentVersion)
+        return EncryptedFileHeader(
+            version: version,
+            keyDerivation: .random(iterations: iterations, algorithm: algorithm),
             noncePrefix: SecureRandom.bytes(count: noncePrefixLength),
             chunkSize: chunkSize
         )
     }
 
-    /// Whether the plaintext stream carries size-hiding padding.
-    public var isPadded: Bool { version == Self.paddedVersion }
+    /// Opening the file needs a keyfile as well as the password.
+    public var requiresKeyfile: Bool { keyDerivation.algorithm == .pbkdf2SHA256Keyfile }
+
+    /// Whether the (authenticated) metadata may say the content is or is not padded:
+    /// v1 never is, v2 always is, v3 records it in the metadata either way.
+    func permitsPadding(_ isPadded: Bool) -> Bool {
+        switch version {
+        case Self.currentVersion: return !isPadded
+        case Self.paddedVersion: return isPadded
+        default: return true
+        }
+    }
 
     public func serialized() -> Data {
         var writer = BinaryWriter()
@@ -84,7 +103,8 @@ public struct EncryptedFileHeader: Equatable, Sendable {
         let chunkSize = try reader.read(UInt32.self)
 
         guard (1...KeyDerivationParameters.maximumIterations).contains(iterations),
-              (1...Self.maximumChunkSize).contains(chunkSize) else {
+              (1...Self.maximumChunkSize).contains(chunkSize),
+              (version == Self.keyfileVersion) == (algorithm == .pbkdf2SHA256Keyfile) else {
             throw EncryptionError.corruptedFile
         }
 

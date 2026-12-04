@@ -24,6 +24,11 @@ public enum EncryptedFileInspector {
         header(at: url).flatMap { SecurityLevel(iterations: $0.keyDerivation.iterations) }
     }
 
+    /// Whether opening the file needs a keyfile besides the password.
+    public static func requiresKeyfile(at url: URL) -> Bool {
+        header(at: url)?.requiresKeyfile ?? false
+    }
+
     /// A stable identifier for one encrypted file: its random salt and nonce prefix, in hex.
     ///
     /// Both are fresh for every encryption and sit in the clear header, so the identifier follows

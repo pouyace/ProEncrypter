@@ -5,6 +5,8 @@ import Foundation
 /// Identifies the password-based key derivation function stored in a file header.
 public enum KDFAlgorithm: UInt8, Sendable {
     case pbkdf2SHA256 = 1
+    /// PBKDF2 of the password, then HKDF with the keyfile's digest: both are needed.
+    case pbkdf2SHA256Keyfile = 2
 }
 
 /// Everything needed to re-derive the same key from the same password.
@@ -26,14 +28,27 @@ public struct KeyDerivationParameters: Equatable, Sendable {
     }
 
     /// Fresh parameters with a random salt.
-    public static func random(iterations: UInt32 = defaultIterations) -> KeyDerivationParameters {
-        KeyDerivationParameters(iterations: iterations, salt: SecureRandom.bytes(count: saltLength))
+    public static func random(
+        iterations: UInt32 = defaultIterations,
+        algorithm: KDFAlgorithm = .pbkdf2SHA256
+    ) -> KeyDerivationParameters {
+        KeyDerivationParameters(algorithm: algorithm, iterations: iterations, salt: SecureRandom.bytes(count: saltLength))
+    }
+
+    func with(algorithm: KDFAlgorithm) -> KeyDerivationParameters {
+        KeyDerivationParameters(algorithm: algorithm, iterations: iterations, salt: salt)
     }
 }
 
 /// Turns a password into a 256-bit symmetric key.
 public protocol KeyDeriving: Sendable {
+    /// The algorithm new files are written with.
+    var algorithm: KDFAlgorithm { get }
     func deriveKey(from password: String, parameters: KeyDerivationParameters) throws -> SymmetricKey
+}
+
+extension KeyDeriving {
+    public var algorithm: KDFAlgorithm { .pbkdf2SHA256 }
 }
 
 /// PBKDF2-HMAC-SHA256 via CommonCrypto.
@@ -44,7 +59,10 @@ public struct PBKDF2KeyDeriver: KeyDeriving {
 
     public func deriveKey(from password: String, parameters: KeyDerivationParameters) throws -> SymmetricKey {
         guard !password.isEmpty else { throw EncryptionError.emptyPassword }
-        guard parameters.algorithm == .pbkdf2SHA256 else { throw EncryptionError.keyDerivationFailed }
+        switch parameters.algorithm {
+        case .pbkdf2SHA256: break
+        case .pbkdf2SHA256Keyfile: throw EncryptionError.keyfileRequired
+        }
 
         // Normalise so "é" typed two different ways yields the same key.
         var passwordBytes = Array(password.precomposedStringWithCanonicalMapping.utf8)
@@ -72,5 +90,37 @@ public struct PBKDF2KeyDeriver: KeyDeriving {
         guard status == Int32(kCCSuccess) else { throw EncryptionError.keyDerivationFailed }
         // SymmetricKey copies the bytes into CryptoKit's own storage, which it zeroes on release.
         return SymmetricKey(data: derived)
+    }
+}
+
+/// Password *and* keyfile: the password goes through PBKDF2 as usual, then HKDF mixes in the
+/// keyfile's SHA-256 digest. Without the keyfile the password alone is useless, and vice versa.
+///
+/// Files written without a keyfile still open with this deriver (the keyfile is simply not
+/// needed), so choosing a keyfile "just in case" never locks the user out of older files.
+public struct KeyfileKeyDeriver: KeyDeriving {
+    private static let info = Data("ProEncrypter keyfile v1".utf8)
+
+    private let keyfile: Keyfile
+    private let base: KeyDeriving
+
+    public init(keyfile: Keyfile, base: KeyDeriving = PBKDF2KeyDeriver()) {
+        self.keyfile = keyfile
+        self.base = base
+    }
+
+    public var algorithm: KDFAlgorithm { .pbkdf2SHA256Keyfile }
+
+    public func deriveKey(from password: String, parameters: KeyDerivationParameters) throws -> SymmetricKey {
+        guard parameters.algorithm == .pbkdf2SHA256Keyfile else {
+            return try base.deriveKey(from: password, parameters: parameters)
+        }
+        let passwordKey = try base.deriveKey(from: password, parameters: parameters.with(algorithm: .pbkdf2SHA256))
+        return HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: passwordKey,
+            salt: keyfile.digest,
+            info: Self.info,
+            outputByteCount: 32
+        )
     }
 }

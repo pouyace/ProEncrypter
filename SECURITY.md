@@ -13,10 +13,11 @@ attachment. This page states plainly what it protects, what it cannot, and why.
 | Archives | The list of files and their names is inside the encrypted stream |
 | The password | Never stored, unless you turn on Keychain storage; only a PBKDF2-SHA256 key is derived from it |
 | Brute force | PBKDF2 with 600 000 / 1.5 M / 4 M iterations (Standard / High / Maximum) and a random 16-byte salt per file |
+| Keyfile (optional) | A second secret: the PBKDF2 key is combined with the keyfile's SHA-256 via HKDF, so a guessed password alone opens nothing. Lose the keyfile and the file is lost too — keep a backup |
 
 ## What is visible without the password
 
-- That a file is a ProEncrypter file (the `PXENC` header), its format version and security level.
+- That a file is a ProEncrypter file (the `PXENC` header), its format version and security level, and whether it needs a keyfile (not which one).
 - **Its approximate size.** The encrypted file is the original plus a few dozen bytes per MiB.
   With *Hide exact file sizes* on, content is padded with encrypted zeros to a Padmé size step
   (at least 1 KB, at most 12% extra), so only a coarse size range is visible; the exact size
