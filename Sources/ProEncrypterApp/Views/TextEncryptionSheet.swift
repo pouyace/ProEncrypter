@@ -20,6 +20,17 @@ struct TextEncryptionSheet: View {
 
             PasswordField(title: "Password", text: $model.password, isRevealed: $isRevealed)
 
+            if let keyfile = model.keyfile {
+                // The name is appended, not interpolated, so it carries no invisible bidi marks.
+                Label(
+                    String(localized: "Using the keyfile from the main window — the other side needs it too:")
+                        + " " + keyfile.name,
+                    systemImage: "key.horizontal.fill"
+                )
+                .font(.caption)
+                .foregroundStyle(.purple)
+            }
+
             if let error = model.errorMessage {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)

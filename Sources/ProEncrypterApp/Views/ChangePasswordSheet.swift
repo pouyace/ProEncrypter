@@ -26,6 +26,11 @@ struct ChangePasswordSheet: View {
             if !model.keepsPassword {
                 newPasswordFields
             }
+            if model.isMissingKeyfile {
+                Label("These files need a keyfile. Choose it in the main window first.", systemImage: "key.horizontal.fill")
+                    .font(.caption)
+                    .foregroundStyle(.purple)
+            }
             if let error = model.errorMessage {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)

@@ -11,23 +11,30 @@ protocol PasswordChanging: Sendable {
         to newPassword: String?,
         securityLevel: SecurityLevel,
         remembersPassword: Bool,
+        keyfile: Keyfile?,
         progress: ProgressHandler?
     ) async throws
 }
 
 struct PasswordChangeService: PasswordChanging {
-    typealias ChangerFactory = @Sendable (SecurityLevel) -> PasswordChanger
+    typealias ChangerFactory = @Sendable (SecurityLevel, KeyDeriving) -> PasswordChanger
 
     private let makeChanger: ChangerFactory
+    private let baseDeriver: KeyDeriving
     private let passwords: RememberedPasswords
 
     init(
-        makeChanger: @escaping ChangerFactory = { level in
-            PasswordChanger(encryptor: FileEncryptor(configuration: level.configuration))
+        makeChanger: @escaping ChangerFactory = { level, deriver in
+            PasswordChanger(
+                encryptor: FileEncryptor(configuration: level.configuration, keyDeriver: deriver),
+                decryptor: FileDecryptor(keyDeriver: deriver)
+            )
         },
+        baseDeriver: KeyDeriving = PBKDF2KeyDeriver(),
         passwords: RememberedPasswords = RememberedPasswords(vault: KeychainPasswordVault())
     ) {
         self.makeChanger = makeChanger
+        self.baseDeriver = baseDeriver
         self.passwords = passwords
     }
 
@@ -37,9 +44,11 @@ struct PasswordChangeService: PasswordChanging {
         to newPassword: String?,
         securityLevel: SecurityLevel,
         remembersPassword: Bool,
+        keyfile: Keyfile?,
         progress: ProgressHandler?
     ) async throws {
-        let changer = makeChanger(securityLevel)
+        let deriver = try PasswordChanger.keyDeriver(preservingRequirementOf: url, keyfile: keyfile, base: baseDeriver)
+        let changer = makeChanger(securityLevel, deriver)
         let passwords = passwords
 
         let work = Task.detached(priority: .userInitiated) {

@@ -185,4 +185,5 @@
 "Use as Keyfile" = "استفاده به‌عنوان فایل کلید";
 "Create" = "ساختن";
 "Store the keyfile somewhere safe, like a USB stick, and keep a backup." = "فایل کلید را جای امنی مانند یک فلش USB نگه دارید و از آن پشتیبان بگیرید.";
-
+"These files need a keyfile. Choose it in the main window first." = "این فایل‌ها به فایل کلید نیاز دارند. ابتدا آن را در پنجرهٔ اصلی انتخاب کنید.";
+"Using the keyfile from the main window — the other side needs it too:" = "از فایل کلید پنجرهٔ اصلی استفاده می‌شود — طرف مقابل هم به آن نیاز دارد:";

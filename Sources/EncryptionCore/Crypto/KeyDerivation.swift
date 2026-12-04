@@ -126,6 +126,6 @@ public struct KeyfileKeyDeriver: KeyDeriving {
 }
 
 /// The deriver for an optional keyfile: with one, files need both secrets; without, the password.
-public func keyDeriver(keyfile: Keyfile?) -> KeyDeriving {
-    keyfile.map { KeyfileKeyDeriver(keyfile: $0) } ?? PBKDF2KeyDeriver()
+public func keyDeriver(keyfile: Keyfile?, base: KeyDeriving = PBKDF2KeyDeriver()) -> KeyDeriving {
+    keyfile.map { KeyfileKeyDeriver(keyfile: $0, base: base) } ?? base
 }

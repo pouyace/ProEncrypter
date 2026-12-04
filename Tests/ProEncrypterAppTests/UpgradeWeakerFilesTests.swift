@@ -53,6 +53,18 @@ final class UpgradeWeakerFilesTests: XCTestCase {
         XCTAssertFalse(viewModel.isProcessing)
     }
 
+    func testUpgradeUsesTheChosenKeyfile() async throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent("Upgrade-\(UUID().uuidString).key")
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        viewModel.createKeyfile(at: workspace)
+        let keyfile = try XCTUnwrap(viewModel.keyfile?.keyfile)
+        viewModel.password = "pw"
+
+        await viewModel.upgradeWeakerFiles()?.value
+
+        XCTAssertEqual(changer.requests.map(\.keyfile), [keyfile, keyfile])
+    }
+
     func testOneFailureDoesNotStopTheOthers() async {
         viewModel.password = "pw"
         changer.failures = [old: EncryptionError.wrongPassword]

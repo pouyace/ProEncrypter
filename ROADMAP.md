@@ -6,8 +6,8 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Change password / upgrade / text blocks with a keyfile (the sheet and text encryption still use the password alone)
 - [ ] Remember the last keyfile's location (bookmark only, never its contents) as an opt-in setting
+- [ ] Add or remove a keyfile on existing files (today a password change keeps the file's keyfile requirement as it is)
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
 ## Done
@@ -51,9 +51,8 @@ architecture review in the log at the bottom.
 - [x] Encrypt or decrypt text (⌘T): messages become a padded, armored block to paste into chats or email
 - [x] Services menu: "Encrypt or Decrypt with ProEncrypter" for Finder files and for selected text in any app
 - [x] Keyfile engine (format v3): password + keyfile via PBKDF2 then HKDF; padding optional per file
-
-
 - [x] Keyfile UI: choose any file or create a random one; rows flag files that need one; cleared with the password
+- [x] Keyfile in Change Password, Upgrade and text blocks; a file's keyfile requirement is preserved
 
 ## Review log
 
@@ -426,3 +425,18 @@ architecture review in the log at the bottom.
   only (0600), and the save panel tells the user to keep a backup.
 - Not yet covered: changing passwords and text blocks with a keyfile — added to the backlog
   rather than half-wired, since the sheet's "keep the current password" flow needs thought.
+
+### Iteration 29 — keyfile everywhere
+- The rule "a password change never adds or drops a keyfile" lives in the core as
+  `PasswordChanger.keyDeriver(preservingRequirementOf:keyfile:base:)`: a v3 file needs the keyfile
+  (`keyfileRequired` otherwise), a password-only file stays password-only even if one is chosen.
+  Doing it silently the other way would lock people out of files they share.
+- `PasswordChangeService`'s factory now takes the deriver, so the service builds one per file
+  from an injected base deriver; the tests pass a fast base deriver instead of rebuilding changers.
+- `ChangePasswordModel` holds the keyfile it was opened with (from the main window) and blocks
+  submit with a hint when a selected file needs one that is not chosen. Upgrades pass the keyfile.
+- Text blocks follow the main window's keyfile through a provider closure rather than a copy,
+  so choosing or clearing it (including the idle auto-clear) takes effect without extra wiring.
+- `keyDeriver(keyfile:)` is now written with `Optional.map`; behaviour unchanged.
+- Next: an explicit "add/remove keyfile" action, since preserving the requirement is now the only path.
+

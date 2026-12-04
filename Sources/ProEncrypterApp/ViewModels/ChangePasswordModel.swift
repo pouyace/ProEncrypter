@@ -21,6 +21,9 @@ final class ChangePasswordModel: ObservableObject {
     /// Called after a successful change, so the queue can refresh the row.
     var onPasswordChanged: (@MainActor (URL) -> Void)?
 
+    /// The main window's keyfile when the sheet opened; needed for files that require one.
+    private(set) var keyfile: Keyfile?
+
     private let changer: PasswordChanging
     private let preferencesModel: PreferencesModel
 
@@ -38,6 +41,9 @@ final class ChangePasswordModel: ObservableObject {
         targets.count == 1 ? targets[0].name : String(localized: "\(targets.count) files")
     }
 
+    /// Some files need a keyfile and none is selected: they cannot be opened.
+    var isMissingKeyfile: Bool { keyfile == nil && targets.contains(where: \.requiresKeyfile) }
+
     /// The current password may be left empty only if every file has a saved one.
     var needsCurrentPassword: Bool { targets.contains { !$0.hasRememberedPassword } }
     var newPasswordStrength: PasswordStrength { PasswordStrength.evaluate(newPassword) }
@@ -47,22 +53,23 @@ final class ChangePasswordModel: ObservableObject {
     var targetLevel: SecurityLevel { preferencesModel.preferences.securityLevel }
 
     var canSubmit: Bool {
-        guard isPresented, !isWorking, !needsCurrentPassword || !currentPassword.isEmpty else { return false }
+        guard isPresented, !isWorking, !isMissingKeyfile, !needsCurrentPassword || !currentPassword.isEmpty else { return false }
         if keepsPassword { return true }
         return !newPassword.isEmpty && newPassword == confirmation && newPassword != currentPassword
     }
 
     // MARK: - Actions
 
-    func begin(_ item: FileItem, keepingPassword: Bool = false) {
-        begin([item], keepingPassword: keepingPassword)
+    func begin(_ item: FileItem, keepingPassword: Bool = false, keyfile: Keyfile? = nil) {
+        begin([item], keepingPassword: keepingPassword, keyfile: keyfile)
     }
 
     /// Opens the sheet for the encrypted files among `items`; does nothing if there are none.
-    func begin(_ items: [FileItem], keepingPassword: Bool = false) {
+    func begin(_ items: [FileItem], keepingPassword: Bool = false, keyfile: Keyfile? = nil) {
         let encrypted = items.filter { $0.operation == .decrypt }
         guard !encrypted.isEmpty, !isWorking else { return }
         clearFields()
+        self.keyfile = keyfile
         keepsPassword = keepingPassword
         targets = encrypted
     }
@@ -70,6 +77,7 @@ final class ChangePasswordModel: ObservableObject {
     func dismiss() {
         guard !isWorking else { return }
         targets = []
+        keyfile = nil
         clearFields()
     }
 
@@ -87,6 +95,7 @@ final class ChangePasswordModel: ObservableObject {
     func submit() -> Task<Void, Never>? {
         guard canSubmit else { return nil }
         let targets = targets
+        let keyfile = keyfile
         let preferences = preferencesModel.preferences
         let old = currentPassword
         let new: String? = keepsPassword ? nil : newPassword
@@ -103,6 +112,7 @@ final class ChangePasswordModel: ObservableObject {
                         to: new,
                         securityLevel: preferences.securityLevel,
                         remembersPassword: preferences.remembersPasswords,
+                        keyfile: keyfile,
                         progress: nil
                     )
                     onPasswordChanged?(target.url)

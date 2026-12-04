@@ -325,6 +325,7 @@ final class EncryptionViewModel: ObservableObject {
         notePasswordUse()
         let targets = weakerItems
         let password = password
+        let keyfile = keyfile?.keyfile
         let preferences = preferencesModel.preferences
 
         let task = Task {
@@ -348,6 +349,7 @@ final class EncryptionViewModel: ObservableObject {
                         to: nil,
                         securityLevel: preferences.securityLevel,
                         remembersPassword: preferences.remembersPasswords,
+                        keyfile: keyfile,
                         progress: progress
                     )
                     return item.url

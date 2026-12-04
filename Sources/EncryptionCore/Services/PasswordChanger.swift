@@ -14,6 +14,19 @@ public struct PasswordChanger: Sendable {
         self.decryptor = decryptor
     }
 
+    /// The deriver that re-locks `url` with the same kind of protection it has now: a file that
+    /// needs a keyfile keeps needing `keyfile`; a file that does not never gains a requirement,
+    /// even if a keyfile happens to be selected.
+    public static func keyDeriver(
+        preservingRequirementOf url: URL,
+        keyfile: Keyfile?,
+        base: KeyDeriving = PBKDF2KeyDeriver()
+    ) throws -> KeyDeriving {
+        guard EncryptedFileInspector.requiresKeyfile(at: url) else { return base }
+        guard let keyfile else { throw EncryptionError.keyfileRequired }
+        return KeyfileKeyDeriver(keyfile: keyfile, base: base)
+    }
+
     /// Replaces the file at `url` with a copy that opens with `newPassword` only.
     ///
     /// The original stays untouched until the new copy has been completely written *and* verified

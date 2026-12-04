@@ -20,7 +20,8 @@ password to get the original back.
 - Settings window (⌘,) with three security levels (PBKDF2 600k / 1.5M / 4M iterations)
 - Per-file progress, cancel at any time, reveal results in Finder
 - Preview encrypted photos and text right in the app — decrypted in memory only, never saved
-- Optional keyfile as a second factor: choose any file or create a random one; files then need both
+- Optional keyfile as a second factor: choose any file or create a random one; files then need both.
+  It also applies to text blocks, password changes and upgrades, which keep a file's keyfile requirement
 - Optional: hide the exact file size — encrypted files are padded to a size step (≤ 12% larger)
 - Optional: save each file's password in your Keychain and open it later without typing (off by default)
 - The typed password is cleared after a few idle minutes and whenever the Mac sleeps or locks

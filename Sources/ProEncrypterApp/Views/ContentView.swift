@@ -25,7 +25,7 @@ struct ContentView: View {
                     FileListView(
                         viewModel: viewModel,
                         previewModel: previewModel,
-                        onChangePassword: { changePasswordModel.begin($0, keepingPassword: $1) }
+                        onChangePassword: { changePasswordModel.begin($0, keepingPassword: $1, keyfile: viewModel.keyfile?.keyfile) }
                     )
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
                 }

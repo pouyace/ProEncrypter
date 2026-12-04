@@ -33,7 +33,10 @@ struct ProEncrypterApp: App {
             viewModel?.refreshInspection(for: url)
         }
         _changePasswordModel = StateObject(wrappedValue: changePasswordModel)
-        _textModel = StateObject(wrappedValue: TextEncryptionModel(preferencesModel: preferences))
+        _textModel = StateObject(wrappedValue: TextEncryptionModel(
+            preferencesModel: preferences,
+            keyfileProvider: { [weak viewModel] in viewModel?.keyfile }
+        ))
     }
 
     var body: some Scene {

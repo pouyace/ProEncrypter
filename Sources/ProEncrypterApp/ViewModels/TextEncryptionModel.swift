@@ -19,11 +19,21 @@ final class TextEncryptionModel: ObservableObject {
 
     private let sealer: TextSealing
     private let preferencesModel: PreferencesModel
+    private let keyfileProvider: @MainActor () -> SelectedKeyfile?
 
-    init(sealer: TextSealing = TextEncryptionService(), preferencesModel: PreferencesModel) {
+    /// `keyfileProvider` reads the main window's keyfile, so text and files share one choice.
+    init(
+        sealer: TextSealing = TextEncryptionService(),
+        preferencesModel: PreferencesModel,
+        keyfileProvider: @escaping @MainActor () -> SelectedKeyfile? = { nil }
+    ) {
         self.sealer = sealer
         self.preferencesModel = preferencesModel
+        self.keyfileProvider = keyfileProvider
     }
+
+    /// Used for both directions: an encrypted block then needs it too, so the recipient must have it.
+    var keyfile: SelectedKeyfile? { keyfileProvider() }
 
     var mode: Mode { TextArmor.containsBlock(input) ? .decrypt : .encrypt }
     var canRun: Bool { !isWorking && !input.isEmpty && !password.isEmpty }
@@ -47,6 +57,7 @@ final class TextEncryptionModel: ObservableObject {
         let password = password
         let mode = mode
         let level = preferencesModel.preferences.securityLevel
+        let keyfile = keyfile?.keyfile
         isWorking = true
         clearResult()
 
@@ -54,8 +65,10 @@ final class TextEncryptionModel: ObservableObject {
             defer { isWorking = false }
             do {
                 switch mode {
-                case .encrypt: result = try await sealer.encrypt(input, password: password, securityLevel: level)
-                case .decrypt: result = try await sealer.decrypt(input, password: password)
+                case .encrypt:
+                    result = try await sealer.encrypt(input, password: password, securityLevel: level, keyfile: keyfile)
+                case .decrypt:
+                    result = try await sealer.decrypt(input, password: password, keyfile: keyfile)
                 }
             } catch {
                 errorMessage = error.localizedDescription
