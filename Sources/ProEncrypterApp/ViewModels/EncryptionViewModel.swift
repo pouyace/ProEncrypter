@@ -237,7 +237,9 @@ final class EncryptionViewModel: ObservableObject {
     /// Writes a new random keyfile to `url` (readable by the user only) and starts using it.
     func createKeyfile(at url: URL) {
         do {
-            try Keyfile.generateContents().write(to: url, options: [.atomic, .withoutOverwriting])
+            // Exclusive create (O_EXCL): an existing file is never replaced. Foundation does not
+            // allow combining this with `.atomic`; for 64 bytes there is no partial state to fear.
+            try Keyfile.generateContents().write(to: url, options: .withoutOverwriting)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
             useKeyfile(at: url)
         } catch {

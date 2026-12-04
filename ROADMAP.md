@@ -421,7 +421,8 @@ architecture review in the log at the bottom.
   each request, and no test injected one.
 - Inspection reports `requiresKeyfile` from the header, so rows show a key badge (and VoiceOver
   says "needs a keyfile") and the panel hints when pending files cannot open yet.
-- Created keyfiles are written atomically, never over an existing file, readable by the user
+- Created keyfiles are written with an exclusive create (never over an existing file; `.atomic`
+  cannot be combined with that in Foundation and crashed the first CI run), readable by the user
   only (0600), and the save panel tells the user to keep a backup.
 - Not yet covered: changing passwords and text blocks with a keyfile — added to the backlog
   rather than half-wired, since the sheet's "keep the current password" flow needs thought.
