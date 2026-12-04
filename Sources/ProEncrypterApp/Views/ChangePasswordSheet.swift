@@ -1,4 +1,5 @@
 import AppKit
+import EncryptionCore
 import SwiftUI
 
 /// Re-locks one or more encrypted files in place: with a new password, or the same one at a stronger level.
@@ -25,6 +26,9 @@ struct ChangePasswordSheet: View {
 
             if !model.keepsPassword {
                 newPasswordFields
+            }
+            if model.availableKeyfileChanges.count > 1 {
+                keyfilePicker
             }
             if model.isMissingKeyfile {
                 Label("These files need a keyfile. Choose it in the main window first.", systemImage: "key.horizontal.fill")
@@ -74,12 +78,27 @@ struct ChangePasswordSheet: View {
         }
     }
 
+    @ViewBuilder
+    private var keyfilePicker: some View {
+        Picker("Keyfile", selection: $model.keyfileChange) {
+            ForEach(model.availableKeyfileChanges, id: \.self) { change in
+                Text(change.title).tag(change)
+            }
+        }
+        .disabled(model.isWorking)
+        if let explanation = model.keyfileChange.explanation {
+            Label(explanation, systemImage: "key.horizontal.fill")
+                .font(.caption)
+                .foregroundStyle(.purple)
+        }
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
             Image(systemName: "key.horizontal.fill")
                 .foregroundStyle(Theme.accentGradient)
             VStack(alignment: .leading, spacing: 2) {
-                Text(model.keepsPassword ? "Upgrade Security" : "Change Password")
+                Text(headerTitle)
                     .font(.headline)
                 Text(model.subject)
                     .font(.caption)
@@ -100,9 +119,37 @@ struct ChangePasswordSheet: View {
             Button("Cancel") { model.dismiss() }
                 .keyboardShortcut(.cancelAction)
                 .disabled(model.isWorking)
-            Button(model.keepsPassword ? "Upgrade" : "Change Password") { model.submit() }
+            Button(submitTitle) { model.submit() }
                 .keyboardShortcut(.defaultAction)
                 .disabled(!model.canSubmit)
+        }
+    }
+
+    private var headerTitle: LocalizedStringKey {
+        guard model.keepsPassword else { return "Change Password" }
+        return model.keyfileChange == .keep ? "Upgrade Security" : "Change Keyfile"
+    }
+
+    private var submitTitle: LocalizedStringKey {
+        guard model.keepsPassword else { return "Change Password" }
+        return model.keyfileChange == .keep ? "Upgrade" : "Change Keyfile"
+    }
+}
+
+private extension KeyfileChange {
+    var title: String {
+        switch self {
+        case .keep: String(localized: "Keep as it is")
+        case .add: String(localized: "Add the chosen keyfile")
+        case .remove: String(localized: "Remove the keyfile")
+        }
+    }
+
+    var explanation: String? {
+        switch self {
+        case .keep: nil
+        case .add: String(localized: "Afterwards these files open only with the password and the keyfile.")
+        case .remove: String(localized: "Afterwards the password alone opens these files.")
         }
     }
 }

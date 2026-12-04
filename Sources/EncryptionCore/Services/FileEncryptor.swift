@@ -7,7 +7,8 @@ import Foundation
 /// and bundles are assembled on the fly without an unencrypted temporary file.
 public struct FileEncryptor: Sendable {
     private let configuration: CryptoConfiguration
-    private let keyDeriver: KeyDeriving
+    /// Internal so a re-encryption can verify its output with the same deriver.
+    let keyDeriver: KeyDeriving
 
     public init(configuration: CryptoConfiguration = .standard, keyDeriver: KeyDeriving = PBKDF2KeyDeriver()) {
         self.configuration = configuration

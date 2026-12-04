@@ -171,6 +171,29 @@ final class ChangePasswordModelTests: XCTestCase {
         XCTAssertFalse(model.isMissingKeyfile, "Dismissing forgets the keyfile")
     }
 
+    func testKeyfileChoicesDependOnTheFilesAndTheChosenKeyfile() async {
+        var locked = second
+        locked.requiresKeyfile = true
+        model.begin([encrypted])
+        XCTAssertEqual(model.availableKeyfileChanges, [.keep], "Nothing to add without a keyfile, nothing to remove")
+
+        let keyfile = Keyfile(digest: Data(repeating: 4, count: 32))
+        model.begin([encrypted, locked], keyfile: keyfile)
+        XCTAssertEqual(model.availableKeyfileChanges, [.keep, .add, .remove])
+
+        model.keyfileChange = .add
+        model.keepsPassword = true
+        model.currentPassword = "old"
+        XCTAssertTrue(model.canSubmit, "Only the keyfile changes")
+
+        await model.submit()?.value
+
+        XCTAssertEqual(changer.requests.map(\.change.keyfileChange), [.add, .add])
+        XCTAssertTrue(changer.requests.allSatisfy { $0.new == nil && $0.keyfile == keyfile })
+        model.begin([encrypted], keyfile: keyfile)
+        XCTAssertEqual(model.keyfileChange, .keep, "Reset for the next use")
+    }
+
     func testCurrentPasswordIsOptionalOnlyWhenEveryFileHasASavedOne() {
         var saved = encrypted
         saved.hasRememberedPassword = true
@@ -207,7 +230,7 @@ final class PasswordChangeServiceTests: XCTestCase {
             .encrypt(fileAt: source, into: workspace, password: "same")
         XCTAssertEqual(EncryptedFileInspector.securityLevel(at: encrypted), .standard)
 
-        try await service.changePassword(of: encrypted, from: "same", to: nil, securityLevel: .high, remembersPassword: true, keyfile: nil, progress: nil)
+        try await service.changePassword(of: encrypted, PasswordChange(oldPassword: "same", newPassword: nil, securityLevel: .high, remembersPassword: true, keyfile: nil), progress: nil)
 
         XCTAssertEqual(EncryptedFileInspector.securityLevel(at: encrypted), .high)
         XCTAssertEqual(try FileDecryptor(keyDeriver: fast).decryptInMemory(fileAt: encrypted, password: "same").data, Data("legacy".utf8))
@@ -219,10 +242,10 @@ final class PasswordChangeServiceTests: XCTestCase {
         let vault = InMemoryPasswordVault()
         let passwords = RememberedPasswords(vault: vault)
         let service = PasswordChangeService(
-            makeChanger: { _, deriver in
+            makeChanger: { _, opening, locking in
                 PasswordChanger(
-                    encryptor: FileEncryptor(configuration: configuration, keyDeriver: deriver),
-                    decryptor: FileDecryptor(keyDeriver: deriver)
+                    encryptor: FileEncryptor(configuration: configuration, keyDeriver: locking),
+                    decryptor: FileDecryptor(keyDeriver: opening)
                 )
             },
             passwords: passwords
@@ -234,7 +257,7 @@ final class PasswordChangeServiceTests: XCTestCase {
         let oldIdentifier = try XCTUnwrap(EncryptedFileInspector.fileIdentifier(at: encrypted))
 
         // Empty "current password": the saved one is used.
-        try await service.changePassword(of: encrypted, from: "", to: "new", securityLevel: .standard, remembersPassword: false, keyfile: nil, progress: nil)
+        try await service.changePassword(of: encrypted, PasswordChange(oldPassword: "", newPassword: "new", securityLevel: .standard, remembersPassword: false, keyfile: nil), progress: nil)
 
         XCTAssertFalse(vault.containsPassword(for: oldIdentifier), "The stale entry is removed")
         XCTAssertEqual(passwords.candidates(typed: "", forEncryptedFileAt: encrypted), ["new"])
@@ -253,13 +276,13 @@ final class PasswordChangeServiceTests: XCTestCase {
         ).encrypt(fileAt: source, into: workspace, password: "old")
 
         do {
-            try await service.changePassword(of: encrypted, from: "old", to: "new", securityLevel: .standard, remembersPassword: false, keyfile: nil, progress: nil)
+            try await service.changePassword(of: encrypted, PasswordChange(oldPassword: "old", newPassword: "new", securityLevel: .standard, remembersPassword: false, keyfile: nil), progress: nil)
             XCTFail("A keyfile file cannot change without its keyfile")
         } catch {
             XCTAssertEqual(error as? EncryptionError, .keyfileRequired)
         }
 
-        try await service.changePassword(of: encrypted, from: "old", to: "new", securityLevel: .high, remembersPassword: false, keyfile: keyfile, progress: nil)
+        try await service.changePassword(of: encrypted, PasswordChange(oldPassword: "old", newPassword: "new", securityLevel: .high, remembersPassword: false, keyfile: keyfile), progress: nil)
 
         XCTAssertTrue(EncryptedFileInspector.requiresKeyfile(at: encrypted), "Still needs the keyfile")
         XCTAssertEqual(EncryptedFileInspector.securityLevel(at: encrypted), .high)
@@ -268,25 +291,41 @@ final class PasswordChangeServiceTests: XCTestCase {
         XCTAssertEqual(opened.data, Data("two factors".utf8))
     }
 
-    func testAKeyfileIsNotAddedToAPasswordOnlyFile() throws {
+    func testKeyfileCanBeAddedAndRemovedKeepingThePassword() async throws {
         let fast = FastTestKeyDeriver()
+        let service = PasswordChangeService(baseDeriver: fast, passwords: RememberedPasswords(vault: InMemoryPasswordVault()))
+        let keyfile = Keyfile(digest: Data(repeating: 5, count: 32))
         let source = workspace.appendingPathComponent("plain.txt")
         try Data("x".utf8).write(to: source)
         let encrypted = try FileEncryptor(configuration: SecurityLevel.standard.configuration, keyDeriver: fast)
             .encrypt(fileAt: source, into: workspace, password: "pw")
+        var change = PasswordChange(oldPassword: "pw", newPassword: nil, securityLevel: .standard, remembersPassword: false, keyfile: keyfile)
 
-        let deriver = try PasswordChanger.keyDeriver(
-            preservingRequirementOf: encrypted,
-            keyfile: Keyfile(digest: Data(repeating: 1, count: 32)),
-            base: fast
-        )
+        try await service.changePassword(of: encrypted, change, progress: nil)
+        XCTAssertFalse(EncryptedFileInspector.requiresKeyfile(at: encrypted), "Selecting a keyfile alone never adds it")
 
-        XCTAssertEqual(deriver.algorithm, .pbkdf2SHA256, "Changing a password never adds a second factor by surprise")
+        change.keyfileChange = .add
+        try await service.changePassword(of: encrypted, change, progress: nil)
+        XCTAssertTrue(EncryptedFileInspector.requiresKeyfile(at: encrypted))
+        XCTAssertNoThrow(try FileDecryptor(keyDeriver: KeyfileKeyDeriver(keyfile: keyfile, base: fast)).decryptInMemory(fileAt: encrypted, password: "pw"))
+
+        change.keyfileChange = .remove
+        try await service.changePassword(of: encrypted, change, progress: nil)
+        XCTAssertFalse(EncryptedFileInspector.requiresKeyfile(at: encrypted))
+        XCTAssertNoThrow(try FileDecryptor(keyDeriver: fast).decryptInMemory(fileAt: encrypted, password: "pw"))
     }
 }
 
 final class FakePasswordChanger: PasswordChanging, @unchecked Sendable {
-    struct Request { let url: URL; let old: String; let new: String?; let level: SecurityLevel; let remember: Bool; let keyfile: Keyfile? }
+    struct Request {
+        let url: URL
+        let change: PasswordChange
+        var old: String { change.oldPassword }
+        var new: String? { change.newPassword }
+        var level: SecurityLevel { change.securityLevel }
+        var remember: Bool { change.remembersPassword }
+        var keyfile: Keyfile? { change.keyfile }
+    }
 
     private let lock = NSLock()
     private var _requests: [Request] = []
@@ -298,23 +337,15 @@ final class FakePasswordChanger: PasswordChanging, @unchecked Sendable {
         set { lock.lock(); defer { lock.unlock() }; _error = newValue }
     }
 
-    func changePassword(
-        of url: URL,
-        from oldPassword: String,
-        to newPassword: String?,
-        securityLevel: SecurityLevel,
-        remembersPassword: Bool,
-        keyfile: Keyfile?,
-        progress: ProgressHandler?
-    ) async throws {
+    func changePassword(of url: URL, _ change: PasswordChange, progress: ProgressHandler?) async throws {
         progress?(1)
         let error: Error? = {
             lock.lock(); defer { lock.unlock() }
-            _requests.append(Request(url: url, old: oldPassword, new: newPassword, level: securityLevel, remember: remembersPassword, keyfile: keyfile))
+            _requests.append(Request(url: url, change: change))
             return _error
         }()
         if let error = error ?? failures[url] { throw error }
-        onChange?(url, securityLevel)
+        onChange?(url, change.securityLevel)
     }
 
     /// Per-file failures, and a hook so tests can mirror the file's new level elsewhere.

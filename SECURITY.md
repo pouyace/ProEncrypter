@@ -13,7 +13,7 @@ attachment. This page states plainly what it protects, what it cannot, and why.
 | Archives | The list of files and their names is inside the encrypted stream |
 | The password | Never stored, unless you turn on Keychain storage; only a PBKDF2-SHA256 key is derived from it |
 | Brute force | PBKDF2 with 600 000 / 1.5 M / 4 M iterations (Standard / High / Maximum) and a random 16-byte salt per file |
-| Keyfile (optional) | A second secret: the PBKDF2 key is combined with the keyfile's SHA-256 via HKDF, so a guessed password alone opens nothing. Lose the keyfile and the file is lost too — keep a backup |
+| Keyfile (optional) | A second secret: the PBKDF2 key is combined with the keyfile's SHA-256 via HKDF, so a guessed password alone opens nothing. Lose the keyfile and the file is lost too — keep a backup. Adding or removing it re-encrypts the file with a fresh salt, so the old copy's key is useless for the new one |
 
 ## What is visible without the password
 

@@ -96,6 +96,38 @@ final class KeyfileTests: XCTestCase {
         XCTAssertEqual(try FileDecryptor(keyDeriver: withKeyfile).decryptInMemory(fileAt: encrypted, password: "new").data, original)
     }
 
+    func testAddingAndRemovingAKeyfile() throws {
+        let original = Data("plans".utf8)
+        let encrypted = try encrypt(original, deriver: PBKDF2KeyDeriver(), options: EncryptionOptions(hidesFileSize: true))
+
+        try reencrypt(encrypted, change: .add)
+        XCTAssertTrue(EncryptedFileInspector.requiresKeyfile(at: encrypted))
+        XCTAssertThrowsError(try FileDecryptor().decryptInMemory(fileAt: encrypted, password: "pw"))
+        XCTAssertEqual(try FileDecryptor(keyDeriver: withKeyfile).decryptInMemory(fileAt: encrypted, password: "pw").data, original)
+        XCTAssertEqual(EncryptedFileInspector.header(at: encrypted)?.version, EncryptedFileHeader.keyfileVersion)
+
+        try reencrypt(encrypted, change: .remove)
+        XCTAssertFalse(EncryptedFileInspector.requiresKeyfile(at: encrypted))
+        XCTAssertEqual(try FileDecryptor().decryptInMemory(fileAt: encrypted, password: "pw").data, original)
+        XCTAssertEqual(EncryptedFileInspector.header(at: encrypted)?.version, EncryptedFileHeader.paddedVersion, "Padding survives both")
+    }
+
+    func testDeriversFollowTheRequestedChange() throws {
+        let plain = try encrypt(Data("a".utf8), deriver: PBKDF2KeyDeriver(), name: "plain.bin")
+        let locked = try encrypt(Data("b".utf8), deriver: withKeyfile, name: "locked.bin")
+
+        let kept = try PasswordChanger.keyDerivers(for: plain, keyfile: keyfile)
+        XCTAssertEqual(kept.locking.algorithm, .pbkdf2SHA256, "Never added without being asked")
+        XCTAssertEqual(try PasswordChanger.keyDerivers(for: locked, keyfile: keyfile).locking.algorithm, .pbkdf2SHA256Keyfile)
+        XCTAssertEqual(try PasswordChanger.keyDerivers(for: plain, keyfile: nil, change: .remove).opening.algorithm, .pbkdf2SHA256)
+
+        for (url, change) in [(locked, KeyfileChange.keep), (locked, .remove), (plain, .add)] {
+            XCTAssertThrowsError(try PasswordChanger.keyDerivers(for: url, keyfile: nil, change: change), "\(change)") {
+                XCTAssertEqual($0 as? EncryptionError, .keyfileRequired)
+            }
+        }
+    }
+
     // MARK: - Header consistency
 
     func testVersionAndAlgorithmMustAgree() {
@@ -118,6 +150,14 @@ final class KeyfileTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    private func reencrypt(_ url: URL, change: KeyfileChange) throws {
+        let derivers = try PasswordChanger.keyDerivers(for: url, keyfile: keyfile, change: change)
+        try PasswordChanger(
+            encryptor: FileEncryptor(configuration: configuration, keyDeriver: derivers.locking),
+            decryptor: FileDecryptor(keyDeriver: derivers.opening)
+        ).changePassword(ofFileAt: url, from: "pw", to: "pw")
+    }
 
     private func encrypt(
         _ data: Data,

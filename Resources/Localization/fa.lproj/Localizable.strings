@@ -192,3 +192,10 @@
 "The last keyfile was not found. Is its drive connected?" = "فایل کلید قبلی پیدا نشد. آیا درایو آن وصل است؟";
 "Remember where the keyfile is" = "به خاطر سپردن محل فایل کلید";
 "Only its location is saved, never its contents, so you can choose it again with one click. It is still cleared with the password." = "فقط محل آن ذخیره می‌شود، نه محتوایش، تا بتوانید با یک کلیک دوباره انتخابش کنید. همچنان همراه با رمز عبور پاک می‌شود.";
+"Keyfile" = "فایل کلید";
+"Change Keyfile" = "تغییر فایل کلید";
+"Keep as it is" = "بدون تغییر";
+"Add the chosen keyfile" = "افزودن فایل کلید انتخاب‌شده";
+"Remove the keyfile" = "حذف فایل کلید";
+"Afterwards these files open only with the password and the keyfile." = "پس از این، این فایل‌ها فقط با رمز عبور و فایل کلید باز می‌شوند.";
+"Afterwards the password alone opens these files." = "پس از این، رمز عبور به‌تنهایی این فایل‌ها را باز می‌کند.";

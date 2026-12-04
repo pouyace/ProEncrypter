@@ -6,8 +6,8 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Add or remove a keyfile on existing files (today a password change keeps the file's keyfile requirement as it is)
 - [ ] Pick the output folder per run from the action bar (today only in Settings)
+- [ ] Show the keyfile's name in the row badge tooltip once a file was opened with it (session only)
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
 ## Done
@@ -54,6 +54,7 @@ architecture review in the log at the bottom.
 - [x] Keyfile UI: choose any file or create a random one; rows flag files that need one; cleared with the password
 - [x] Keyfile in Change Password, Upgrade and text blocks; a file's keyfile requirement is preserved
 - [x] Opt-in "Remember where the keyfile is": a bookmark that follows moves; one click to use it again
+- [x] Add or remove a keyfile on existing files from the Change Password sheet (with or without a new password)
 
 ## Review log
 
@@ -453,4 +454,20 @@ architecture review in the log at the bottom.
 - Review fix: the main window did not observe `PreferencesModel`, so a change in the Settings
   window (e.g. "One archive") could show up in the action bar only after something else redrew
   it. The view model now forwards the preferences' `objectWillChange`.
+
+### Iteration 31 — add or remove a keyfile
+- Core: `KeyfileChange` (keep / add / remove) and `PasswordChanger.keyDerivers(for:keyfile:change:base:)`
+  replace the single "preserve the requirement" deriver. It returns the deriver that opens the
+  file and the one that re-locks it; `.keep` is still the default, so a selected keyfile is never
+  added by surprise.
+- `PasswordChanger` verified the new copy with its *decryptor*, which silently assumed both sides
+  use the same key. The staged copy is now verified with the encryptor's own deriver
+  (`FileEncryptor.keyDeriver` became internal for that), which is what makes add/remove possible.
+- Refactor: `PasswordChanging.changePassword` had grown to eight parameters. They are now one
+  `PasswordChange` value; the upgrade run and the sheet build it, the fake records it, and the
+  service tests read like the scenario they describe.
+- The sheet offers only the choices that make sense for its files (add needs a chosen keyfile and
+  a file without one; remove needs a file with one). Combined with "Keep the current password" it
+  changes only the keyfile, and the title and button say "Change Keyfile".
+- Padding survives both directions (tested), since the changer keeps `isPadded` from the source.
 

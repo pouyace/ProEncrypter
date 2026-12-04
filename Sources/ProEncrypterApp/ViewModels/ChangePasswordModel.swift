@@ -3,9 +3,9 @@ import Foundation
 
 /// State of the "Change Password…" / "Upgrade Security…" sheet for one or more encrypted files.
 ///
-/// Both re-encrypt at the current security level; upgrading just keeps the password. With several
-/// files, the typed current password (or each file's saved one) unlocks them all, and all of them
-/// get the same new password.
+/// Both re-encrypt at the current security level; upgrading just keeps the password. The sheet can
+/// also add or remove a keyfile. With several files, the typed current password (or each file's
+/// saved one) unlocks them all, and all of them get the same new password.
 @MainActor
 final class ChangePasswordModel: ObservableObject {
     /// The files being changed; the sheet is shown while this is non-empty.
@@ -15,6 +15,8 @@ final class ChangePasswordModel: ObservableObject {
     @Published var confirmation = ""
     /// Re-encrypt with the same password (an upgrade of the security level only).
     @Published var keepsPassword = false
+    /// Whether the files gain or lose the keyfile requirement; only offered choices are valid.
+    @Published var keyfileChange: KeyfileChange = .keep
     @Published private(set) var isWorking = false
     @Published private(set) var errorMessage: String?
 
@@ -44,6 +46,15 @@ final class ChangePasswordModel: ObservableObject {
     /// Some files need a keyfile and none is selected: they cannot be opened.
     var isMissingKeyfile: Bool { keyfile == nil && targets.contains(where: \.requiresKeyfile) }
 
+    /// `.add` needs a chosen keyfile and a file without one; `.remove` a file that has one.
+    var availableKeyfileChanges: [KeyfileChange] {
+        var changes: [KeyfileChange] = [.keep]
+        if keyfile != nil, targets.contains(where: { !$0.requiresKeyfile }) { changes.append(.add) }
+        if targets.contains(where: \.requiresKeyfile) { changes.append(.remove) }
+        return changes
+    }
+
+
     /// The current password may be left empty only if every file has a saved one.
     var needsCurrentPassword: Bool { targets.contains { !$0.hasRememberedPassword } }
     var newPasswordStrength: PasswordStrength { PasswordStrength.evaluate(newPassword) }
@@ -54,6 +65,7 @@ final class ChangePasswordModel: ObservableObject {
 
     var canSubmit: Bool {
         guard isPresented, !isWorking, !isMissingKeyfile, !needsCurrentPassword || !currentPassword.isEmpty else { return false }
+        guard availableKeyfileChanges.contains(keyfileChange) else { return false }
         if keepsPassword { return true }
         return !newPassword.isEmpty && newPassword == confirmation && newPassword != currentPassword
     }
@@ -99,6 +111,7 @@ final class ChangePasswordModel: ObservableObject {
         let preferences = preferencesModel.preferences
         let old = currentPassword
         let new: String? = keepsPassword ? nil : newPassword
+        let keyfileChange = keyfileChange
         isWorking = true
         errorMessage = nil
 
@@ -106,15 +119,15 @@ final class ChangePasswordModel: ObservableObject {
             var failures: [(item: FileItem, error: Error)] = []
             for target in targets {
                 do {
-                    try await changer.changePassword(
-                        of: target.url,
-                        from: old,
-                        to: new,
+                    let change = PasswordChange(
+                        oldPassword: old,
+                        newPassword: new,
                         securityLevel: preferences.securityLevel,
                         remembersPassword: preferences.remembersPasswords,
                         keyfile: keyfile,
-                        progress: nil
+                        keyfileChange: keyfileChange
                     )
+                    try await changer.changePassword(of: target.url, change, progress: nil)
                     onPasswordChanged?(target.url)
                 } catch {
                     failures.append((target, error))
@@ -123,6 +136,7 @@ final class ChangePasswordModel: ObservableObject {
             isWorking = false
             guard let first = failures.first else { return dismiss() }
             self.targets = failures.map(\.item)
+            if !availableKeyfileChanges.contains(self.keyfileChange) { self.keyfileChange = .keep }
             errorMessage = failures.count == 1 && targets.count == 1
                 ? first.error.localizedDescription
                 : Self.groupFailureMessage(failed: failures.count, of: targets.count, first: first)
@@ -139,6 +153,7 @@ final class ChangePasswordModel: ObservableObject {
         newPassword = ""
         confirmation = ""
         keepsPassword = false
+        keyfileChange = .keep
         errorMessage = nil
     }
 }

@@ -363,15 +363,14 @@ final class EncryptionViewModel: ObservableObject {
                     continue
                 }
                 let outcome = await run([item.id], whenDone: { _ in .pending }, whenCancelled: .pending) { [passwordChanger] progress in
-                    try await passwordChanger.changePassword(
-                        of: item.url,
-                        from: password,
-                        to: nil,
+                    let upgrade = PasswordChange(
+                        oldPassword: password,
+                        newPassword: nil,
                         securityLevel: preferences.securityLevel,
                         remembersPassword: preferences.remembersPasswords,
-                        keyfile: keyfile,
-                        progress: progress
+                        keyfile: keyfile
                     )
+                    try await passwordChanger.changePassword(of: item.url, upgrade, progress: progress)
                     return item.url
                 }
                 summary.record(outcome, as: \.upgraded)
