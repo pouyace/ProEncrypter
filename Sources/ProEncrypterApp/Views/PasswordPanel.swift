@@ -51,6 +51,8 @@ struct PasswordPanel: View {
                 }
             }
 
+            KeyfileRow(viewModel: viewModel)
+
             Label(
                 "There is no way to recover a forgotten password. Keep it somewhere safe.",
                 systemImage: "info.circle"
@@ -74,6 +76,73 @@ struct PasswordPanel: View {
         Task {
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             showsCopiedNotice = false
+        }
+    }
+}
+
+/// Optional second secret: choose any file, or create a random one, to use with the password.
+private struct KeyfileRow: View {
+    @ObservedObject var viewModel: EncryptionViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Image(systemName: "key.horizontal")
+                    .foregroundStyle(.secondary)
+                if let keyfile = viewModel.keyfile {
+                    Text(keyfile.name)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Button {
+                        viewModel.clearKeyfile()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Stop using this keyfile")
+                    .accessibilityLabel("Remove keyfile")
+                } else {
+                    Text("No keyfile")
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Choose Keyfile…", action: chooseKeyfile)
+                    .help("Use any file as a second secret: files then need both the password and this file")
+                Button("Create…", action: createKeyfile)
+                    .help("Make a new random keyfile. Keep a backup: without it, the files cannot be opened.")
+            }
+            .font(.callout)
+
+            if let error = viewModel.keyfileError {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            } else if !viewModel.itemsNeedingKeyfile.isEmpty {
+                Label("Some files need a keyfile — choose it to open them.", systemImage: "key.horizontal.fill")
+                    .font(.caption)
+                    .foregroundStyle(.purple)
+            }
+        }
+    }
+
+    private func chooseKeyfile() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = String(localized: "Use as Keyfile")
+        if panel.runModal() == .OK, let url = panel.url {
+            viewModel.useKeyfile(at: url)
+        }
+    }
+
+    private func createKeyfile() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "ProEncrypter.key"
+        panel.prompt = String(localized: "Create")
+        panel.message = String(localized: "Store the keyfile somewhere safe, like a USB stick, and keep a backup.")
+        if panel.runModal() == .OK, let url = panel.url {
+            viewModel.createKeyfile(at: url)
         }
     }
 }

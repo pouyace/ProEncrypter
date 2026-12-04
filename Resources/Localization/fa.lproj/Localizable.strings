@@ -170,3 +170,19 @@
 "No text was selected." = "هیچ متنی انتخاب نشده است.";
 "This file was locked with a keyfile. Choose the keyfile and try again." = "این فایل با یک فایل کلید قفل شده است. فایل کلید را انتخاب کنید و دوباره تلاش کنید.";
 "The keyfile is empty or cannot be read." = "فایل کلید خالی است یا خوانده نمی‌شود.";
+
+/* Keyfile */
+"needs a keyfile" = "به فایل کلید نیاز دارد";
+"Needs a keyfile as well as the password" = "علاوه بر رمز عبور به فایل کلید نیاز دارد";
+"Stop using this keyfile" = "توقف استفاده از این فایل کلید";
+"Remove keyfile" = "حذف فایل کلید";
+"No keyfile" = "بدون فایل کلید";
+"Choose Keyfile…" = "انتخاب فایل کلید…";
+"Use any file as a second secret: files then need both the password and this file" = "هر فایلی را به‌عنوان راز دوم به کار ببرید: آن‌گاه فایل‌ها هم به رمز عبور و هم به این فایل نیاز دارند";
+"Create…" = "ساختن…";
+"Make a new random keyfile. Keep a backup: without it, the files cannot be opened." = "یک فایل کلید تصادفی تازه بسازید. از آن نسخهٔ پشتیبان نگه دارید: بدون آن فایل‌ها باز نمی‌شوند.";
+"Some files need a keyfile — choose it to open them." = "برخی فایل‌ها به فایل کلید نیاز دارند — برای باز کردنشان آن را انتخاب کنید.";
+"Use as Keyfile" = "استفاده به‌عنوان فایل کلید";
+"Create" = "ساختن";
+"Store the keyfile somewhere safe, like a USB stick, and keep a backup." = "فایل کلید را جای امنی مانند یک فلش USB نگه دارید و از آن پشتیبان بگیرید.";
+

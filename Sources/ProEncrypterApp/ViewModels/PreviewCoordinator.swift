@@ -20,7 +20,7 @@ enum PreviewCoordinator {
     static func previewSelection(viewModel: EncryptionViewModel, previewModel: PreviewModel) -> Bool {
         guard let item = viewModel.selectedItem,
               canPreview(item, viewModel: viewModel, previewModel: previewModel) else { return false }
-        previewModel.show(item, password: viewModel.password)
+        previewModel.show(item, password: viewModel.password, keyfile: viewModel.keyfile?.keyfile)
         return true
     }
 }

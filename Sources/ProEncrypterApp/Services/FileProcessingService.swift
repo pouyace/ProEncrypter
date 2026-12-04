@@ -11,6 +11,8 @@ struct ProcessingSettings: Sendable {
     var securityLevel: SecurityLevel
     /// Save the password of each encrypted output in the Keychain.
     var remembersPassword = false
+    /// A second secret next to the password; never saved anywhere.
+    var keyfile: Keyfile?
 }
 
 /// What can be learned about a file before processing it, without a password.
@@ -20,6 +22,8 @@ struct FileInspection: Equatable, Sendable {
     var securityLevel: SecurityLevel?
     /// For encrypted files: whether its password is saved in the Keychain.
     var hasRememberedPassword = false
+    /// For encrypted files: whether it also needs a keyfile.
+    var requiresKeyfile = false
 }
 
 /// The boundary between UI and the encryption engine. Abstracted so the view model
@@ -39,6 +43,7 @@ protocol FileProcessing: Sendable {
     func verify(
         _ url: URL,
         password: String,
+        keyfile: Keyfile?,
         progress: @escaping ProgressHandler
     ) async throws -> VerifiedFileInfo
     /// Encrypts several files into one archive; decrypting it recreates them in a folder.
@@ -51,14 +56,18 @@ protocol FileProcessing: Sendable {
 }
 
 struct FileProcessingService: FileProcessing {
-    typealias WorkflowFactory = @Sendable (SecurityLevel) -> EncryptionWorkflow
+    typealias WorkflowFactory = @Sendable (SecurityLevel, Keyfile?) -> EncryptionWorkflow
 
     private let makeWorkflow: WorkflowFactory
     private let passwords: RememberedPasswords
 
     init(
-        makeWorkflow: @escaping WorkflowFactory = { level in
-            EncryptionWorkflow(encryptor: FileEncryptor(configuration: level.configuration))
+        makeWorkflow: @escaping WorkflowFactory = { level, keyfile in
+            let deriver = keyDeriver(keyfile: keyfile)
+            return EncryptionWorkflow(
+                encryptor: FileEncryptor(configuration: level.configuration, keyDeriver: deriver),
+                decryptor: FileDecryptor(keyDeriver: deriver)
+            )
         },
         passwords: RememberedPasswords = RememberedPasswords(vault: KeychainPasswordVault())
     ) {
@@ -77,7 +86,8 @@ struct FileProcessingService: FileProcessing {
         return FileInspection(
             operation: .decrypt,
             securityLevel: EncryptedFileInspector.securityLevel(at: url),
-            hasRememberedPassword: passwords.hasPassword(forEncryptedFileAt: url)
+            hasRememberedPassword: passwords.hasPassword(forEncryptedFileAt: url),
+            requiresKeyfile: EncryptedFileInspector.requiresKeyfile(at: url)
         )
     }
 
@@ -92,7 +102,7 @@ struct FileProcessingService: FileProcessing {
         progress: @escaping ProgressHandler
     ) async throws -> URL {
         let directory = settings.outputDirectory ?? url.deletingLastPathComponent()
-        let workflow = makeWorkflow(settings.securityLevel)
+        let workflow = makeWorkflow(settings.securityLevel, settings.keyfile)
         let passwords = passwords
 
         return try await Self.runInBackground {
@@ -120,12 +130,15 @@ struct FileProcessingService: FileProcessing {
     func verify(
         _ url: URL,
         password: String,
+        keyfile: Keyfile?,
         progress: @escaping ProgressHandler
     ) async throws -> VerifiedFileInfo {
         let candidates = passwords.candidates(typed: password, forEncryptedFileAt: url)
+        // The level only matters when encrypting; any one builds the right decryptor.
+        let workflow = makeWorkflow(.standard, keyfile)
         return try await Self.runInBackground {
             try PasswordCandidates.attempt(candidates) { password in
-                try FileDecryptor().verify(fileAt: url, password: password, progress: progress)
+                try workflow.verify(fileAt: url, password: password, progress: progress)
             }
         }
     }
@@ -138,7 +151,7 @@ struct FileProcessingService: FileProcessing {
     ) async throws -> URL {
         guard let first = urls.first else { throw CocoaError(.fileNoSuchFile) }
         let directory = settings.outputDirectory ?? first.deletingLastPathComponent()
-        let workflow = makeWorkflow(settings.securityLevel)
+        let workflow = makeWorkflow(settings.securityLevel, settings.keyfile)
         let passwords = passwords
 
         return try await Self.runInBackground {

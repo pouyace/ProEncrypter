@@ -87,10 +87,11 @@ struct FileListView: View {
     private func previewAction(for item: FileItem) -> FileRowView.PreviewAction? {
         guard item.operation == .decrypt, item.status == .pending else { return nil }
         let password = viewModel.password
+        let keyfile = viewModel.keyfile?.keyfile
         return FileRowView.PreviewAction(
             isEnabled: PreviewCoordinator.canPreview(item, viewModel: viewModel, previewModel: previewModel),
             isLoading: previewModel.loadingItemID == item.id,
-            perform: { previewModel.show(item, password: password) }
+            perform: { previewModel.show(item, password: password, keyfile: keyfile) }
         )
     }
 }

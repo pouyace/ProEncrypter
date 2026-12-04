@@ -3,23 +3,18 @@ import Foundation
 
 /// Decrypts an encrypted file into memory so it can be looked at without being saved.
 protocol FilePreviewing: Sendable {
-    func preview(_ url: URL, password: String) async throws -> DecryptedContent
+    func preview(_ url: URL, password: String, keyfile: Keyfile?) async throws -> DecryptedContent
 }
 
 struct FilePreviewService: FilePreviewing {
-    private let decryptor: FileDecryptor
     private let passwords: RememberedPasswords
 
-    init(
-        decryptor: FileDecryptor = FileDecryptor(),
-        passwords: RememberedPasswords = RememberedPasswords(vault: KeychainPasswordVault())
-    ) {
-        self.decryptor = decryptor
+    init(passwords: RememberedPasswords = RememberedPasswords(vault: KeychainPasswordVault())) {
         self.passwords = passwords
     }
 
-    func preview(_ url: URL, password: String) async throws -> DecryptedContent {
-        let decryptor = decryptor
+    func preview(_ url: URL, password: String, keyfile: Keyfile?) async throws -> DecryptedContent {
+        let decryptor = FileDecryptor(keyDeriver: keyDeriver(keyfile: keyfile))
         let passwords = passwords
         // Key derivation is deliberately slow; keep it off the main actor.
         return try await Task.detached(priority: .userInitiated) {

@@ -46,6 +46,12 @@ struct FileRowView: View {
                             .foregroundStyle(.orange)
                             .help("Password saved in Keychain")
                     }
+                    if item.requiresKeyfile {
+                        Image(systemName: "key.horizontal.fill")
+                            .font(.caption2)
+                            .foregroundStyle(.purple)
+                            .help("Needs a keyfile as well as the password")
+                    }
                     if let level = item.securityLevel {
                         SecurityBadge(level: level, preferredLevel: preferredLevel)
                     }

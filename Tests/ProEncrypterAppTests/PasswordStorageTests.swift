@@ -14,8 +14,12 @@ final class FileProcessingServicePasswordTests: XCTestCase {
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
         passwords = RememberedPasswords(vault: InMemoryPasswordVault())
         service = FileProcessingService(
-            makeWorkflow: { _ in
-                EncryptionWorkflow(encryptor: FileEncryptor(configuration: CryptoConfiguration(chunkSize: 64, iterations: 1_000)))
+            makeWorkflow: { _, keyfile in
+                let deriver = keyDeriver(keyfile: keyfile)
+                return EncryptionWorkflow(
+                    encryptor: FileEncryptor(configuration: CryptoConfiguration(chunkSize: 64, iterations: 1_000), keyDeriver: deriver),
+                    decryptor: FileDecryptor(keyDeriver: deriver)
+                )
             },
             passwords: passwords
         )
@@ -51,15 +55,34 @@ final class FileProcessingServicePasswordTests: XCTestCase {
         )
         let before = try FileManager.default.contentsOfDirectory(atPath: workspace.path).sorted()
 
-        let info = try await service.verify(encrypted, password: "pw", progress: { _ in })
+        let info = try await service.verify(encrypted, password: "pw", keyfile: nil, progress: { _ in })
 
         XCTAssertEqual(info, VerifiedFileInfo(originalFileName: "photo.jpg", originalByteCount: 500))
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: workspace.path).sorted(), before)
         do {
-            _ = try await service.verify(encrypted, password: "wrong", progress: { _ in })
+            _ = try await service.verify(encrypted, password: "wrong", keyfile: nil, progress: { _ in })
             XCTFail("A wrong password must not verify")
         } catch {
             XCTAssertEqual(error as? EncryptionError, .wrongPassword)
+        }
+    }
+
+    func testKeyfileFilesNeedTheKeyfileEndToEnd() async throws {
+        let source = workspace.appendingPathComponent("plan.txt")
+        try Data("the plan".utf8).write(to: source)
+        let keyfile = Keyfile(digest: Data(repeating: 7, count: 32))
+        var withKeyfile = settings(password: "pw", remember: false)
+        withKeyfile.keyfile = keyfile
+
+        let encrypted = try await service.process(source, operation: .encrypt, settings: withKeyfile, progress: { _ in })
+
+        XCTAssertTrue(service.inspect(encrypted).requiresKeyfile)
+        _ = try await service.verify(encrypted, password: "pw", keyfile: keyfile, progress: { _ in })
+        do {
+            _ = try await service.verify(encrypted, password: "pw", keyfile: nil, progress: { _ in })
+            XCTFail("The password alone must not open it")
+        } catch {
+            XCTAssertEqual(error as? EncryptionError, .keyfileRequired)
         }
     }
 

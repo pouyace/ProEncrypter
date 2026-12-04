@@ -6,7 +6,8 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Keyfile UI: choose or create a keyfile when encrypting, ask for it when a file needs one (core is done)
+- [ ] Change password / upgrade / text blocks with a keyfile (the sheet and text encryption still use the password alone)
+- [ ] Remember the last keyfile's location (bookmark only, never its contents) as an opt-in setting
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
 ## Done
@@ -50,6 +51,9 @@ architecture review in the log at the bottom.
 - [x] Encrypt or decrypt text (⌘T): messages become a padded, armored block to paste into chats or email
 - [x] Services menu: "Encrypt or Decrypt with ProEncrypter" for Finder files and for selected text in any app
 - [x] Keyfile engine (format v3): password + keyfile via PBKDF2 then HKDF; padding optional per file
+
+
+- [x] Keyfile UI: choose any file or create a random one; rows flag files that need one; cleared with the password
 
 ## Review log
 
@@ -405,3 +409,19 @@ architecture review in the log at the bottom.
 - A keyfile deriver still opens files that never needed one, so selecting a keyfile cannot
   lock the user out of older files in the same batch.
 - The UI (choosing/creating keyfiles, asking for one) is split into the next iteration.
+
+### Iteration 28 — keyfile in the app
+- One choice per session, like the password: `EncryptionViewModel.keyfile` feeds runs,
+  archives, verification and previews, and is wiped by the same idle/lock auto-clear. Only the
+  digest is held; the path is kept just to show the file's name.
+- `FileProcessingService`'s workflow factory now takes `(SecurityLevel, Keyfile?)`, and the core's
+  `keyDeriver(keyfile:)` is the one place that picks the deriver, so the app never builds
+  `KeyfileKeyDeriver` itself. Verify now goes through the workflow too (it bypassed it before).
+- `FilePreviewService` lost its injected decryptor: the decryptor depends on the keyfile of
+  each request, and no test injected one.
+- Inspection reports `requiresKeyfile` from the header, so rows show a key badge (and VoiceOver
+  says "needs a keyfile") and the panel hints when pending files cannot open yet.
+- Created keyfiles are written atomically, never over an existing file, readable by the user
+  only (0600), and the save panel tells the user to keep a backup.
+- Not yet covered: changing passwords and text blocks with a keyfile — added to the backlog
+  rather than half-wired, since the sheet's "keep the current password" flow needs thought.

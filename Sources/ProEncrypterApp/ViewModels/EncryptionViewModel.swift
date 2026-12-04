@@ -15,6 +15,10 @@ final class EncryptionViewModel: ObservableObject {
     @Published private(set) var selectedItemID: FileItem.ID?
     /// Every selected row (⌘-click adds or removes one); always contains the focused row.
     @Published private(set) var selectedItemIDs: Set<FileItem.ID> = []
+    /// An optional second secret used for every run, preview and verification; kept in memory only.
+    @Published private(set) var keyfile: SelectedKeyfile?
+    /// Why the last keyfile could not be used (empty, unreadable, not written).
+    @Published var keyfileError: String?
     /// The outcome of the last successful "Verify Integrity", shown until dismissed.
     @Published var verification: VerificationReport?
 
@@ -214,13 +218,48 @@ final class EncryptionViewModel: ObservableObject {
     func clearPassword() {
         password = ""
         confirmation = ""
+        keyfile = nil
+    }
+
+    // MARK: - Keyfile
+
+    /// Uses the file at `url` as keyfile. Only its digest is kept; the file is not modified.
+    func useKeyfile(at url: URL) {
+        do {
+            keyfile = SelectedKeyfile(url: url, keyfile: try Keyfile(contentsOf: url))
+            keyfileError = nil
+            notePasswordUse()
+        } catch {
+            keyfileError = error.localizedDescription
+        }
+    }
+
+    /// Writes a new random keyfile to `url` (readable by the user only) and starts using it.
+    func createKeyfile(at url: URL) {
+        do {
+            try Keyfile.generateContents().write(to: url, options: [.atomic, .withoutOverwriting])
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            useKeyfile(at: url)
+        } catch {
+            keyfileError = error.localizedDescription
+        }
+    }
+
+    func clearKeyfile() {
+        keyfile = nil
+        keyfileError = nil
+    }
+
+    /// Pending files that cannot be opened until a keyfile is chosen.
+    var itemsNeedingKeyfile: [FileItem] {
+        keyfile == nil ? pendingItems.filter(\.requiresKeyfile) : []
     }
 
     /// Clears the password once it has gone unused for longer than the user's setting.
     /// Called periodically; a run in progress keeps its own copy, so clearing never disturbs it.
     func clearPasswordIfIdle() {
         guard let timeout = preferencesModel.preferences.passwordAutoClear.timeout,
-              !password.isEmpty || !confirmation.isEmpty,
+              !password.isEmpty || !confirmation.isEmpty || keyfile != nil,
               now().timeIntervalSince(lastPasswordUse) >= timeout else { return }
         clearPassword()
     }
@@ -339,6 +378,7 @@ final class EncryptionViewModel: ObservableObject {
         guard canVerify(item) else { return nil }
         notePasswordUse()
         let password = password
+        let keyfile = keyfile?.keyfile
 
         let task = Task {
             isProcessing = true
@@ -348,7 +388,7 @@ final class EncryptionViewModel: ObservableObject {
             }
             var info: VerifiedFileInfo?
             await run([item.id], whenDone: { _ in .pending }, whenCancelled: .pending) { [processor] progress in
-                info = try await processor.verify(item.url, password: password, progress: progress)
+                info = try await processor.verify(item.url, password: password, keyfile: keyfile, progress: progress)
                 return item.url
             }
             if let info {
@@ -456,7 +496,8 @@ final class EncryptionViewModel: ObservableObject {
                 hidesFileSize: preferences.hidesFileSizes
             ),
             securityLevel: preferences.securityLevel,
-            remembersPassword: preferences.remembersPasswords
+            remembersPassword: preferences.remembersPasswords,
+            keyfile: keyfile?.keyfile
         )
     }
 

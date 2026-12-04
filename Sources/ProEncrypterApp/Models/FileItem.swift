@@ -39,6 +39,8 @@ struct FileItem: Identifiable, Equatable {
     var hasRememberedPassword = false
     /// Key-derivation strength of an encrypted file, from its header.
     var securityLevel: SecurityLevel?
+    /// Opening it needs a keyfile besides the password.
+    var requiresKeyfile = false
 
     var name: String { url.lastPathComponent }
 
@@ -60,6 +62,7 @@ struct FileItem: Identifiable, Equatable {
         let isEncrypted = operation == .decrypt
         hasRememberedPassword = isEncrypted && inspection.hasRememberedPassword
         securityLevel = isEncrypted ? inspection.securityLevel : nil
+        requiresKeyfile = isEncrypted && inspection.requiresKeyfile
     }
 }
 

@@ -243,7 +243,7 @@ final class FakePreviewer: FilePreviewing, @unchecked Sendable {
         set { lock.lock(); defer { lock.unlock() }; _error = newValue }
     }
 
-    func preview(_ url: URL, password: String) async throws -> DecryptedContent {
+    func preview(_ url: URL, password: String, keyfile: Keyfile?) async throws -> DecryptedContent {
         let error: Error? = {
             lock.lock(); defer { lock.unlock() }
             _requests.append(url)
@@ -296,11 +296,14 @@ final class FakeFileProcessor: FileProcessing, @unchecked Sendable {
 
     var securityLevels: [URL: SecurityLevel] = [:]
 
+    var keyfileFiles: Set<URL> = []
+
     func inspect(_ url: URL) -> FileInspection {
         FileInspection(
             operation: encryptedFiles.contains(url) ? .decrypt : .encrypt,
             securityLevel: securityLevels[url],
-            hasRememberedPassword: rememberedFiles.contains(url)
+            hasRememberedPassword: rememberedFiles.contains(url),
+            requiresKeyfile: keyfileFiles.contains(url)
         )
     }
 
@@ -322,7 +325,16 @@ final class FakeFileProcessor: FileProcessing, @unchecked Sendable {
     private var _verifiedFiles: [(url: URL, password: String)] = []
     var verifiedFiles: [(url: URL, password: String)] { locked { _verifiedFiles } }
 
-    func verify(_ url: URL, password: String, progress: @escaping ProgressHandler) async throws -> VerifiedFileInfo {
+    private var _verifiedKeyfiles: [Keyfile?] = []
+    var verifiedKeyfiles: [Keyfile?] { locked { _verifiedKeyfiles } }
+
+    func verify(
+        _ url: URL,
+        password: String,
+        keyfile: Keyfile?,
+        progress: @escaping ProgressHandler
+    ) async throws -> VerifiedFileInfo {
+        locked { _verifiedKeyfiles.append(keyfile) }
         let shouldFail = locked { () -> Bool in
             _verifiedFiles.append((url, password))
             return _failingFiles.contains(url)

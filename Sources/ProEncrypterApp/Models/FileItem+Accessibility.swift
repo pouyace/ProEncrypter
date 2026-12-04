@@ -15,6 +15,9 @@ extension FileItem {
         if hasRememberedPassword {
             parts.append(String(localized: "password saved in Keychain"))
         }
+        if requiresKeyfile {
+            parts.append(String(localized: "needs a keyfile"))
+        }
         parts.append(status.accessibilityDescription)
         return parts.joined(separator: String(localized: "list.separator", defaultValue: ", "))
     }

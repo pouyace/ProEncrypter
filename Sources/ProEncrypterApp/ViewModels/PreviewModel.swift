@@ -1,3 +1,4 @@
+import EncryptionCore
 import Foundation
 
 /// Owns the "preview an encrypted file in memory" flow, separate from the processing queue.
@@ -24,13 +25,13 @@ final class PreviewModel: ObservableObject {
 
     /// Decrypts `item` into memory and presents it. Nothing is written to disk.
     @discardableResult
-    func show(_ item: FileItem, password: String) -> Task<Void, Never>? {
+    func show(_ item: FileItem, password: String, keyfile: Keyfile? = nil) -> Task<Void, Never>? {
         guard canPreview(item, password: password) else { return nil }
         loadingItemID = item.id
         return Task {
             defer { loadingItemID = nil }
             do {
-                preview = FilePreview(try await previewer.preview(item.url, password: password))
+                preview = FilePreview(try await previewer.preview(item.url, password: password, keyfile: keyfile))
             } catch {
                 errorMessage = error.localizedDescription
             }
