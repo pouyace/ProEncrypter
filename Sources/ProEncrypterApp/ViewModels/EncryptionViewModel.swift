@@ -1,3 +1,4 @@
+import Combine
 import EncryptionCore
 import Foundation
 
@@ -43,7 +44,13 @@ final class EncryptionViewModel: ObservableObject {
         self.notifier = notifier
         self.now = now
         self.lastPasswordUse = now()
+        // Settings live in their own window; the main window must redraw when they change.
+        preferencesObservation = preferencesModel.objectWillChange.sink { [weak self] _ in
+            self?.objectWillChange.send()
+        }
     }
+
+    private var preferencesObservation: AnyCancellable?
 
     // MARK: - Derived state
 
@@ -228,6 +235,7 @@ final class EncryptionViewModel: ObservableObject {
         do {
             keyfile = SelectedKeyfile(url: url, keyfile: try Keyfile(contentsOf: url))
             keyfileError = nil
+            preferencesModel.rememberKeyfile(at: url)
             notePasswordUse()
         } catch {
             keyfileError = error.localizedDescription
@@ -245,6 +253,18 @@ final class EncryptionViewModel: ObservableObject {
         } catch {
             keyfileError = error.localizedDescription
         }
+    }
+
+    /// The remembered keyfile offered for one-click reuse while none is chosen.
+    var lastKeyfileName: String? { keyfile == nil ? preferencesModel.lastKeyfileName : nil }
+
+    /// Reads the remembered keyfile again (its digest is never stored).
+    func useLastKeyfile() {
+        guard let url = preferencesModel.lastKeyfileLocation() else {
+            keyfileError = String(localized: "The last keyfile was not found. Is its drive connected?")
+            return
+        }
+        useKeyfile(at: url)
     }
 
     func clearKeyfile() {

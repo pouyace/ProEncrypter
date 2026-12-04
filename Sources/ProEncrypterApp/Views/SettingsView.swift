@@ -47,6 +47,14 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
+                Toggle(isOn: $preferencesModel.preferences.remembersKeyfileLocation) {
+                    Label("Remember where the keyfile is", systemImage: "key.horizontal")
+                }
+                .toggleStyle(.switch)
+                Text("Only its location is saved, never its contents, so you can choose it again with one click. It is still cleared with the password.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
                 Picker("Clear typed password", selection: $preferencesModel.preferences.passwordAutoClear) {
                     ForEach(PasswordAutoClear.allCases) { option in
                         Text(verbatim: option.title).tag(option)

@@ -187,3 +187,8 @@
 "Store the keyfile somewhere safe, like a USB stick, and keep a backup." = "فایل کلید را جای امنی مانند یک فلش USB نگه دارید و از آن پشتیبان بگیرید.";
 "These files need a keyfile. Choose it in the main window first." = "این فایل‌ها به فایل کلید نیاز دارند. ابتدا آن را در پنجرهٔ اصلی انتخاب کنید.";
 "Using the keyfile from the main window — the other side needs it too:" = "از فایل کلید پنجرهٔ اصلی استفاده می‌شود — طرف مقابل هم به آن نیاز دارد:";
+"Use" = "استفاده از";
+"Use the keyfile you chose last time again" = "دوباره از فایل کلیدی که دفعهٔ قبل انتخاب کردید استفاده شود";
+"The last keyfile was not found. Is its drive connected?" = "فایل کلید قبلی پیدا نشد. آیا درایو آن وصل است؟";
+"Remember where the keyfile is" = "به خاطر سپردن محل فایل کلید";
+"Only its location is saved, never its contents, so you can choose it again with one click. It is still cleared with the password." = "فقط محل آن ذخیره می‌شود، نه محتوایش، تا بتوانید با یک کلیک دوباره انتخابش کنید. همچنان همراه با رمز عبور پاک می‌شود.";

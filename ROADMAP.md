@@ -6,8 +6,8 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Remember the last keyfile's location (bookmark only, never its contents) as an opt-in setting
 - [ ] Add or remove a keyfile on existing files (today a password change keeps the file's keyfile requirement as it is)
+- [ ] Pick the output folder per run from the action bar (today only in Settings)
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
 ## Done
@@ -53,6 +53,7 @@ architecture review in the log at the bottom.
 - [x] Keyfile engine (format v3): password + keyfile via PBKDF2 then HKDF; padding optional per file
 - [x] Keyfile UI: choose any file or create a random one; rows flag files that need one; cleared with the password
 - [x] Keyfile in Change Password, Upgrade and text blocks; a file's keyfile requirement is preserved
+- [x] Opt-in "Remember where the keyfile is": a bookmark that follows moves; one click to use it again
 
 ## Review log
 
@@ -439,4 +440,17 @@ architecture review in the log at the bottom.
   so choosing or clearing it (including the idle auto-clear) takes effect without extra wiring.
 - `keyDeriver(keyfile:)` is now written with `Optional.map`; behaviour unchanged.
 - Next: an explicit "add/remove keyfile" action, since preserving the requirement is now the only path.
+
+### Iteration 30 — remember where the keyfile is
+- Opt-in and off by default. `PreferencesStore` keeps a bookmark and the file's name, never its
+  contents or digest: one click reads the file again, so the keyfile still has to exist and the
+  idle/lock auto-clear still forgets the chosen keyfile itself.
+- Bookmarks follow a move or rename on the same volume. Resolution uses `.withoutMounting` and
+  keeps the bookmark when it fails, so a keyfile on an unplugged USB stick works again once it is
+  back; the name stored next to it lets the button say what it is looking for.
+- Switching the setting off deletes the bookmark in `PreferencesStore.save`, the single place
+  preferences are written, so no code path can leave a stale location behind.
+- Review fix: the main window did not observe `PreferencesModel`, so a change in the Settings
+  window (e.g. "One archive") could show up in the action bar only after something else redrew
+  it. The view model now forwards the preferences' `objectWillChange`.
 

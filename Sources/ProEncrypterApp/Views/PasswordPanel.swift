@@ -101,6 +101,10 @@ private struct KeyfileRow: View {
                     .buttonStyle(.borderless)
                     .help("Stop using this keyfile")
                     .accessibilityLabel("Remove keyfile")
+                } else if let name = viewModel.lastKeyfileName {
+                    // The name is appended, not interpolated, so it carries no invisible bidi marks.
+                    Button(String(localized: "Use") + " " + name, action: viewModel.useLastKeyfile)
+                        .help("Use the keyfile you chose last time again")
                 } else {
                     Text("No keyfile")
                         .foregroundStyle(.secondary)
