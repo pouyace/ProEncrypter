@@ -18,6 +18,7 @@ public struct CommandRunner {
     private let currentDirectory: URL
     private let print: (String) -> Void
     private let printError: (String) -> Void
+    private let progress: ProgressDisplay?
 
     public init(
         terminal: PasswordReading,
@@ -25,8 +26,10 @@ public struct CommandRunner {
         baseDeriver: KeyDeriving = PBKDF2KeyDeriver(),
         currentDirectory: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true),
         print: @escaping (String) -> Void,
-        printError: @escaping (String) -> Void
+        printError: @escaping (String) -> Void,
+        progress: ProgressDisplay? = nil
     ) {
+        self.progress = progress
         self.terminal = terminal
         self.standardInput = standardInput
         self.baseDeriver = baseDeriver
@@ -49,14 +52,19 @@ public struct CommandRunner {
         case .encrypt(let files, let settings):
             return withSecrets(settings, confirming: true) { password, deriver in
                 let encryptor = FileEncryptor(configuration: settings.securityLevel.configuration, keyDeriver: deriver)
+                if let archiveName = settings.archiveName {
+                    return encryptArchive(files, named: archiveName, settings: settings, password: password, encryptor: encryptor)
+                }
                 return forEach(files) { url in
-                    guard !isDirectory(url) else { throw CLIError.folderNotSupported }
+                    guard !isDirectory(url) else { throw CLIError.folderNeedsArchive }
                     let output = try encryptor.encrypt(
                         fileAt: url,
                         into: outputDirectory(settings, for: url),
                         password: password,
-                        options: settings.options
+                        options: settings.options,
+                        progress: progressHandler(for: url)
                     )
+                    finishProgress()
                     print(url.lastPathComponent + " → " + output.path)
                 }
             }
@@ -64,7 +72,13 @@ public struct CommandRunner {
             return withSecrets(settings, confirming: false) { password, deriver in
                 let decryptor = FileDecryptor(keyDeriver: deriver)
                 return forEach(files) { url in
-                    let output = try decryptor.decrypt(fileAt: url, into: outputDirectory(settings, for: url), password: password)
+                    let output = try decryptor.decrypt(
+                        fileAt: url,
+                        into: outputDirectory(settings, for: url),
+                        password: password,
+                        progress: progressHandler(for: url)
+                    )
+                    finishProgress()
                     print(url.lastPathComponent + " → " + output.path)
                 }
             }
@@ -72,7 +86,8 @@ public struct CommandRunner {
             return withSecrets(settings, confirming: false) { password, deriver in
                 let decryptor = FileDecryptor(keyDeriver: deriver)
                 return forEach(files) { url in
-                    let info = try decryptor.verify(fileAt: url, password: password)
+                    let info = try decryptor.verify(fileAt: url, password: password, progress: progressHandler(for: url))
+                    finishProgress()
                     print(url.lastPathComponent + ": OK (" + info.originalFileName + ", "
                         + ByteCountFormatter.string(fromByteCount: Int64(info.originalByteCount), countStyle: .file) + ")")
                 }
@@ -109,6 +124,58 @@ public struct CommandRunner {
         return password
     }
 
+    /// One archive of every file, with folders expanded (hidden files and package contents skipped).
+    private func encryptArchive(
+        _ paths: [String],
+        named name: String,
+        settings: Invocation.Settings,
+        password: String,
+        encryptor: FileEncryptor
+    ) -> Int32 {
+        let roots = paths.map(resolve)
+        let missing = roots.filter { !FileManager.default.fileExists(atPath: $0.path) }
+        guard missing.isEmpty else {
+            missing.forEach { printError("pxenc: " + $0.path + ": No such file or folder.") }
+            return 1
+        }
+        let files = FileCollector.collectFiles(from: roots)
+        guard !files.isEmpty else {
+            printError("pxenc: " + CLIError.nothingToArchive.localizedDescription)
+            return 1
+        }
+        do {
+            let directory = settings.outputDirectory.map(resolve) ?? currentDirectory
+            let output = try encryptor.encryptBundle(
+                files: files,
+                named: name,
+                into: directory,
+                password: password,
+                options: settings.options,
+                progress: progressHandler(label: name)
+            )
+            finishProgress()
+            print("\(files.count) files → " + output.path)
+            return 0
+        } catch {
+            finishProgress()
+            printError("pxenc: " + name + ": " + Self.message(for: error))
+            return 1
+        }
+    }
+
+    private func progressHandler(for url: URL) -> ProgressHandler? {
+        progressHandler(label: url.lastPathComponent)
+    }
+
+    private func progressHandler(label: String) -> ProgressHandler? {
+        guard let progress else { return nil }
+        return { fraction in progress.update(label: label, fraction: fraction) }
+    }
+
+    private func finishProgress() {
+        progress?.finish()
+    }
+
     /// Runs `work` for every file; returns 1 if any failed, after trying them all.
     private func forEach(_ files: [String], _ work: (URL) throws -> Void) -> Int32 {
         var failed = false
@@ -117,6 +184,7 @@ public struct CommandRunner {
             do {
                 try work(url)
             } catch {
+                finishProgress()
                 failed = true
                 printError("pxenc: " + file + ": " + Self.message(for: error))
             }
@@ -150,14 +218,15 @@ public struct CommandRunner {
 }
 
 enum CLIError: LocalizedError {
-    case noTerminal, noPassword, passwordsDiffer, folderNotSupported
+    case noTerminal, noPassword, passwordsDiffer, folderNeedsArchive, nothingToArchive
 
     var errorDescription: String? {
         switch self {
         case .noTerminal: return "No terminal to ask for the password. Use --password-stdin in scripts."
         case .noPassword: return "No password given."
         case .passwordsDiffer: return "The passwords do not match."
-        case .folderNotSupported: return "Folders are not supported yet; encrypt the files inside it."
+        case .folderNeedsArchive: return "This is a folder. Use --archive <name> to encrypt it into one file."
+        case .nothingToArchive: return "No files to put in the archive (hidden files are skipped)."
         }
     }
 }

@@ -93,6 +93,10 @@ pxenc encrypt holiday.jpg notes.txt --hide-size --level high
 ```
 
 ```bash
+pxenc encrypt ~/Pictures/Trip --archive Trip
+```
+
+```bash
 pxenc info holiday.jpg.pxenc
 ```
 
@@ -101,7 +105,8 @@ printf '%s\n' "$PASSWORD" | pxenc decrypt holiday.jpg.pxenc -o ~/Desktop --passw
 ```
 
 Passwords are asked at the terminal without echo (twice when encrypting); `--keyfile` adds a
-keyfile. `pxenc --help` lists every option. It exits with 1 if any file failed and 2 for a usage
+keyfile. Folders go into one archive with `--archive`, which decrypts back into a folder. In a
+terminal, a progress line shows how far each file is. `pxenc --help` lists every option. It exits with 1 if any file failed and 2 for a usage
 error. Or run it from the checkout with `swift run pxenc --help`.
 
 ## Architecture

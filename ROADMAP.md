@@ -6,8 +6,8 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] `pxenc`: encrypt folders into one archive (`--archive name`), like the app's "One archive" option
-- [ ] `pxenc`: progress on standard error for large files when attached to a terminal
+- [ ] Archives keep the folder structure (today entries are stored flat by file name)
+- [ ] Shell completion for `pxenc` (zsh), installed next to the tool
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
 ## Done
@@ -61,6 +61,7 @@ architecture review in the log at the bottom.
 - [x] Sensitive clipboard: copied passwords and decrypted text are concealed and cleared after a minute
 - [x] Text preview with the system find bar (⌘F, ⌘G) and selection
 - [x] `pxenc` command-line tool (encrypt, decrypt, verify, info), shipped inside the app bundle
+- [x] `pxenc --archive <name>`: files and folders into one archive; a progress line in terminals
 
 ## Review log
 
@@ -528,4 +529,16 @@ architecture review in the log at the bottom.
 - CI caught two slips: a protocol named `Pasteboard` clashed with a framework type in the test
   target (now `PasteboardWriting`), and relative paths resolved next to the working folder
   instead of in it when its URL lacked a trailing slash; the runner now normalises it, with a test.
+
+### Iteration 35 — `pxenc` archives and progress
+- `--archive <name>` reuses the core's `FileCollector` (same hidden-file and package rules as
+  the app) and `FileEncryptor.encryptBundle`, so a CLI archive and an app archive are the same
+  thing. A folder without `--archive` fails with a message that names the option.
+- `ProgressDisplay` draws one self-overwriting line (`\r` + erase-to-end) and redraws only when
+  the whole percentage changes; `finish()` clears it before each result line, also on failure.
+  It writes through an injected closure, so the tests assert the exact terminal output.
+- `main` turns progress on only when standard error is a terminal, so pipes and logs stay clean.
+- Noticed while testing: archive entries are stored by file name only, so a folder's inner
+  structure is flattened (the extractor already de-duplicates names). Added to the backlog —
+  it needs a format change, which deserves its own iteration.
 

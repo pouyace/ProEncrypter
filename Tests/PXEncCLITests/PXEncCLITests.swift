@@ -33,7 +33,9 @@ final class ArgumentParserTests: XCTestCase {
             (["info", "a.pxenc", "-k", "x"], "-k cannot be used with info."),
             (["encrypt", "a", "--output"], "--output needs a value."),
             (["encrypt", "a", "--hide-name=yes"], "--hide-name does not take a value."),
-            (["encrypt", "a", "--level", "extreme"], "Unknown level 'extreme'. Use standard, high or maximum.")
+            (["encrypt", "a", "--level", "extreme"], "Unknown level 'extreme'. Use standard, high or maximum."),
+            (["encrypt", "a", "--archive", "a/b"], "--archive needs a plain name, like 'Photos'."),
+            (["decrypt", "a.pxenc", "--archive", "x"], "--archive cannot be used with decrypt.")
         ]
         for (arguments, message) in cases {
             XCTAssertThrowsError(try ArgumentParser.parse(arguments), arguments.joined(separator: " ")) {
@@ -139,6 +141,62 @@ final class CommandRunnerTests: XCTestCase {
         try Data("x".utf8).write(to: workspace.appendingPathComponent("here.txt"))
         XCTAssertEqual(try run(["encrypt", "here.txt", "--password-stdin"], standardInput: ["pw"]), 0)
         XCTAssertTrue(FileManager.default.fileExists(atPath: workspace.appendingPathComponent("here.txt.pxenc").path))
+    }
+
+    func testFoldersGoIntoOneArchiveThatDecryptsToAFolder() throws {
+        let trip = workspace.appendingPathComponent("Trip/Day 1", isDirectory: true)
+        try FileManager.default.createDirectory(at: trip, withIntermediateDirectories: true)
+        try Data("sea".utf8).write(to: trip.appendingPathComponent("beach.txt"))
+        try Data("map".utf8).write(to: workspace.appendingPathComponent("Trip/route.txt"))
+        try Data("hidden".utf8).write(to: workspace.appendingPathComponent("Trip/.DS_Store"))
+
+        XCTAssertEqual(try run(["encrypt", "Trip"], passwords: ["pw", "pw"]), 1)
+        XCTAssertEqual(errors.last, "pxenc: Trip: This is a folder. Use --archive <name> to encrypt it into one file.")
+
+        XCTAssertEqual(try run(["encrypt", "Trip", "--archive", "Holiday", "--password-stdin"], standardInput: ["pw"]), 0)
+        XCTAssertEqual(out.last?.hasPrefix("2 files → "), true, "\(out)")
+        let archive = workspace.appendingPathComponent("Holiday.pxbundle.pxenc")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: archive.path))
+
+        try FileManager.default.createDirectory(at: workspace.appendingPathComponent("out"), withIntermediateDirectories: true)
+        XCTAssertEqual(try run(["decrypt", archive.path, "-o", "out", "--password-stdin"], standardInput: ["pw"]), 0)
+        let restored = try FileManager.default.contentsOfDirectory(atPath: workspace.appendingPathComponent("out/Holiday").path)
+        XCTAssertEqual(Set(restored), ["beach.txt", "route.txt"])
+    }
+
+    func testProgressIsDrawnOnOneLineAndCleared() throws {
+        var drawn: [String] = []
+        let display = ProgressDisplay { drawn.append($0) }
+        display.update(label: "film.mov", fraction: 0.001)
+        display.update(label: "film.mov", fraction: 0.004)  // same whole percent: not redrawn
+        display.update(label: "film.mov", fraction: 0.425)
+        display.update(label: "film.mov", fraction: 1.2)
+        display.finish()
+        display.finish()
+
+        XCTAssertEqual(drawn, [
+            "\rfilm.mov  0%\u{1B}[K",
+            "\rfilm.mov  42%\u{1B}[K",
+            "\rfilm.mov  100%\u{1B}[K",
+            "\r\u{1B}[K"
+        ])
+    }
+
+    func testRunsReportProgressWhenADisplayIsGiven() throws {
+        try Data(count: 300_000).write(to: workspace.appendingPathComponent("big.bin"))
+        var drawn: [String] = []
+        let runner = CommandRunner(
+            terminal: ScriptedPasswords([]),
+            standardInput: ScriptedPasswords(["pw"]),
+            baseDeriver: FastDeriver(),
+            currentDirectory: workspace,
+            print: { _ in },
+            printError: { _ in },
+            progress: ProgressDisplay { drawn.append($0) }
+        )
+        XCTAssertEqual(runner.run(try ArgumentParser.parse(["encrypt", "big.bin", "--password-stdin"])), 0)
+        XCTAssertEqual(drawn.last, "\r\u{1B}[K", "Cleared before the result line")
+        XCTAssertTrue(drawn.contains("\rbig.bin  100%\u{1B}[K"))
     }
 
     func testNoTerminalPointsToPasswordStdin() throws {

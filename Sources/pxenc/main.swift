@@ -13,7 +13,11 @@ do {
         terminal: TerminalPasswordReader(),
         standardInput: StandardInputPasswordReader(),
         print: { Swift.print($0) },
-        printError: standardError
+        printError: standardError,
+        // Only a terminal can redraw a line; logs and pipes get the result lines alone.
+        progress: isatty(STDERR_FILENO) == 1
+            ? ProgressDisplay { FileHandle.standardError.write(Data($0.utf8)) }
+            : nil
     )
     status = runner.run(invocation)
 } catch {

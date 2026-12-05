@@ -16,6 +16,8 @@ public enum Invocation: Equatable {
         /// Read the password from standard input (for scripts) instead of the terminal.
         public var readsPasswordFromStandardInput = false
         public var securityLevel: SecurityLevel = .standard
+        /// Encrypt everything (folders included) into one archive with this name.
+        public var archiveName: String?
         public var options = EncryptionOptions()
 
         public init() {}
@@ -71,6 +73,10 @@ public enum ArgumentParser {
 
             switch option {
             case .output: settings.outputDirectory = try value()
+            case .archive:
+                let name = try value()
+                guard !name.isEmpty, !name.contains("/") else { throw UsageError("--archive needs a plain name, like 'Photos'.") }
+                settings.archiveName = name
             case .keyfile: settings.keyfile = try value()
             case .passwordStdin: settings.readsPasswordFromStandardInput = true
             case .level:
@@ -108,6 +114,7 @@ public enum ArgumentParser {
       -k, --keyfile <file>    Also require this keyfile (encrypt, decrypt, verify)
           --password-stdin    Read the password from standard input instead of the terminal
           --level <level>     standard (default), high or maximum (encrypt)
+          --archive <name>    Put every file, and everything in folders, into one <name>.pxbundle.pxenc (encrypt)
           --hide-name         Give the encrypted file a random name (encrypt)
           --hide-size         Pad so the exact size is hidden (encrypt)
           --remove-original   Move originals to the Trash once the result verifies (encrypt)
@@ -122,7 +129,7 @@ public enum ArgumentParser {
     }
 
     private enum Option {
-        case output, keyfile, passwordStdin, level, hideName, hideSize, removeOriginal
+        case output, keyfile, passwordStdin, level, archive, hideName, hideSize, removeOriginal
 
         init?(name: String) {
             switch name {
@@ -130,6 +137,7 @@ public enum ArgumentParser {
             case "-k", "--keyfile": self = .keyfile
             case "--password-stdin": self = .passwordStdin
             case "--level": self = .level
+            case "--archive": self = .archive
             case "--hide-name": self = .hideName
             case "--hide-size": self = .hideSize
             case "--remove-original": self = .removeOriginal
@@ -137,13 +145,13 @@ public enum ArgumentParser {
             }
         }
 
-        var takesValue: Bool { [.output, .keyfile, .level].contains(self) }
+        var takesValue: Bool { [.output, .keyfile, .level, .archive].contains(self) }
 
         func isAllowed(for command: CommandKind) -> Bool {
             switch self {
             case .output: return command == .encrypt || command == .decrypt
             case .keyfile, .passwordStdin: return command != .info
-            case .level, .hideName, .hideSize, .removeOriginal: return command == .encrypt
+            case .level, .archive, .hideName, .hideSize, .removeOriginal: return command == .encrypt
             }
         }
     }
