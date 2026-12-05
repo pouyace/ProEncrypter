@@ -77,8 +77,8 @@ struct TextEncryptionSheet: View {
             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
 
             Button {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(result, forType: .string)
+                // A decrypted message is cleared from the clipboard after a minute; a block is not secret.
+                SensitiveClipboard.shared.copy(result, sensitive: model.mode == .decrypt)
                 didCopy = true
             } label: {
                 Label(didCopy ? "Copied" : "Copy", systemImage: didCopy ? "checkmark" : "doc.on.doc")

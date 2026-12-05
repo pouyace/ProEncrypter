@@ -54,13 +54,7 @@ struct PreviewSheet: View {
             VideoPreview(video: video)
 
         case .text(let text):
-            ScrollView {
-                Text(text)
-                    .font(.body.monospaced())
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
-            }
+            FindableTextView(text: text)
 
         case .unsupported(let byteCount):
             VStack(spacing: 10) {

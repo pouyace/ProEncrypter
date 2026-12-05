@@ -6,7 +6,8 @@ let package = Package(
     platforms: [.macOS(.v13)],
     products: [
         .executable(name: "ProEncrypter", targets: ["ProEncrypterApp"]),
-        .library(name: "EncryptionCore", targets: ["EncryptionCore"])
+        .library(name: "EncryptionCore", targets: ["EncryptionCore"]),
+        .executable(name: "pxenc", targets: ["pxenc"])
     ],
     targets: [
         // Pure, UI-free encryption engine. Everything here is unit tested.
@@ -15,6 +16,19 @@ let package = Package(
         .executableTarget(
             name: "ProEncrypterApp",
             dependencies: ["EncryptionCore"]
+        ),
+        // Command-line front-end: argument parsing and running, testable without a process.
+        .target(
+            name: "PXEncCLI",
+            dependencies: ["EncryptionCore"]
+        ),
+        .executableTarget(
+            name: "pxenc",
+            dependencies: ["PXEncCLI"]
+        ),
+        .testTarget(
+            name: "PXEncCLITests",
+            dependencies: ["PXEncCLI", "EncryptionCore"]
         ),
         .testTarget(
             name: "EncryptionCoreTests",

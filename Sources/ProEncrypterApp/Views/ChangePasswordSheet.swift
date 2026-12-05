@@ -59,8 +59,7 @@ struct ChangePasswordSheet: View {
             Spacer()
             Button {
                 let generated = model.generatePassword()
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(generated, forType: .string)
+                SensitiveClipboard.shared.copy(generated)
                 isRevealed = true
             } label: {
                 Label("Generate", systemImage: "wand.and.stars")

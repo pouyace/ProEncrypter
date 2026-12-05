@@ -6,8 +6,8 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Find in the text preview (⌘F) and copy-out of the preview, with a clipboard auto-clear
-- [ ] Command-line companion (`pxenc encrypt|decrypt|verify`) on top of EncryptionCore
+- [ ] `pxenc`: encrypt folders into one archive (`--archive name`), like the app's "One archive" option
+- [ ] `pxenc`: progress on standard error for large files when attached to a terminal
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
 ## Done
@@ -58,6 +58,9 @@ architecture review in the log at the bottom.
 - [x] Preview PDFs (PDFKit) and audio (play/pause, position) from memory, besides images and text
 - [x] Preview videos from memory: a resource loader answers AVFoundation's byte-range requests, no temp file
 - [x] The keyfile badge names the keyfile that opened the file this session; forgotten by auto-clear
+- [x] Sensitive clipboard: copied passwords and decrypted text are concealed and cleared after a minute
+- [x] Text preview with the system find bar (⌘F, ⌘G) and selection
+- [x] `pxenc` command-line tool (encrypt, decrypt, verify, info), shipped inside the app bundle
 
 ## Review log
 
@@ -504,4 +507,22 @@ architecture review in the log at the bottom.
   `onPasswordChanged`; the composition root connects both to `EncryptionViewModel.noteOpened`,
   so the three models still do not know each other.
 - The old "binary .mov is unsupported" test assumed movies had no preview; it now uses a zip.
+
+### Iteration 34 — clipboard hygiene, find in preview, `pxenc`
+- `SensitiveClipboard` replaces three copies of "clear the pasteboard, set a string" in views.
+  It marks secrets with `org.nspasteboard.ConcealedType` and clears them after 60 s only if the
+  pasteboard's `changeCount` is still its own, so something the user copied later is never
+  wiped. The pasteboard and the scheduler are injected; tests drive both with fakes.
+- Encrypted text blocks are copied with `sensitive: false`: they are meant to be pasted later.
+- The text preview is an `NSTextView` (find bar, incremental search) whose `copy(_:)` routes
+  through the same guard. It handles ⌘F itself, so it does not depend on the menu bar.
+- `pxenc` is split like the app: `PXEncCLI` holds a pure `ArgumentParser` (every usage error is
+  tested) and a `CommandRunner` with injected password readers, output sinks and key deriver;
+  the `pxenc` target is a 20-line `main.swift`. Tests run real encrypt → verify → info →
+  decrypt round trips in a temp folder, including keyfiles, partial failures and exit codes.
+- Passwords at the terminal use `readpassphrase` without echo and the buffer is wiped with
+  `memset_s`; `--password-stdin` is the scriptable path, so passwords never go in arguments
+  (visible in `ps`).
+- `build-app.sh` copies the tool to `Contents/Helpers/pxenc`, and CI runs it (`--version`) from
+  the packaged app.
 

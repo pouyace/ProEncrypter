@@ -33,6 +33,7 @@ jobs:
           chmod +x scripts/build-app.sh
           scripts/build-app.sh
           test -f build/ProEncrypter.app/Contents/Resources/fa.lproj/Localizable.strings
+          build/ProEncrypter.app/Contents/Helpers/pxenc --version
           cd build && zip -qry ProEncrypter.zip ProEncrypter.app
 
       - name: Upload app

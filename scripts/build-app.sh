@@ -26,11 +26,15 @@ make_icns() {
 
 cd "$ROOT"
 swift build -c release --product "$APP_NAME"
+swift build -c release --product pxenc
 BIN_DIR="$(swift build -c release --show-bin-path)"
 
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$RESOURCES_DIR"
 cp "$BIN_DIR/$APP_NAME" "$APP_DIR/Contents/MacOS/$APP_NAME"
+# The command-line tool ships inside the app; README explains how to link it into PATH.
+mkdir -p "$APP_DIR/Contents/Helpers"
+cp "$BIN_DIR/pxenc" "$APP_DIR/Contents/Helpers/pxenc"
 cp "$ROOT/Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP_DIR/Contents/Info.plist"
 

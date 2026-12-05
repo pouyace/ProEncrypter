@@ -22,7 +22,7 @@ struct PasswordPanel: View {
                     .help("Create a strong random password and copy it to the clipboard")
                 }
                 if showsCopiedNotice {
-                    Label("Copied — store it safely", systemImage: "doc.on.clipboard")
+                    Label("Copied for one minute — store it safely", systemImage: "doc.on.clipboard")
                         .font(.caption)
                         .foregroundStyle(.green)
                         .transition(.opacity)
@@ -69,8 +69,7 @@ struct PasswordPanel: View {
 
     private func generatePassword() {
         let password = viewModel.generatePassword()
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(password, forType: .string)
+        SensitiveClipboard.shared.copy(password)
         isRevealed = true
         showsCopiedNotice = true
         Task {

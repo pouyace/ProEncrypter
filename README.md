@@ -41,6 +41,9 @@ password to get the original back.
 - A sound when long runs finish, and a notification if you switched to another app
 - Choose an output folder or save next to the original — remembered between launches
 - Optional "Move originals to Trash", only after the encrypted copy is verified with your password
+- Copied passwords and decrypted text are hidden from clipboard managers and cleared after a minute
+- Search decrypted text in the preview with ⌘F
+- `pxenc`, a command-line tool for scripts and the Terminal (see below)
 - English and فارسی (Persian, right-to-left, with Persian digits in sizes and counts) — follows the system language or pick one in Settings
 
 ## Requirements
@@ -77,6 +80,30 @@ swift test
 
 You can also open `Package.swift` in Xcode and press ⌘R.
 
+## Command line
+
+The app bundle contains `pxenc`, which uses the same engine and file format:
+
+```bash
+sudo ln -s /Applications/ProEncrypter.app/Contents/Helpers/pxenc /usr/local/bin/pxenc
+```
+
+```bash
+pxenc encrypt holiday.jpg notes.txt --hide-size --level high
+```
+
+```bash
+pxenc info holiday.jpg.pxenc
+```
+
+```bash
+printf '%s\n' "$PASSWORD" | pxenc decrypt holiday.jpg.pxenc -o ~/Desktop --password-stdin
+```
+
+Passwords are asked at the terminal without echo (twice when encrypting); `--keyfile` adds a
+keyfile. `pxenc --help` lists every option. It exits with 1 if any file failed and 2 for a usage
+error. Or run it from the checkout with `swift run pxenc --help`.
+
 ## Architecture
 
 ```
@@ -86,6 +113,8 @@ Sources/
 │   ├── Format/              # EncryptedFileHeader, FileMetadata, RecordIO framing
 │   ├── Services/            # FileEncryptor, FileDecryptor, inspector, password strength
 │   └── Support/             # Errors, binary coding, secure random
+├── PXEncCLI/                # Command-line parsing and runner (tested without a process)
+├── pxenc/                   # main.swift for the `pxenc` tool
 └── ProEncrypterApp/         # SwiftUI app, MVVM
     ├── App/                 # @main entry point
     ├── Models/              # FileItem, FileCategory
@@ -94,7 +123,7 @@ Sources/
     └── Views/               # ContentView, DropZone, FileList, PasswordPanel, ActionBar, Theme
 ```
 
-- **Dependency rule:** the app depends on `EncryptionCore`; the core knows nothing about UI.
+- **Dependency rule:** the app and `pxenc` depend on `EncryptionCore`; the core knows nothing about UI.
 - **Protocols at the seams:** `KeyDeriving` and `FileProcessing` allow substitution in tests.
 - **Concurrency:** heavy work runs in detached tasks; cancellation is forwarded and checked per chunk.
 
