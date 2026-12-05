@@ -2,13 +2,13 @@ import AppKit
 
 /// What `SensitiveClipboard` needs from a pasteboard: `NSPasteboard` in the app, a fake in tests.
 /// As with `NSPasteboard`, `changeCount` moves on `clearContents()` (a new owner), not on writes.
-protocol Pasteboard: AnyObject {
+protocol PasteboardWriting: AnyObject {
     var changeCount: Int { get }
     @discardableResult func clearContents() -> Int
     @discardableResult func setString(_ string: String, forType dataType: NSPasteboard.PasteboardType) -> Bool
 }
 
-extension NSPasteboard: Pasteboard {}
+extension NSPasteboard: PasteboardWriting {}
 
 /// Copies passwords and decrypted text so they do not linger: the item is marked concealed
 /// (clipboard managers that follow the nspasteboard.org convention skip it) and removed after
@@ -22,10 +22,10 @@ final class SensitiveClipboard {
 
     typealias Scheduler = (TimeInterval, @escaping @MainActor () -> Void) -> Void
 
-    private let pasteboard: Pasteboard
+    private let pasteboard: PasteboardWriting
     private let schedule: Scheduler
 
-    init(pasteboard: Pasteboard = NSPasteboard.general, schedule: @escaping Scheduler = SensitiveClipboard.afterDelay) {
+    init(pasteboard: PasteboardWriting = NSPasteboard.general, schedule: @escaping Scheduler = SensitiveClipboard.afterDelay) {
         self.pasteboard = pasteboard
         self.schedule = schedule
     }

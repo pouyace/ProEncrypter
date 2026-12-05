@@ -11,7 +11,7 @@ final class SensitiveClipboardTests: XCTestCase {
     override func setUp() async throws {
         pasteboard = FakePasteboard()
         pending = []
-        clipboard = SensitiveClipboard(pasteboard: pasteboard) { [unowned self] delay, work in
+        clipboard = SensitiveClipboard(pasteboard: pasteboard!) { [unowned self] delay, work in
             self.pending.append((delay, work))
         }
     }
@@ -54,7 +54,7 @@ final class SensitiveClipboardTests: XCTestCase {
     }
 }
 
-final class FakePasteboard: Pasteboard {
+final class FakePasteboard: PasteboardWriting {
     private(set) var changeCount = 0
     private(set) var contents: [NSPasteboard.PasteboardType: String] = [:]
 
