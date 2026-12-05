@@ -133,6 +133,14 @@ final class CommandRunnerTests: XCTestCase {
         XCTAssertEqual(errors.last, "pxenc: a.txt.pxenc: " + EncryptionError.wrongPassword.localizedDescription)
     }
 
+    func testRelativePathsResolveInsideTheWorkingFolder() throws {
+        // `workspace` has no trailing slash, as a URL built with appendingPathComponent often does.
+        XCTAssertFalse(workspace.hasDirectoryPath)
+        try Data("x".utf8).write(to: workspace.appendingPathComponent("here.txt"))
+        XCTAssertEqual(try run(["encrypt", "here.txt", "--password-stdin"], standardInput: ["pw"]), 0)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: workspace.appendingPathComponent("here.txt.pxenc").path))
+    }
+
     func testNoTerminalPointsToPasswordStdin() throws {
         XCTAssertEqual(try run(["verify", "a.pxenc"], passwords: [nil]), 1)
         XCTAssertEqual(errors, ["pxenc: No terminal to ask for the password. Use --password-stdin in scripts."])

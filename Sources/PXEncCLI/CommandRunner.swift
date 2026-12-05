@@ -30,7 +30,8 @@ public struct CommandRunner {
         self.terminal = terminal
         self.standardInput = standardInput
         self.baseDeriver = baseDeriver
-        self.currentDirectory = currentDirectory
+        // A base URL without a trailing slash would resolve "note.txt" next to the folder, not in it.
+        self.currentDirectory = URL(fileURLWithPath: currentDirectory.path, isDirectory: true)
         self.print = print
         self.printError = printError
     }

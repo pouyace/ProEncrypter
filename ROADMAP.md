@@ -525,4 +525,7 @@ architecture review in the log at the bottom.
   (visible in `ps`).
 - `build-app.sh` copies the tool to `Contents/Helpers/pxenc`, and CI runs it (`--version`) from
   the packaged app.
+- CI caught two slips: a protocol named `Pasteboard` clashed with a framework type in the test
+  target (now `PasteboardWriting`), and relative paths resolved next to the working folder
+  instead of in it when its URL lacked a trailing slash; the runner now normalises it, with a test.
 
