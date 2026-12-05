@@ -1,4 +1,7 @@
+import AVFoundation
+import CoreGraphics
 import EncryptionCore
+import PDFKit
 import XCTest
 @testable import ProEncrypterApp
 
@@ -105,6 +108,53 @@ final class FilePreviewTests: XCTestCase {
         guard case .unsupported = FilePreview.classify(Data([1, 2, 3]), fileExtension: "png") else {
             return XCTFail("Expected unsupported")
         }
+    }
+
+    func testPDFIsParsedFromMemoryEvenWithoutItsExtension() {
+        for fileExtension in ["pdf", ""] {
+            guard case .pdf(let document) = FilePreview.classify(Self.onePagePDF(), fileExtension: fileExtension) else {
+                return XCTFail("Expected a PDF for \"\(fileExtension)\"")
+            }
+            XCTAssertEqual(document.pageCount, 1)
+        }
+        guard case .unsupported = FilePreview.classify(Data([1, 2, 3]), fileExtension: "pdf") else {
+            return XCTFail("A damaged PDF is not shown")
+        }
+    }
+
+    func testAudioIsPlayableFromMemory() {
+        guard case .audio(let player) = FilePreview.classify(Self.silentWAV(seconds: 0.5), fileExtension: "wav") else {
+            return XCTFail("Expected audio")
+        }
+        XCTAssertEqual(player.duration, 0.5, accuracy: 0.05)
+        XCTAssertEqual(AudioPreview.clock(65.7), Duration.seconds(65).formatted(.time(pattern: .minuteSecond)))
+    }
+
+    private static func onePagePDF() -> Data {
+        let data = NSMutableData()
+        var box = CGRect(x: 0, y: 0, width: 200, height: 100)
+        let context = CGContext(consumer: CGDataConsumer(data: data)!, mediaBox: &box, nil)!
+        context.beginPDFPage(nil)
+        context.fill(CGRect(x: 10, y: 10, width: 50, height: 50))
+        context.endPDFPage()
+        context.closePDF()
+        return data as Data
+    }
+
+    /// 16-bit mono PCM at 8 kHz, all zeros.
+    private static func silentWAV(seconds: Double) -> Data {
+        let sampleRate: UInt32 = 8_000
+        let dataSize = UInt32(Double(sampleRate) * seconds) * 2
+        var wav = Data()
+        func append<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { wav.append(contentsOf: $0) } }
+        wav.append(contentsOf: Array("RIFF".utf8)); append(36 + dataSize)
+        wav.append(contentsOf: Array("WAVEfmt ".utf8)); append(UInt32(16))
+        append(UInt16(1)); append(UInt16(1))                  // PCM, mono
+        append(sampleRate); append(sampleRate * 2)            // byte rate
+        append(UInt16(2)); append(UInt16(16))                 // block align, bits per sample
+        wav.append(contentsOf: Array("data".utf8)); append(dataSize)
+        wav.append(Data(count: Int(dataSize)))
+        return wav
     }
 }
 

@@ -6,8 +6,8 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Pick the output folder per run from the action bar (today only in Settings)
 - [ ] Show the keyfile's name in the row badge tooltip once a file was opened with it (session only)
+- [ ] Preview videos from memory (an `AVAssetResourceLoader` serving decrypted bytes, no temp file)
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
 ## Done
@@ -55,6 +55,7 @@ architecture review in the log at the bottom.
 - [x] Keyfile in Change Password, Upgrade and text blocks; a file's keyfile requirement is preserved
 - [x] Opt-in "Remember where the keyfile is": a bookmark that follows moves; one click to use it again
 - [x] Add or remove a keyfile on existing files from the Change Password sheet (with or without a new password)
+- [x] Preview PDFs (PDFKit) and audio (play/pause, position) from memory, besides images and text
 
 ## Review log
 
@@ -470,4 +471,19 @@ architecture review in the log at the bottom.
   a file without one; remove needs a file with one). Combined with "Keep the current password" it
   changes only the keyfile, and the title and button say "Change Keyfile".
 - Padding survives both directions (tested), since the changer keeps `isPadded` from the source.
+
+### Iteration 32 — PDF and audio previews
+- `FilePreview.classify` gained `.pdf(PDFDocument)` and `.audio(AVAudioPlayer)`. Both are built
+  from the decrypted `Data`, so the "nothing is written to disk" promise of the preview holds.
+  A PDF is also recognised by its `%PDF-` signature, for files whose name was hidden.
+- The player is created during classification: data that does not play falls through to
+  "no preview" instead of showing a dead play button. The sheet stops it on close.
+- New views live in `Views/Components/MediaPreviews.swift`; `PreviewSheet` only switches on
+  the content kind. Times are joined, not interpolated, to keep bidi marks out of RTL text.
+- Backlog correction: "pick the output folder from the action bar" was already there
+  (`ActionBar` shows `OutputFolderRow`), so the item was dropped. For the same reason the
+  action bar did redraw on Settings changes through its `@EnvironmentObject`; the forwarding
+  added in iteration 30 still matters for views that only observe the view model.
+- Tests build a one-page PDF with Core Graphics and a silent WAV byte by byte, so no fixtures
+  are needed.
 

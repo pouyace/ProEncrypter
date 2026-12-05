@@ -1,11 +1,17 @@
 import AppKit
+import AVFoundation
 import EncryptionCore
+import PDFKit
 import UniformTypeIdentifiers
 
 /// A decrypted file prepared for display. Lives only in memory.
 struct FilePreview: Identifiable {
     enum Content {
         case image(NSImage)
+        /// Parsed from memory by PDFKit; never written out.
+        case pdf(PDFDocument)
+        /// Played from memory; the player is created here so unplayable data falls through.
+        case audio(AVAudioPlayer)
         case text(String)
         case unsupported(byteCount: Int)
     }
@@ -34,6 +40,13 @@ struct FilePreview: Identifiable {
         if type?.conforms(to: .image) == true, let image = NSImage(data: data) {
             return .image(image)
         }
+        if type?.conforms(to: .pdf) == true || data.starts(with: Self.pdfSignature),
+           let document = PDFDocument(data: data), document.pageCount > 0 {
+            return .pdf(document)
+        }
+        if type?.conforms(to: .audio) == true, let player = try? AVAudioPlayer(data: data) {
+            return .audio(player)
+        }
         // Unknown extensions (nil or a "dyn.*" type) get the benefit of the doubt: show UTF-8 as text.
         let looksLikeText = type.map {
             $0.isDynamic || $0.conforms(to: .text) || $0.conforms(to: .sourceCode) || $0.conforms(to: .json)
@@ -43,4 +56,7 @@ struct FilePreview: Identifiable {
         }
         return .unsupported(byteCount: data.count)
     }
+
+    /// "%PDF-": a PDF whose name was hidden or lost its extension is still recognised.
+    private static let pdfSignature = Data("%PDF-".utf8)
 }

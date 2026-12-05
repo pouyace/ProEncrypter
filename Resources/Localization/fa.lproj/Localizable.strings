@@ -199,3 +199,5 @@
 "Remove the keyfile" = "حذف فایل کلید";
 "Afterwards these files open only with the password and the keyfile." = "پس از این، این فایل‌ها فقط با رمز عبور و فایل کلید باز می‌شوند.";
 "Afterwards the password alone opens these files." = "پس از این، رمز عبور به‌تنهایی این فایل‌ها را باز می‌کند.";
+"Play" = "پخش";
+"Pause" = "مکث";

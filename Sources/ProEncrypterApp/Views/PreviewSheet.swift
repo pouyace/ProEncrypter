@@ -1,4 +1,6 @@
+import AVFoundation
 import EncryptionCore
+import PDFKit
 import SwiftUI
 
 /// Shows a decrypted file straight from memory.
@@ -41,6 +43,12 @@ struct PreviewSheet: View {
                 .resizable()
                 .scaledToFit()
                 .padding(16)
+
+        case .pdf(let document):
+            PDFPreview(document: document)
+
+        case .audio(let player):
+            AudioPreview(player: player, fileName: preview.fileName)
 
         case .text(let text):
             ScrollView {
