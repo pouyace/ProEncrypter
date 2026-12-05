@@ -6,8 +6,8 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Show the keyfile's name in the row badge tooltip once a file was opened with it (session only)
-- [ ] Preview videos from memory (an `AVAssetResourceLoader` serving decrypted bytes, no temp file)
+- [ ] Find in the text preview (⌘F) and copy-out of the preview, with a clipboard auto-clear
+- [ ] Command-line companion (`pxenc encrypt|decrypt|verify`) on top of EncryptionCore
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
 ## Done
@@ -56,6 +56,8 @@ architecture review in the log at the bottom.
 - [x] Opt-in "Remember where the keyfile is": a bookmark that follows moves; one click to use it again
 - [x] Add or remove a keyfile on existing files from the Change Password sheet (with or without a new password)
 - [x] Preview PDFs (PDFKit) and audio (play/pause, position) from memory, besides images and text
+- [x] Preview videos from memory: a resource loader answers AVFoundation's byte-range requests, no temp file
+- [x] The keyfile badge names the keyfile that opened the file this session; forgotten by auto-clear
 
 ## Review log
 
@@ -486,4 +488,20 @@ architecture review in the log at the bottom.
   added in iteration 30 still matters for views that only observe the view model.
 - Tests build a one-page PDF with Core Graphics and a silent WAV byte by byte, so no fixtures
   are needed.
+
+### Iteration 33 — video preview, keyfile names on rows
+- `InMemoryVideo` gives AVFoundation a `pxenc-memory:` URL it cannot open itself, so every
+  read goes through `AVAssetResourceLoaderDelegate`: content type and length first, then byte
+  ranges answered from the decrypted `Data` in 1 MB slices. The range arithmetic is two pure
+  static functions with their own tests; the delegate only wires them to the request objects.
+- Whether a movie really plays is only known asynchronously (`asset.load(.isPlayable)`), so
+  `VideoPreview` shows a spinner, then the player or an explanation — classification stays
+  synchronous and only checks the type.
+- Rows remember, in memory only, the *name* of the keyfile that opened them (verify, preview,
+  successful upgrade or password change). Manual keyfile switching keeps the names, since that
+  is when they help tell keyfiles apart; the idle/lock auto-clear wipes them with the password.
+- `PreviewModel` reports success through `onPreviewed`, like `ChangePasswordModel`'s
+  `onPasswordChanged`; the composition root connects both to `EncryptionViewModel.noteOpened`,
+  so the three models still do not know each other.
+- The old "binary .mov is unsupported" test assumed movies had no preview; it now uses a zip.
 

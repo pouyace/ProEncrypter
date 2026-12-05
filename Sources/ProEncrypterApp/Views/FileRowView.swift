@@ -29,6 +29,13 @@ struct FileRowView: View {
 
     @State private var isHovering = false
 
+    /// Names the keyfile once one has opened this file, so several keyfiles stay tellable apart.
+    private var keyfileHelp: String {
+        let needs = String(localized: "Needs a keyfile as well as the password")
+        guard let name = item.openingKeyfileName else { return needs }
+        return needs + " — " + String(localized: "opens with") + " " + name
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             FileIconView(category: item.category)
@@ -50,7 +57,7 @@ struct FileRowView: View {
                         Image(systemName: "key.horizontal.fill")
                             .font(.caption2)
                             .foregroundStyle(.purple)
-                            .help("Needs a keyfile as well as the password")
+                            .help(keyfileHelp)
                     }
                     if let level = item.securityLevel {
                         SecurityBadge(level: level, preferredLevel: preferredLevel)

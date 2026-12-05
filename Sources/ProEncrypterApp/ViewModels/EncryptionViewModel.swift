@@ -221,11 +221,12 @@ final class EncryptionViewModel: ObservableObject {
 
     // MARK: - Password auto-clear
 
-    /// Wipes both password fields.
+    /// Wipes both password fields, the keyfile, and which keyfile opened which file.
     func clearPassword() {
         password = ""
         confirmation = ""
         keyfile = nil
+        for index in items.indices { items[index].openingKeyfileName = nil }
     }
 
     // MARK: - Keyfile
@@ -265,6 +266,15 @@ final class EncryptionViewModel: ObservableObject {
             return
         }
         useKeyfile(at: url)
+    }
+
+    /// Records that the current keyfile just opened `url` (shown in the row's keyfile badge).
+    /// Switching keyfiles by hand keeps these names; that is when telling them apart helps.
+    func noteOpened(_ url: URL) {
+        guard let name = keyfile?.name else { return }
+        for index in items.indices where items[index].url == url && items[index].requiresKeyfile {
+            items[index].openingKeyfileName = name
+        }
     }
 
     func clearKeyfile() {
@@ -375,6 +385,7 @@ final class EncryptionViewModel: ObservableObject {
                 }
                 summary.record(outcome, as: \.upgraded)
                 refreshInspection(for: item.url)
+                if outcome == .succeeded { noteOpened(item.url) }
             }
             summary.duration = clock.now - startedAt
             notifier.batchDidFinish(summary)
@@ -416,6 +427,7 @@ final class EncryptionViewModel: ObservableObject {
             }
             if let info {
                 verification = VerificationReport(fileName: item.name, contents: info)
+                noteOpened(item.url)
             }
         }
         runTask = task

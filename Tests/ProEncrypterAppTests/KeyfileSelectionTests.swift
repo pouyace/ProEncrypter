@@ -79,6 +79,23 @@ final class KeyfileSelectionTests: XCTestCase {
         XCTAssertNil(viewModel.keyfile, "Locking or idling forgets the keyfile too")
     }
 
+    func testRowsNameTheKeyfileThatOpenedThemUntilAutoClear() async throws {
+        let url = workspace.appendingPathComponent("travel.key")
+        viewModel.createKeyfile(at: url)
+        viewModel.add([locked])
+        viewModel.password = "pw"
+        XCTAssertNil(viewModel.items[0].openingKeyfileName)
+
+        await viewModel.verify(viewModel.items[0])?.value
+
+        XCTAssertEqual(viewModel.items[0].openingKeyfileName, "travel.key")
+        XCTAssertTrue(viewModel.items[0].accessibilitySummary.contains("opens with travel.key"))
+        viewModel.clearKeyfile()
+        XCTAssertEqual(viewModel.items[0].openingKeyfileName, "travel.key", "Switching keyfiles keeps the hint")
+        viewModel.clearPassword()
+        XCTAssertNil(viewModel.items[0].openingKeyfileName, "Auto-clear forgets it")
+    }
+
     func testFilesNeedingAKeyfileAreFlagged() throws {
         viewModel.add([locked])
         XCTAssertTrue(viewModel.items[0].requiresKeyfile)

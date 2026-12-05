@@ -19,7 +19,7 @@ password to get the original back.
 - Password strength meter, confirmation field, Caps Lock warning and one-click strong password generator
 - Settings window (⌘,) with three security levels (PBKDF2 600k / 1.5M / 4M iterations)
 - Per-file progress, cancel at any time, reveal results in Finder
-- Preview encrypted photos, PDFs, audio and text right in the app — decrypted in memory only, never saved
+- Preview encrypted photos, PDFs, audio, videos and text right in the app — decrypted in memory only, never saved
 - Optional keyfile as a second factor: choose any file or create a random one; files then need both.
   It also applies to text blocks and upgrades; Change Password can add a keyfile to existing files or remove it
 - Optional: remember where the keyfile is (only its location, which follows the file if you move it)

@@ -50,6 +50,9 @@ struct PreviewSheet: View {
         case .audio(let player):
             AudioPreview(player: player, fileName: preview.fileName)
 
+        case .video(let video):
+            VideoPreview(video: video)
+
         case .text(let text):
             ScrollView {
                 Text(text)

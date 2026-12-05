@@ -41,6 +41,9 @@ struct FileItem: Identifiable, Equatable {
     var securityLevel: SecurityLevel?
     /// Opening it needs a keyfile besides the password.
     var requiresKeyfile = false
+    /// The keyfile that opened it in this session (verify, preview, password change).
+    /// Only the name, only in memory, and forgotten by the password auto-clear.
+    var openingKeyfileName: String?
 
     var name: String { url.lastPathComponent }
 
@@ -63,6 +66,7 @@ struct FileItem: Identifiable, Equatable {
         hasRememberedPassword = isEncrypted && inspection.hasRememberedPassword
         securityLevel = isEncrypted ? inspection.securityLevel : nil
         requiresKeyfile = isEncrypted && inspection.requiresKeyfile
+        if !requiresKeyfile { openingKeyfileName = nil }
     }
 }
 

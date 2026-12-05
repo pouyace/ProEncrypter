@@ -201,3 +201,6 @@
 "Afterwards the password alone opens these files." = "پس از این، رمز عبور به‌تنهایی این فایل‌ها را باز می‌کند.";
 "Play" = "پخش";
 "Pause" = "مکث";
+"opens with" = "باز می‌شود با";
+"This video format cannot be played here" = "این قالب ویدیو اینجا پخش نمی‌شود";
+"It decrypted successfully — the password is correct. Decrypt the file to open it in another app." = "رمزگشایی موفق بود — رمز عبور درست است. برای باز کردن آن در برنامهٔ دیگر، فایل را رمزگشایی کنید.";

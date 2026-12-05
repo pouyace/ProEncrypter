@@ -1,4 +1,5 @@
 import AVFoundation
+import AVKit
 import EncryptionCore
 import PDFKit
 import SwiftUI
@@ -77,6 +78,48 @@ struct AudioPreview: View {
     /// "1:05", in the interface locale's digits.
     static func clock(_ seconds: TimeInterval) -> String {
         Duration.seconds(max(0, seconds.rounded(.down))).formatted(.time(pattern: .minuteSecond))
+    }
+}
+
+/// A video played from memory. Formats AVFoundation cannot play get a message instead.
+struct VideoPreview: View {
+    let video: InMemoryVideo
+    @State private var player: AVPlayer?
+    @State private var isUnplayable = false
+
+    var body: some View {
+        Group {
+            if let player {
+                VideoPlayer(player: player)
+            } else if isUnplayable {
+                VStack(spacing: 10) {
+                    Image(systemName: "film")
+                        .font(.system(size: 42, weight: .light))
+                        .foregroundStyle(.secondary)
+                    Text("This video format cannot be played here")
+                        .font(.headline)
+                    Text("It decrypted successfully — the password is correct. Decrypt the file to open it in another app.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 360)
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        .task {
+            let isPlayable = (try? await video.asset.load(.isPlayable)) ?? false
+            if isPlayable {
+                player = AVPlayer(playerItem: AVPlayerItem(asset: video.asset))
+            } else {
+                isUnplayable = true
+            }
+        }
+        .onDisappear {
+            player?.pause()
+            player = nil
+        }
     }
 }
 

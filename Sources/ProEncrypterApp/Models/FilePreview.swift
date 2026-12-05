@@ -12,6 +12,8 @@ struct FilePreview: Identifiable {
         case pdf(PDFDocument)
         /// Played from memory; the player is created here so unplayable data falls through.
         case audio(AVAudioPlayer)
+        /// Streamed to AVFoundation from memory by a resource loader.
+        case video(InMemoryVideo)
         case text(String)
         case unsupported(byteCount: Int)
     }
@@ -46,6 +48,9 @@ struct FilePreview: Identifiable {
         }
         if type?.conforms(to: .audio) == true, let player = try? AVAudioPlayer(data: data) {
             return .audio(player)
+        }
+        if let video = InMemoryVideo(data: data, fileExtension: fileExtension) {
+            return .video(video)
         }
         // Unknown extensions (nil or a "dyn.*" type) get the benefit of the doubt: show UTF-8 as text.
         let looksLikeText = type.map {

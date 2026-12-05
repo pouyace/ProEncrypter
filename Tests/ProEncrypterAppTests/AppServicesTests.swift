@@ -98,7 +98,7 @@ final class FilePreviewTests: XCTestCase {
 
     func testBinaryDataIsUnsupported() {
         let binary = Data([0xFF, 0xFE, 0x00, 0xD8, 0x00])
-        guard case .unsupported(let count) = FilePreview.classify(binary, fileExtension: "mov") else {
+        guard case .unsupported(let count) = FilePreview.classify(binary, fileExtension: "zip") else {
             return XCTFail("Expected unsupported")
         }
         XCTAssertEqual(count, 5)
@@ -128,6 +128,25 @@ final class FilePreviewTests: XCTestCase {
         }
         XCTAssertEqual(player.duration, 0.5, accuracy: 0.05)
         XCTAssertEqual(AudioPreview.clock(65.7), Duration.seconds(65).formatted(.time(pattern: .minuteSecond)))
+    }
+
+    func testMoviesGetAnInMemoryPlayerAsset() throws {
+        guard case .video(let video) = FilePreview.classify(Data(count: 64), fileExtension: "MP4") else {
+            return XCTFail("Expected video")
+        }
+        XCTAssertEqual(video.asset.url.scheme, InMemoryVideo.scheme, "Never a file URL")
+        XCTAssertNil(InMemoryVideo(data: Data(), fileExtension: "txt"))
+    }
+
+    func testVideoByteRangesAreClampedAndSliced() {
+        XCTAssertEqual(InMemoryVideo.byteRange(offset: 0, length: 2, toEnd: false, total: 10), 0..<2)
+        XCTAssertEqual(InMemoryVideo.byteRange(offset: 8, length: 5, toEnd: false, total: 10), 8..<10)
+        XCTAssertEqual(InMemoryVideo.byteRange(offset: 3, length: 1, toEnd: true, total: 10), 3..<10)
+        XCTAssertEqual(InMemoryVideo.byteRange(offset: 10, length: 1, toEnd: false, total: 10), 10..<10)
+        XCTAssertNil(InMemoryVideo.byteRange(offset: 11, length: 1, toEnd: false, total: 10))
+        XCTAssertNil(InMemoryVideo.byteRange(offset: -1, length: 1, toEnd: false, total: 10))
+        XCTAssertEqual(InMemoryVideo.slices(of: 2..<9, size: 3), [2..<5, 5..<8, 8..<9])
+        XCTAssertEqual(InMemoryVideo.slices(of: 4..<4, size: 3), [])
     }
 
     private static func onePagePDF() -> Data {

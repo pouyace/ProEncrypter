@@ -17,6 +17,9 @@ extension FileItem {
         }
         if requiresKeyfile {
             parts.append(String(localized: "needs a keyfile"))
+            if let keyfileName = openingKeyfileName {
+                parts.append(String(localized: "opens with") + " " + keyfileName)
+            }
         }
         parts.append(status.accessibilityDescription)
         return parts.joined(separator: String(localized: "list.separator", defaultValue: ", "))

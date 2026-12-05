@@ -10,6 +10,9 @@ final class PreviewModel: ObservableObject {
     @Published private(set) var loadingItemID: FileItem.ID?
     @Published var errorMessage: String?
 
+    /// Called after a file was decrypted for preview, so the queue can note what opened it.
+    var onPreviewed: (@MainActor (URL) -> Void)?
+
     private let previewer: FilePreviewing
 
     init(previewer: FilePreviewing = FilePreviewService()) {
@@ -32,6 +35,7 @@ final class PreviewModel: ObservableObject {
             defer { loadingItemID = nil }
             do {
                 preview = FilePreview(try await previewer.preview(item.url, password: password, keyfile: keyfile))
+                onPreviewed?(item.url)
             } catch {
                 errorMessage = error.localizedDescription
             }

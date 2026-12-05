@@ -23,7 +23,9 @@ struct ProEncrypterApp: App {
             passwordChanger: passwordChanger
         )
         _viewModel = StateObject(wrappedValue: viewModel)
-        _previewModel = StateObject(wrappedValue: PreviewModel(previewer: FilePreviewService(passwords: passwords)))
+        let previewModel = PreviewModel(previewer: FilePreviewService(passwords: passwords))
+        previewModel.onPreviewed = { [weak viewModel] url in viewModel?.noteOpened(url) }
+        _previewModel = StateObject(wrappedValue: previewModel)
 
         let changePasswordModel = ChangePasswordModel(
             changer: passwordChanger,
@@ -31,6 +33,7 @@ struct ProEncrypterApp: App {
         )
         changePasswordModel.onPasswordChanged = { [weak viewModel] url in
             viewModel?.refreshInspection(for: url)
+            viewModel?.noteOpened(url)
         }
         _changePasswordModel = StateObject(wrappedValue: changePasswordModel)
         _textModel = StateObject(wrappedValue: TextEncryptionModel(
