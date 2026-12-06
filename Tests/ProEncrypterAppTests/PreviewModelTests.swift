@@ -50,4 +50,64 @@ final class PreviewModelTests: XCTestCase {
         XCTAssertEqual(model.loadingItemID, encrypted.id)
         XCTAssertNil(model.show(encrypted, password: "pw"), "A second request while loading is ignored")
     }
+
+    // MARK: - Archives
+
+    private func showArchive() async {
+        previewer.content = .archive(name: "Trip", entries: [
+            ArchiveEntry(path: "a.jpg", byteCount: 3),
+            ArchiveEntry(path: "docs/b.txt", byteCount: 5),
+        ])
+        await model.show(encrypted, password: "pw")?.value
+    }
+
+    func testArchivePreviewListsEntries() async {
+        await showArchive()
+
+        XCTAssertEqual(model.preview?.fileName, "Trip")
+        guard case .archive(let entries) = model.preview?.content else {
+            return XCTFail("Expected an archive listing")
+        }
+        XCTAssertEqual(entries.map(\.path), ["a.jpg", "docs/b.txt"])
+        XCTAssertTrue(model.canExtract)
+    }
+
+    func testExtractRestoresChosenEntriesWithTheSamePassword() async {
+        await showArchive()
+        let folder = URL(fileURLWithPath: "/tmp/out", isDirectory: true)
+
+        await model.extract(["docs"], into: folder)?.value
+
+        XCTAssertEqual(previewer.extractions.map(\.selection), [["docs"]])
+        XCTAssertEqual(previewer.extractions.map(\.password), ["pw"])
+        XCTAssertEqual(model.extractedFolder, folder.appendingPathComponent("secret"))
+        XCTAssertFalse(model.isExtracting)
+    }
+
+    func testExtractNeedsASelectionAndAnArchive() async {
+        XCTAssertNil(model.extract(["a.jpg"], into: URL(fileURLWithPath: "/tmp")), "Nothing shown yet")
+        await model.show(encrypted, password: "pw")?.value
+        XCTAssertFalse(model.canExtract, "A single file is not an archive")
+        await showArchive()
+        XCTAssertNil(model.extract([], into: URL(fileURLWithPath: "/tmp")), "Empty selection")
+    }
+
+    func testFailedExtractShowsError() async {
+        await showArchive()
+        previewer.error = EncryptionError.noMatchingEntries
+
+        await model.extract(["x"], into: URL(fileURLWithPath: "/tmp"))?.value
+
+        XCTAssertEqual(model.errorMessage, EncryptionError.noMatchingEntries.localizedDescription)
+        XCTAssertNil(model.extractedFolder)
+    }
+
+    func testDismissForgetsTheArchive() async {
+        await showArchive()
+
+        model.dismiss()
+
+        XCTAssertNil(model.preview)
+        XCTAssertFalse(model.canExtract, "The password is not kept once the sheet closes")
+    }
 }

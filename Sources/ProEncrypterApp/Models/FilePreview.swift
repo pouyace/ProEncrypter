@@ -14,6 +14,8 @@ struct FilePreview: Identifiable {
         case audio(AVAudioPlayer)
         /// Streamed to AVFoundation from memory by a resource loader.
         case video(InMemoryVideo)
+        /// The files inside an archive; chosen ones can be restored from the sheet.
+        case archive([ArchiveEntry])
         case text(String)
         case unsupported(byteCount: Int)
     }
@@ -29,6 +31,20 @@ struct FilePreview: Identifiable {
 
     init(_ decrypted: DecryptedContent) {
         self.init(fileName: decrypted.fileName, data: decrypted.data)
+    }
+
+    init(_ content: PreviewContent) {
+        switch content {
+        case .file(let decrypted):
+            self.init(decrypted)
+        case .archive(let name, let entries):
+            self.init(fileName: name, content: .archive(entries))
+        }
+    }
+
+    private init(fileName: String, content: Content) {
+        self.fileName = fileName
+        self.content = content
     }
 
     /// Picks the richest representation the data supports.

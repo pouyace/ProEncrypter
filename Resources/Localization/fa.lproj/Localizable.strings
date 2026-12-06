@@ -206,3 +206,6 @@
 "It decrypted successfully — the password is correct. Decrypt the file to open it in another app." = "رمزگشایی موفق بود — رمز عبور درست است. برای باز کردن آن در برنامهٔ دیگر، فایل را رمزگشایی کنید.";
 "This encrypted file is a single file, not an archive." = "این فایل رمزگذاری‌شده یک فایل تکی است، نه بایگانی.";
 "None of the chosen files or folders is in this archive." = "هیچ‌کدام از فایل‌ها یا پوشه‌های انتخاب‌شده در این بایگانی نیست.";
+"Select All" = "انتخاب همه";
+"Decrypt Selected…" = "رمزگشایی موارد انتخاب‌شده…";
+"Decrypt Here" = "رمزگشایی در اینجا";

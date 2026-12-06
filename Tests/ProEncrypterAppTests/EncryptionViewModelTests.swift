@@ -232,6 +232,14 @@ final class FakePreviewer: FilePreviewing, @unchecked Sendable {
     private let lock = NSLock()
     private var _requests: [URL] = []
     private var _error: Error?
+    private var _extractions: [(url: URL, selection: Set<String>, password: String)] = []
+    /// What `preview` returns; a small text file unless a test sets an archive.
+    var content: PreviewContent = .file(DecryptedContent(fileName: "notes.txt", data: Data("hello".utf8)))
+
+    var extractions: [(url: URL, selection: Set<String>, password: String)] {
+        lock.lock(); defer { lock.unlock() }
+        return _extractions
+    }
 
     var requests: [URL] {
         lock.lock(); defer { lock.unlock() }
@@ -243,14 +251,24 @@ final class FakePreviewer: FilePreviewing, @unchecked Sendable {
         set { lock.lock(); defer { lock.unlock() }; _error = newValue }
     }
 
-    func preview(_ url: URL, password: String, keyfile: Keyfile?) async throws -> DecryptedContent {
+    func preview(_ url: URL, password: String, keyfile: Keyfile?) async throws -> PreviewContent {
         let error: Error? = {
             lock.lock(); defer { lock.unlock() }
             _requests.append(url)
             return _error
         }()
         if let error { throw error }
-        return DecryptedContent(fileName: "notes.txt", data: Data("hello".utf8))
+        return content
+    }
+
+    func extract(_ url: URL, selection: Set<String>, into directory: URL, password: String, keyfile: Keyfile?) async throws -> URL {
+        let error: Error? = {
+            lock.lock(); defer { lock.unlock() }
+            _extractions.append((url, selection, password))
+            return _error
+        }()
+        if let error { throw error }
+        return directory.appendingPathComponent("secret")
     }
 }
 

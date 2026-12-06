@@ -56,7 +56,7 @@ struct ContentView: View {
         }
         .background(ListKeyMonitor { handleListKey($0, fromSheet: $1) })
         .sheet(item: $previewModel.preview) { preview in
-            PreviewSheet(preview: preview)
+            PreviewSheet(preview: preview, model: previewModel)
         }
         .alert(
             viewModel.verification?.title ?? "",

@@ -61,12 +61,13 @@ struct ProEncrypterApp: App {
                     }
                     appDelegate.startActivityMonitor(
                         onTick: { [viewModel] in viewModel.clearPasswordIfIdle() },
-                        onLock: { [viewModel, changePasswordModel, textModel] in
+                        onLock: { [viewModel, changePasswordModel, textModel, previewModel] in
                             // Every password field follows the same auto-clear choice; the text
-                            // sheet also forgets the message it shows.
+                            // sheet and the preview also stop showing decrypted content.
                             guard viewModel.systemDidLock() else { return }
                             changePasswordModel.dismiss()
                             textModel.dismiss()
+                            previewModel.dismiss()
                         }
                     )
                 }

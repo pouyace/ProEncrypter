@@ -135,6 +135,25 @@ final class BundleTests: XCTestCase {
         }
     }
 
+    func testPreviewOfAnArchiveListsItsEntriesAndAFileGivesItsBytes() throws {
+        let encrypted = try makeTripArchive()
+        let before = try FileManager.default.contentsOfDirectory(atPath: workspace.path).sorted()
+
+        guard case .archive(let name, let entries) = try FileDecryptor().openForPreview(fileAt: encrypted, password: password) else {
+            return XCTFail("Expected an archive listing")
+        }
+        XCTAssertFalse(name.hasSuffix(".pxbundle"), name)
+        XCTAssertEqual(entries.map(\.path), ["Day 1/beach.txt", "Day 1/sun.txt", "route.txt"])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: workspace.path).sorted(), before, "Nothing written")
+
+        let plain = try encryptor.encrypt(fileAt: try makeFile("lone.txt", bytes: 3), into: workspace, password: password)
+        guard case .file(let content) = try FileDecryptor().openForPreview(fileAt: plain, password: password) else {
+            return XCTFail("Expected file content")
+        }
+        XCTAssertEqual(content.fileName, "lone.txt")
+        XCTAssertEqual(content.data.count, 3)
+    }
+
     func testSelectionMatchesWholePathComponents() {
         let entry = ArchiveEntry(path: "Day 1/Morning/beach.txt", byteCount: 1)
         XCTAssertTrue(entry.isSelected(by: ["Day 1"]))

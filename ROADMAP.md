@@ -6,11 +6,13 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] App: preview an archive as its file list, with "Decrypt Selected…" for chosen entries
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
+- [ ] App: preview a single file inside an archive (image/text/PDF) without restoring it
+- [ ] CLI: `pxenc decrypt --stdout` to stream one file's plaintext to a pipe
 
 ## Done
 
+- [x] App: preview an archive as its file list, with "Decrypt Selected…" for chosen entries
 - [x] v1 engine: AES-256-GCM, PBKDF2, chunked streaming, metadata, tamper detection
 - [x] SwiftUI UI: drop zone, file queue, password panel, strength meter, progress, cancel
 - [x] CI on macOS runners (build, test, package `.app`)
@@ -575,3 +577,16 @@ architecture review in the log at the bottom.
 - `pxenc list` aligns sizes so paths line up; `--only` is repeatable, trims slashes and is
   offered by the zsh completion (also generated, so it appeared there without extra work).
 
+### Iteration 38 — browse archives in the preview sheet
+- `FileDecryptor.openForPreview` returns a `PreviewContent`: the in-memory bytes for a single
+  file, or the entry list for an archive (read through `BundleLister`, nothing written). It
+  shares one `readIntoMemory` helper with `decryptInMemory`, so the size limit lives in one place.
+- `FilePreviewing` gained `extract(_:selection:into:…)`; both calls go through one private
+  `withPassword` helper that tries the typed and then the saved password off the main actor,
+  instead of two copies of that dance.
+- `PreviewModel` keeps the archive's URL, password and keyfile only while its sheet is shown:
+  `preview = nil` (closing, or `dismiss()`) forgets them, and a new preview replaces them first.
+- Review fix: the preview sheet stayed open after the Mac locked even with auto-clear on; the
+  lock handler now calls `previewModel.dismiss()` like the other sheets.
+- `ArchivePreview` is a plain `List` with selection (⌘-click, ⌘A, "Select All"), an
+  `NSOpenPanel` for the destination and "Show in Finder" once done.

@@ -6,6 +6,7 @@ import SwiftUI
 /// Shows a decrypted file straight from memory.
 struct PreviewSheet: View {
     let preview: FilePreview
+    @ObservedObject var model: PreviewModel
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -49,6 +50,9 @@ struct PreviewSheet: View {
 
         case .audio(let player):
             AudioPreview(player: player, fileName: preview.fileName)
+
+        case .archive(let entries):
+            ArchivePreview(entries: entries, model: model)
 
         case .video(let video):
             VideoPreview(video: video)

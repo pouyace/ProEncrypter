@@ -22,6 +22,13 @@ public struct DecryptedContent: Sendable {
     }
 }
 
+/// What a preview shows: a single file's bytes, or an archive's list of files.
+public enum PreviewContent: Sendable {
+    case file(DecryptedContent)
+    /// `name` is the folder the archive restores to; listing has no size limit.
+    case archive(name: String, entries: [ArchiveEntry])
+}
+
 /// Restores (or just verifies) the original file from a `.pxenc` container.
 public struct FileDecryptor: Sendable {
     /// Largest file `decryptInMemory` will load.
@@ -100,6 +107,26 @@ public struct FileDecryptor: Sendable {
         return lister.entries
     }
 
+    /// Opens `source` once for a preview: an archive is listed (any size), a single file is
+    /// decrypted into memory within `maximumByteCount`. Nothing is written to disk either way.
+    public func openForPreview(
+        fileAt source: URL,
+        password: String,
+        maximumByteCount: UInt64 = defaultPreviewLimit
+    ) throws -> PreviewContent {
+        let container = try OpenedContainer(source: source, password: password, keyDeriver: keyDeriver)
+        defer { container.close() }
+        let fileName = try container.metadata.sanitizedFileName()
+        guard BundleArchive.isBundleName(fileName) else {
+            return .file(try Self.readIntoMemory(container, maximumByteCount: maximumByteCount))
+        }
+        let lister = BundleLister()
+        let parser = BundleParser(sink: lister)
+        try container.streamPlaintext(progress: nil) { try parser.consume($0) }
+        try parser.finish()
+        return .archive(name: (fileName as NSString).deletingPathExtension, entries: lister.entries)
+    }
+
     /// Decrypts `source` into memory for previewing; nothing is written to disk.
     /// The size limit is checked against the authenticated metadata *before* any data is read.
     public func decryptInMemory(
@@ -109,7 +136,11 @@ public struct FileDecryptor: Sendable {
     ) throws -> DecryptedContent {
         let container = try OpenedContainer(source: source, password: password, keyDeriver: keyDeriver)
         defer { container.close() }
+        return try Self.readIntoMemory(container, maximumByteCount: maximumByteCount)
+    }
 
+    /// The size limit is checked against the authenticated metadata before any data is read.
+    private static func readIntoMemory(_ container: OpenedContainer, maximumByteCount: UInt64) throws -> DecryptedContent {
         let byteCount = container.metadata.originalByteCount
         guard byteCount <= maximumByteCount else {
             throw EncryptionError.tooLargeForPreview(limit: maximumByteCount)
