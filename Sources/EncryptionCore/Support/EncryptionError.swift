@@ -20,6 +20,8 @@ public enum EncryptionError: LocalizedError, Equatable, Sendable {
     case notAnArchive
     /// None of the chosen paths exists in the archive.
     case noMatchingEntries
+    /// Only one file can be streamed out of an archive at a time, and none was named.
+    case archiveEntryRequired
 
     /// Messages are looked up in the host app's `Localizable.strings` (English is the key).
     public var errorDescription: String? {
@@ -46,6 +48,8 @@ public enum EncryptionError: LocalizedError, Equatable, Sendable {
             return String(localized: "This encrypted file is a single file, not an archive.")
         case .noMatchingEntries:
             return String(localized: "None of the chosen files or folders is in this archive.")
+        case .archiveEntryRequired:
+            return String(localized: "This encrypted file is an archive. Choose one file inside it.")
         case .noEncryptedText:
             return String(localized: "No complete encrypted text block was found. Paste everything from BEGIN to END.")
         case .tooLargeForPreview(let limit):

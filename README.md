@@ -20,7 +20,7 @@ password to get the original back.
 - Settings window (⌘,) with three security levels (PBKDF2 600k / 1.5M / 4M iterations)
 - Per-file progress, cancel at any time, reveal results in Finder
 - Preview encrypted photos, PDFs, audio, videos and text right in the app — decrypted in memory only, never saved
-- Preview an encrypted archive as its file list and restore only the files or folders you pick ("Decrypt Selected…")
+- Preview an encrypted archive as its file list, open any file in it from memory (double-click), and restore only the files or folders you pick ("Decrypt Selected…")
 - Optional keyfile as a second factor: choose any file or create a random one; files then need both.
   It also applies to text blocks and upgrades; Change Password can add a keyfile to existing files or remove it
 - Optional: remember where the keyfile is (only its location, which follows the file if you move it)
@@ -113,9 +113,15 @@ pxenc decrypt Trip.pxbundle.pxenc --only "Day 1" --only route.txt
 printf '%s\n' "$PASSWORD" | pxenc decrypt holiday.jpg.pxenc -o ~/Desktop --password-stdin
 ```
 
+```bash
+pxenc decrypt Trip.pxbundle.pxenc --stdout --only route.txt | less
+```
+
 Passwords are asked at the terminal without echo (twice when encrypting); `--keyfile` adds a
 keyfile. Folders go into one archive with `--archive`, which decrypts back into a folder with its
-subfolders. For tab completion in zsh, add `eval "$(pxenc completion zsh)"` to `~/.zshrc`. In a
+subfolders. `--stdout` sends one decrypted file (for an archive, the one named with `--only`)
+to a pipe; each chunk is checked before it is written, and a damaged file still ends with exit
+status 1. For tab completion in zsh, add `eval "$(pxenc completion zsh)"` to `~/.zshrc`. In a
 terminal, a progress line shows how far each file is. `pxenc --help` lists every option. It exits with 1 if any file failed and 2 for a usage
 error. Or run it from the checkout with `swift run pxenc --help`.
 

@@ -102,12 +102,35 @@ final class PreviewModelTests: XCTestCase {
         XCTAssertNil(model.extractedFolder)
     }
 
+    func testOneEntryIsShownInPlaceOfTheListUntilBack() async {
+        await showArchive()
+
+        await model.previewEntry("docs/b.txt")?.value
+
+        XCTAssertEqual(model.entryPreview?.fileName, "b.txt")
+        guard case .text(let text) = model.entryPreview?.content else { return XCTFail("Expected text") }
+        XCTAssertEqual(text, "inside")
+        XCTAssertNil(model.loadingEntryPath)
+        XCTAssertNotNil(model.preview, "The archive stays open behind it")
+
+        model.closeEntryPreview()
+        XCTAssertNil(model.entryPreview)
+    }
+
+    func testEntryPreviewNeedsAnOpenArchive() async {
+        XCTAssertNil(model.previewEntry("a.jpg"))
+        await model.show(encrypted, password: "pw")?.value
+        XCTAssertNil(model.previewEntry("a.jpg"), "A single file has no entries")
+    }
+
     func testDismissForgetsTheArchive() async {
         await showArchive()
+        await model.previewEntry("a.jpg")?.value
 
         model.dismiss()
 
         XCTAssertNil(model.preview)
         XCTAssertFalse(model.canExtract, "The password is not kept once the sheet closes")
+        XCTAssertNil(model.entryPreview)
     }
 }

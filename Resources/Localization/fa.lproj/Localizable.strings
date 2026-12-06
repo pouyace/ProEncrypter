@@ -209,3 +209,5 @@
 "Select All" = "انتخاب همه";
 "Decrypt Selected…" = "رمزگشایی موارد انتخاب‌شده…";
 "Decrypt Here" = "رمزگشایی در اینجا";
+"Back" = "بازگشت";
+"This encrypted file is an archive. Choose one file inside it." = "این فایل رمزگذاری‌شده یک بایگانی است. یک فایل داخل آن را انتخاب کنید.";

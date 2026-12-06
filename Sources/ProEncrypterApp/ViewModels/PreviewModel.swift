@@ -13,6 +13,10 @@ final class PreviewModel: ObservableObject {
     @Published private(set) var isExtracting = false
     /// Where the last "Decrypt Selected" put its files, to offer "Show in Finder".
     @Published private(set) var extractedFolder: URL?
+    /// One file of the archive on screen, shown in place of the listing until "Back".
+    @Published private(set) var entryPreview: FilePreview?
+    /// Archive entry being decrypted for preview (drives a spinner).
+    @Published private(set) var loadingEntryPath: String?
     /// Item being decrypted for preview (drives a spinner on its row).
     @Published private(set) var loadingItemID: FileItem.ID?
     @Published var errorMessage: String?
@@ -55,6 +59,30 @@ final class PreviewModel: ObservableObject {
     }
 
     var canExtract: Bool { archiveSource != nil && !isExtracting }
+    var canPreviewEntry: Bool { canExtract && loadingEntryPath == nil }
+
+    /// Decrypts one file of the archive on screen into memory and shows it instead of the list.
+    @discardableResult
+    func previewEntry(_ path: String) -> Task<Void, Never>? {
+        guard let source = archiveSource, canPreviewEntry else { return nil }
+        loadingEntryPath = path
+        return Task {
+            defer { loadingEntryPath = nil }
+            do {
+                let content = try await previewer.previewEntry(path, of: source.url, password: source.password, keyfile: source.keyfile)
+                // The sheet may have closed (or locked) while this was decrypting.
+                guard archiveSource?.url == source.url else { return }
+                entryPreview = FilePreview(content)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    /// Back from one file to the archive's list.
+    func closeEntryPreview() {
+        entryPreview = nil
+    }
 
     /// Restores the chosen entries (or folders) of the archive on screen into `directory`.
     @discardableResult
@@ -82,5 +110,6 @@ final class PreviewModel: ObservableObject {
     private func forgetArchive() {
         archiveSource = nil
         extractedFolder = nil
+        entryPreview = nil
     }
 }

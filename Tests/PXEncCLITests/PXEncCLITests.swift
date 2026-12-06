@@ -49,7 +49,11 @@ final class ArgumentParserTests: XCTestCase {
             (["encrypt", "a", "--hide-name=yes"], "--hide-name does not take a value."),
             (["encrypt", "a", "--level", "extreme"], "Unknown level 'extreme'. Use standard, high or maximum."),
             (["encrypt", "a", "--archive", "a/b"], "--archive needs a plain name, like 'Photos'."),
-            (["decrypt", "a.pxenc", "--archive", "x"], "--archive cannot be used with decrypt.")
+            (["decrypt", "a.pxenc", "--archive", "x"], "--archive cannot be used with decrypt."),
+            (["decrypt", "a.pxenc", "b.pxenc", "--stdout"], "--stdout takes exactly one file."),
+            (["decrypt", "a.pxenc", "--stdout", "-o", "x"], "--stdout and --output cannot be used together."),
+            (["decrypt", "a.pxenc", "--stdout", "--only", "x", "--only", "y"], "--stdout writes one file: give at most one --only."),
+            (["encrypt", "a", "--stdout"], "--stdout cannot be used with encrypt.")
         ]
         for (arguments, message) in cases {
             XCTAssertThrowsError(try ArgumentParser.parse(arguments), arguments.joined(separator: " ")) {
@@ -63,12 +67,14 @@ final class CommandRunnerTests: XCTestCase {
     private var workspace: URL!
     private var out: [String] = []
     private var errors: [String] = []
+    private var written = Data()
 
     override func setUpWithError() throws {
         workspace = FileManager.default.temporaryDirectory.appendingPathComponent("PXEncCLITests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
         out = []
         errors = []
+        written = Data()
     }
 
     override func tearDownWithError() throws {
@@ -82,7 +88,8 @@ final class CommandRunnerTests: XCTestCase {
             baseDeriver: FastDeriver(),
             currentDirectory: workspace,
             print: { [unowned self] in out.append($0) },
-            printError: { [unowned self] in errors.append($0) }
+            printError: { [unowned self] in errors.append($0) },
+            writeOutput: { [unowned self] in written.append($0) }
         )
     }
 
@@ -241,6 +248,29 @@ final class CommandRunnerTests: XCTestCase {
         guard case .decrypt(_, let settings) = invocation else { return XCTFail("\(invocation)") }
         XCTAssertEqual(settings.selection, ["Day 1", "route.txt"])
         XCTAssertThrowsError(try ArgumentParser.parse(["encrypt", "a", "--only", "x"]))
+    }
+
+    func testStdoutStreamsAFileOrOneArchiveEntryAndNothingElse() throws {
+        try Data("meet at nine".utf8).write(to: workspace.appendingPathComponent("note.txt"))
+        XCTAssertEqual(try run(["encrypt", "note.txt", "--password-stdin"], standardInput: ["pw"]), 0)
+        out = []
+
+        XCTAssertEqual(try run(["decrypt", "note.txt.pxenc", "--stdout", "--password-stdin"], standardInput: ["pw"]), 0)
+        XCTAssertEqual(String(decoding: written, as: UTF8.self), "meet at nine")
+        XCTAssertEqual(out, [], "No result line mixed into the piped bytes")
+
+        let day = workspace.appendingPathComponent("Trip/Day 1", isDirectory: true)
+        try FileManager.default.createDirectory(at: day, withIntermediateDirectories: true)
+        try Data("sea".utf8).write(to: day.appendingPathComponent("beach.txt"))
+        try Data("map".utf8).write(to: workspace.appendingPathComponent("Trip/route.txt"))
+        XCTAssertEqual(try run(["encrypt", "Trip", "--archive", "Trip", "--password-stdin"], standardInput: ["pw"]), 0)
+        written = Data()
+
+        XCTAssertEqual(try run(["decrypt", "Trip.pxbundle.pxenc", "--stdout", "--only", "Day 1/beach.txt", "--password-stdin"], standardInput: ["pw"]), 0)
+        XCTAssertEqual(String(decoding: written, as: UTF8.self), "sea")
+
+        XCTAssertEqual(try run(["decrypt", "Trip.pxbundle.pxenc", "--stdout", "--password-stdin"], standardInput: ["pw"]), 1)
+        XCTAssertEqual(errors.last, "pxenc: Trip.pxbundle.pxenc: " + EncryptionError.archiveEntryRequired.localizedDescription)
     }
 
     func testNoTerminalPointsToPasswordStdin() throws {

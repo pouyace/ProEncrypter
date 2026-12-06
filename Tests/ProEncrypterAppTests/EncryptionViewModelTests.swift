@@ -261,6 +261,15 @@ final class FakePreviewer: FilePreviewing, @unchecked Sendable {
         return content
     }
 
+    func previewEntry(_ entryPath: String, of url: URL, password: String, keyfile: Keyfile?) async throws -> DecryptedContent {
+        let error: Error? = {
+            lock.lock(); defer { lock.unlock() }
+            return _error
+        }()
+        if let error { throw error }
+        return DecryptedContent(fileName: (entryPath as NSString).lastPathComponent, data: Data("inside".utf8))
+    }
+
     func extract(_ url: URL, selection: Set<String>, into directory: URL, password: String, keyfile: Keyfile?) async throws -> URL {
         let error: Error? = {
             lock.lock(); defer { lock.unlock() }

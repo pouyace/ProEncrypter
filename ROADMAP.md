@@ -7,11 +7,13 @@ architecture review in the log at the bottom.
 ## Backlog (top = next)
 
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
-- [ ] App: preview a single file inside an archive (image/text/PDF) without restoring it
-- [ ] CLI: `pxenc decrypt --stdout` to stream one file's plaintext to a pipe
+- [ ] App: "Copy" button for a text preview, through the sensitive clipboard (cleared after 60 s)
+- [ ] CLI: `pxenc encrypt -` reads the plaintext from standard input (with `--name` for the stored name)
 
 ## Done
 
+- [x] App: preview a single file inside an archive (image/text/PDF/audio/video) without restoring it
+- [x] CLI: `pxenc decrypt --stdout` streams one file (or one archive entry) to a pipe
 - [x] App: preview an archive as its file list, with "Decrypt Selected…" for chosen entries
 - [x] v1 engine: AES-256-GCM, PBKDF2, chunked streaming, metadata, tamper detection
 - [x] SwiftUI UI: drop zone, file queue, password panel, strength meter, progress, cancel
@@ -590,3 +592,20 @@ architecture review in the log at the bottom.
   lock handler now calls `previewModel.dismiss()` like the other sheets.
 - `ArchivePreview` is a plain `List` with selection (⌘-click, ⌘A, "Select All"), an
   `NSOpenPanel` for the destination and "Show in Finder" once done.
+
+### Iteration 39 — open one file of an archive, `--stdout`
+- Core: `BundleEntryReader` is a third `BundleEntrySink` that forwards the bytes of one entry
+  (exact path, first match) and checks a size limit before the first byte. `FileDecryptor`
+  builds `openEntryForPreview` (into memory) and `streamPlaintext(…, entryPath:, to:)` (to any
+  consumer) on one private `readPlaintext`, so archive and single-file handling, the
+  `notAnArchive`/`archiveEntryRequired`/`noMatchingEntries` rules and the limit live in one place.
+- The whole archive is still read after the entry was found: stopping early would skip the
+  end-of-stream check, so a truncated archive could preview without complaint.
+- Streaming hands on authenticated records, but truncation only shows at the end; the doc
+  comment says so, and the CLI turns that into exit status 1 so `&&` chains stay safe.
+- CLI: `--stdout` is validated in one place (one file, no `--output`, at most one `--only`);
+  `CommandRunner` takes a raw-bytes `writeOutput` sink so result lines never mix with the data,
+  and tests capture it like `print`.
+- App: the archive sheet shows a chosen file in place of its list ("Back" or ⌘[ returns),
+  instead of stacking a second sheet. `PreviewModel` drops the entry when the archive is
+  forgotten, and ignores a result that arrives after the sheet closed.

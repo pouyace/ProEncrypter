@@ -18,6 +18,8 @@ public struct CommandRunner {
     private let currentDirectory: URL
     private let print: (String) -> Void
     private let printError: (String) -> Void
+    /// Raw bytes for `--stdout`; result lines never go here, so the pipe holds only the file.
+    private let writeOutput: (Data) -> Void
     private let progress: ProgressDisplay?
 
     public init(
@@ -27,8 +29,10 @@ public struct CommandRunner {
         currentDirectory: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true),
         print: @escaping (String) -> Void,
         printError: @escaping (String) -> Void,
+        writeOutput: @escaping (Data) -> Void = { FileHandle.standardOutput.write($0) },
         progress: ProgressDisplay? = nil
     ) {
+        self.writeOutput = writeOutput
         self.progress = progress
         self.terminal = terminal
         self.standardInput = standardInput
@@ -74,6 +78,20 @@ public struct CommandRunner {
         case .decrypt(let files, let settings):
             return withSecrets(settings, confirming: false) { password, deriver in
                 let decryptor = FileDecryptor(keyDeriver: deriver)
+                if settings.writesToStandardOutput {
+                    // Each chunk is authenticated before it is written; a damaged tail still
+                    // exits with 1, so `pxenc decrypt --stdout a | b && …` stays safe to chain.
+                    return forEach(files) { url in
+                        try decryptor.streamPlaintext(
+                            fileAt: url,
+                            password: password,
+                            entryPath: settings.selection?.first,
+                            progress: progressHandler(for: url),
+                            to: writeOutput
+                        )
+                        finishProgress()
+                    }
+                }
                 return forEach(files) { url in
                     let output = try decryptor.decrypt(
                         fileAt: url,

@@ -3,11 +3,14 @@ import EncryptionCore
 import PDFKit
 import SwiftUI
 
-/// Shows a decrypted file straight from memory.
+/// Shows a decrypted file straight from memory; for an archive, its list or one of its files.
 struct PreviewSheet: View {
     let preview: FilePreview
     @ObservedObject var model: PreviewModel
     @Environment(\.dismiss) private var dismiss
+
+    /// A file opened from the archive's list replaces the list until "Back".
+    private var shown: FilePreview { model.entryPreview ?? preview }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,9 +26,16 @@ struct PreviewSheet: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Image(systemName: "eye.fill")
-                .foregroundStyle(Theme.accentGradient)
-            Text(preview.fileName)
+            if model.entryPreview != nil {
+                Button(action: model.closeEntryPreview) {
+                    Label("Back", systemImage: "chevron.backward")
+                }
+                .keyboardShortcut("[", modifiers: .command)
+            } else {
+                Image(systemName: "eye.fill")
+                    .foregroundStyle(Theme.accentGradient)
+            }
+            Text(shown.fileName)
                 .font(.headline)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -38,7 +48,7 @@ struct PreviewSheet: View {
 
     @ViewBuilder
     private var content: some View {
-        switch preview.content {
+        switch shown.content {
         case .image(let image):
             Image(nsImage: image)
                 .resizable()
@@ -49,7 +59,7 @@ struct PreviewSheet: View {
             PDFPreview(document: document)
 
         case .audio(let player):
-            AudioPreview(player: player, fileName: preview.fileName)
+            AudioPreview(player: player, fileName: shown.fileName)
 
         case .archive(let entries):
             ArchivePreview(entries: entries, model: model)

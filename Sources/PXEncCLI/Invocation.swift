@@ -23,6 +23,8 @@ public enum Invocation: Equatable {
         public var archiveName: String?
         /// Decrypt only these archive entries or folders (`--only`, repeatable).
         public var selection: Set<String>?
+        /// Write the one decrypted file to standard output instead of next to it (`--stdout`).
+        public var writesToStandardOutput = false
         public var options = EncryptionOptions()
 
         public init() {}
@@ -102,9 +104,11 @@ public enum ArgumentParser {
             case .hideName: settings.options.hidesFileName = true
             case .hideSize: settings.options.hidesFileSize = true
             case .removeOriginal: settings.options.removesOriginal = true
+            case .stdout: settings.writesToStandardOutput = true
             }
         }
         guard !files.isEmpty else { throw UsageError("No files given.") }
+        if settings.writesToStandardOutput { try validateStandardOutput(files: files, settings: settings) }
 
         switch kind {
         case .encrypt: return .encrypt(files: files, settings: settings)
@@ -112,6 +116,15 @@ public enum ArgumentParser {
         case .verify: return .verify(files: files, settings: settings)
         case .info: return .info(files: files)
         case .list: return .list(files: files, settings: settings)
+        }
+    }
+
+    /// A pipe carries one file: one input, no folder, and at most one archive entry.
+    private static func validateStandardOutput(files: [String], settings: Invocation.Settings) throws {
+        guard files.count == 1 else { throw UsageError("--stdout takes exactly one file.") }
+        guard settings.outputDirectory == nil else { throw UsageError("--stdout and --output cannot be used together.") }
+        guard (settings.selection?.count ?? 0) <= 1 else {
+            throw UsageError("--stdout writes one file: give at most one --only.")
         }
     }
 
@@ -132,6 +145,8 @@ public enum ArgumentParser {
           --level <level>     standard (default), high or maximum (encrypt)
           --archive <name>    Put every file, and everything in folders, into one <name>.pxbundle.pxenc (encrypt)
           --only <path>       Restore only this file or folder of an archive; repeatable (decrypt)
+          --stdout            Write the decrypted file to standard output; for an archive, name one
+                              file with --only (decrypt)
           --hide-name         Give the encrypted file a random name (encrypt)
           --hide-size         Pad so the exact size is hidden (encrypt)
           --remove-original   Move originals to the Trash once the result verifies (encrypt)
@@ -183,7 +198,7 @@ public enum ArgumentParser {
     }
 
     private enum Option: CaseIterable {
-        case output, keyfile, passwordStdin, level, archive, only, hideName, hideSize, removeOriginal
+        case output, keyfile, passwordStdin, level, archive, only, stdout, hideName, hideSize, removeOriginal
 
         init?(name: String) {
             switch name {
@@ -193,6 +208,7 @@ public enum ArgumentParser {
             case "--level": self = .level
             case "--archive": self = .archive
             case "--only": self = .only
+            case "--stdout": self = .stdout
             case "--hide-name": self = .hideName
             case "--hide-size": self = .hideSize
             case "--remove-original": self = .removeOriginal
@@ -211,6 +227,7 @@ public enum ArgumentParser {
             case .level: return "'--level[Security level]:level:(standard high maximum)'"
             case .archive: return "'--archive[Put everything into one archive]:name:'"
             case .only: return "'*--only[Restore only this file or folder of the archive]:path:'"
+            case .stdout: return "'--stdout[Write the decrypted file to standard output]'"
             case .hideName: return "'--hide-name[Give the result a random name]'"
             case .hideSize: return "'--hide-size[Pad so the exact size is hidden]'"
             case .removeOriginal: return "'--remove-original[Move originals to the Trash after verifying]'"
@@ -222,7 +239,7 @@ public enum ArgumentParser {
             case .output: return command == .encrypt || command == .decrypt
             case .keyfile, .passwordStdin: return command != .info
             case .level, .archive, .hideName, .hideSize, .removeOriginal: return command == .encrypt
-            case .only: return command == .decrypt
+            case .only, .stdout: return command == .decrypt
             }
         }
     }

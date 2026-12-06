@@ -4,6 +4,8 @@ import Foundation
 /// Opens an encrypted file for looking at without saving it, and restores chosen archive entries.
 protocol FilePreviewing: Sendable {
     func preview(_ url: URL, password: String, keyfile: Keyfile?) async throws -> PreviewContent
+    /// Decrypts one file inside the archive at `url` into memory, by its path from the listing.
+    func previewEntry(_ entryPath: String, of url: URL, password: String, keyfile: Keyfile?) async throws -> DecryptedContent
     /// Restores only `selection` from the archive at `url` into a folder inside `directory`.
     func extract(_ url: URL, selection: Set<String>, into directory: URL, password: String, keyfile: Keyfile?) async throws -> URL
 }
@@ -18,6 +20,12 @@ struct FilePreviewService: FilePreviewing {
     func preview(_ url: URL, password: String, keyfile: Keyfile?) async throws -> PreviewContent {
         try await withPassword(password, keyfile: keyfile, for: url) { decryptor, password in
             try decryptor.openForPreview(fileAt: url, password: password)
+        }
+    }
+
+    func previewEntry(_ entryPath: String, of url: URL, password: String, keyfile: Keyfile?) async throws -> DecryptedContent {
+        try await withPassword(password, keyfile: keyfile, for: url) { decryptor, password in
+            try decryptor.openEntryForPreview(fileAt: url, password: password, entryPath: entryPath)
         }
     }
 

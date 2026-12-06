@@ -331,3 +331,43 @@ final class BundleLister: BundleEntrySink {
     func endEntry() throws {}
     func abandon() {}
 }
+
+/// Passes on the bytes of one entry, found by its exact path, and skips every other one.
+/// Only the first entry with that path is used; `maximumByteCount` is checked before any byte.
+final class BundleEntryReader: BundleEntrySink {
+    private let path: String
+    private let maximumByteCount: UInt64?
+    private let output: (Data) throws -> Void
+    private var isReading = false
+    /// The entry that was read, once it was found.
+    private(set) var found: ArchiveEntry?
+
+    init(path: String, maximumByteCount: UInt64? = nil, output: @escaping (Data) throws -> Void) {
+        self.path = path
+        self.maximumByteCount = maximumByteCount
+        self.output = output
+    }
+
+    func beginEntry(components: [String], byteCount: UInt64) throws {
+        let entryPath = components.joined(separator: "/")
+        guard found == nil, entryPath == path else { return }
+        if let maximumByteCount, byteCount > maximumByteCount {
+            throw EncryptionError.tooLargeForPreview(limit: maximumByteCount)
+        }
+        found = ArchiveEntry(path: entryPath, byteCount: byteCount)
+        isReading = true
+    }
+
+    func write(_ data: Data) throws {
+        if isReading { try output(data) }
+    }
+
+    func endEntry() throws {
+        isReading = false
+    }
+
+    func abandon() {
+        isReading = false
+    }
+}
+

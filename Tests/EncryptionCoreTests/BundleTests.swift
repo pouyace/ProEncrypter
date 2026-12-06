@@ -154,6 +154,42 @@ final class BundleTests: XCTestCase {
         XCTAssertEqual(content.data.count, 3)
     }
 
+    func testOneEntryCanBePreviewedOrStreamedByItsPath() throws {
+        let encrypted = try makeTripArchive()
+        let decryptor = FileDecryptor()
+
+        let sea = try decryptor.openEntryForPreview(fileAt: encrypted, password: password, entryPath: "Day 1/beach.txt")
+        XCTAssertEqual(sea.fileName, "beach.txt")
+        XCTAssertEqual(String(decoding: sea.data, as: UTF8.self), "sea")
+
+        var streamed = Data()
+        let path = try decryptor.streamPlaintext(fileAt: encrypted, password: password, entryPath: "route.txt") { streamed.append($0) }
+        XCTAssertEqual(path, "route.txt")
+        XCTAssertEqual(String(decoding: streamed, as: UTF8.self), "map")
+
+        XCTAssertThrowsError(try decryptor.openEntryForPreview(fileAt: encrypted, password: password, entryPath: "Day 1")) {
+            XCTAssertEqual($0 as? EncryptionError, .noMatchingEntries, "A folder is not a file")
+        }
+        XCTAssertThrowsError(try decryptor.streamPlaintext(fileAt: encrypted, password: password) { _ in }) {
+            XCTAssertEqual($0 as? EncryptionError, .archiveEntryRequired)
+        }
+        XCTAssertThrowsError(
+            try decryptor.openEntryForPreview(fileAt: encrypted, password: password, entryPath: "Day 1/sun.txt", maximumByteCount: 3)
+        ) {
+            XCTAssertEqual($0 as? EncryptionError, .tooLargeForPreview(limit: 3))
+        }
+    }
+
+    func testPlainFilesStreamWholeAndRejectAnEntryPath() throws {
+        let plain = try encryptor.encrypt(fileAt: try makeFile("lone.txt", bytes: 100), into: workspace, password: password)
+        var streamed = Data()
+        XCTAssertEqual(try FileDecryptor().streamPlaintext(fileAt: plain, password: password) { streamed.append($0) }, "lone.txt")
+        XCTAssertEqual(streamed, try Data(contentsOf: workspace.appendingPathComponent("lone.txt")))
+        XCTAssertThrowsError(try FileDecryptor().openEntryForPreview(fileAt: plain, password: password, entryPath: "x")) {
+            XCTAssertEqual($0 as? EncryptionError, .notAnArchive)
+        }
+    }
+
     func testSelectionMatchesWholePathComponents() {
         let entry = ArchiveEntry(path: "Day 1/Morning/beach.txt", byteCount: 1)
         XCTAssertTrue(entry.isSelected(by: ["Day 1"]))
