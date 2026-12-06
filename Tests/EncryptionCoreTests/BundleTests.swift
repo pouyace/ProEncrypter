@@ -37,7 +37,7 @@ final class BundleTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, files.count)
     }
 
-    func testDuplicateNamesInsideABundleAreKeptApart() throws {
+    func testSameNamesInDifferentFoldersKeepTheirFolders() throws {
         let first = try makeFile("note.txt", bytes: 10)
         let otherFolder = try makeDirectory("other")
         let second = otherFolder.appendingPathComponent("note.txt")
@@ -46,10 +46,58 @@ final class BundleTests: XCTestCase {
         let encrypted = try encryptor.encryptBundle(files: [first, second], named: "Notes", into: workspace, password: password)
         let folder = try FileDecryptor().decrypt(fileAt: encrypted, into: try makeDirectory("out"), password: password)
 
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted(), ["note.txt", "other"])
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("other/note.txt")), Data(repeating: 7, count: 20))
+    }
+
+    func testNestedFoldersRoundTrip() throws {
+        let trip = try makeDirectory("Trip")
+        let day = try makeDirectory("Trip/Day 1/Morning")
+        try Data("map".utf8).write(to: trip.appendingPathComponent("route.txt"))
+        try Data("sea".utf8).write(to: day.appendingPathComponent("beach.txt"))
+        let files = FileCollector.collectFiles(from: [trip])
+
+        let encrypted = try encryptor.encryptBundle(files: files, named: "Holiday", into: workspace, password: password)
+        let folder = try FileDecryptor().decrypt(fileAt: encrypted, into: try makeDirectory("out"), password: password)
+
+        XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("route.txt"), encoding: .utf8), "map")
+        XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("Day 1/Morning/beach.txt"), encoding: .utf8), "sea")
+    }
+
+    func testEntryPathsAreRelativeToTheDeepestCommonFolder() {
+        let paths = BundleArchive.entryPaths(for: [
+            URL(fileURLWithPath: "/Users/me/Trip/route.txt"),
+            URL(fileURLWithPath: "/Users/me/Trip/Day 1/beach.jpg"),
+            URL(fileURLWithPath: "/Users/me/Trip/Day 2/x/y.jpg")
+        ])
+        XCTAssertEqual(paths, ["route.txt", "Day 1/beach.jpg", "Day 2/x/y.jpg"])
+        XCTAssertEqual(BundleArchive.entryPaths(for: [URL(fileURLWithPath: "/a/b/c.txt")]), ["c.txt"])
         XCTAssertEqual(
-            try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted(),
-            ["note 2.txt", "note.txt"]
+            BundleArchive.entryPaths(for: [URL(fileURLWithPath: "/a/one/x"), URL(fileURLWithPath: "/a/two/x")]),
+            ["one/x", "two/x"]
         )
+    }
+
+    func testFlatArchivesStayVersionOne() throws {
+        let flat = try BundleByteSource(files: [try makeFile("a", bytes: 1), try makeFile("b", bytes: 1)])
+        defer { flat.close() }
+        XCTAssertEqual(try flat.read(upTo: 7).last, BundleArchive.flatVersion, "Older builds keep opening them")
+
+        let sub = try makeDirectory("sub")
+        try Data([1]).write(to: sub.appendingPathComponent("c"))
+        let nested = try BundleByteSource(files: [workspace.appendingPathComponent("a"), sub.appendingPathComponent("c")])
+        defer { nested.close() }
+        XCTAssertEqual(try nested.read(upTo: 7).last, BundleArchive.nestedVersion)
+    }
+
+    func testNestedEntriesCannotLeaveTheFolder() throws {
+        for name in ["../evil.sh", "a/../../evil.sh", "/etc/evil", "a//b", "a/./b"] {
+            var stream = BundleArchive.headerBytes(entryCount: 1, version: BundleArchive.nestedVersion)
+            stream.append(BundleArchive.entryHeaderBytes(name: name, size: 1))
+            stream.append(Data([1]))
+            let extractor = BundleExtractor(directory: try makeDirectory("out-\(UUID().uuidString)"))
+            XCTAssertThrowsError(try extractor.consume(stream), name)
+        }
     }
 
     func testBundleIsNotStoredInPlaintext() throws {
@@ -89,7 +137,7 @@ final class BundleTests: XCTestCase {
     }
 
     func testExtractorRejectsPathTraversalNames() throws {
-        var stream = BundleArchive.headerBytes(entryCount: 1)
+        var stream = BundleArchive.headerBytes(entryCount: 1, version: BundleArchive.flatVersion)
         stream.append(BundleArchive.entryHeaderBytes(name: "../../evil.sh", size: 2))
         stream.append(Data([1, 2]))
 
@@ -102,7 +150,7 @@ final class BundleTests: XCTestCase {
     }
 
     func testExtractorRejectsTruncatedStream() throws {
-        var stream = BundleArchive.headerBytes(entryCount: 1)
+        var stream = BundleArchive.headerBytes(entryCount: 1, version: BundleArchive.flatVersion)
         stream.append(BundleArchive.entryHeaderBytes(name: "a", size: 10))
         stream.append(Data([1, 2, 3]))
 

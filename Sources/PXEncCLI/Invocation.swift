@@ -9,6 +9,8 @@ public enum Invocation: Equatable {
     case info(files: [String])
     case help
     case version
+    /// Prints a completion script: `eval "$(pxenc completion zsh)"` in ~/.zshrc.
+    case completion(shell: String)
 
     public struct Settings: Equatable {
         public var outputDirectory: String?
@@ -39,6 +41,11 @@ public enum ArgumentParser {
         switch command {
         case "-h", "--help", "help": return .help
         case "-V", "--version": return .version
+        case "completion":
+            guard arguments.count == 2, arguments[1] == "zsh" else {
+                throw UsageError("Completion is available for zsh: pxenc completion zsh")
+            }
+            return .completion(shell: "zsh")
         default: break
         }
         guard let kind = CommandKind(rawValue: command) else {
@@ -121,14 +128,50 @@ public enum ArgumentParser {
       -h, --help              Show this help
       -V, --version           Show the version
 
+    Tab completion in zsh: add  eval "$(pxenc completion zsh)"  to ~/.zshrc
+
     Exit status: 0 when every file succeeded, 1 when any failed, 2 for a usage error.
     """
 
-    private enum CommandKind: String {
-        case encrypt, decrypt, verify, info
+    /// zsh completion built from the same tables the parser uses, so the two cannot drift apart.
+    public static var zshCompletion: String {
+        let commands = CommandKind.allCases.map { "'\($0.rawValue):\($0.summary)'" }.joined(separator: " ")
+        let cases = CommandKind.allCases.map { command -> String in
+            let specs = Option.allCases.filter { $0.isAllowed(for: command) }.map(\.zshSpec)
+            return "    (\(command.rawValue)) _arguments \(specs.joined(separator: " ")) '*:file:_files' ;;"
+        }.joined(separator: "\n")
+        return """
+        #compdef pxenc
+        _pxenc() {
+          if (( CURRENT == 2 )); then
+            local -a commands
+            commands=(\(commands))
+            _describe 'command' commands
+            return
+          fi
+          words=(${words[2,-1]}); (( CURRENT-- ))
+          case ${words[1]} in
+        \(cases)
+          esac
+        }
+        compdef _pxenc pxenc
+        """
     }
 
-    private enum Option {
+    private enum CommandKind: String, CaseIterable {
+        case encrypt, decrypt, verify, info
+
+        var summary: String {
+            switch self {
+            case .encrypt: return "Lock files into .pxenc files"
+            case .decrypt: return "Restore the original files"
+            case .verify: return "Check the password and every byte"
+            case .info: return "Show the clear header"
+            }
+        }
+    }
+
+    private enum Option: CaseIterable {
         case output, keyfile, passwordStdin, level, archive, hideName, hideSize, removeOriginal
 
         init?(name: String) {
@@ -146,6 +189,20 @@ public enum ArgumentParser {
         }
 
         var takesValue: Bool { [.output, .keyfile, .level, .archive].contains(self) }
+
+        /// An `_arguments` spec, e.g. `'(-o --output)'{-o,--output}'[Where to write]:folder:_files -/'`.
+        var zshSpec: String {
+            switch self {
+            case .output: return "'(-o --output)'{-o,--output}'[Where to write the results]:folder:_files -/'"
+            case .keyfile: return "'(-k --keyfile)'{-k,--keyfile}'[Also require this keyfile]:keyfile:_files'"
+            case .passwordStdin: return "'--password-stdin[Read the password from standard input]'"
+            case .level: return "'--level[Security level]:level:(standard high maximum)'"
+            case .archive: return "'--archive[Put everything into one archive]:name:'"
+            case .hideName: return "'--hide-name[Give the result a random name]'"
+            case .hideSize: return "'--hide-size[Pad so the exact size is hidden]'"
+            case .removeOriginal: return "'--remove-original[Move originals to the Trash after verifying]'"
+            }
+        }
 
         func isAllowed(for command: CommandKind) -> Bool {
             switch self {

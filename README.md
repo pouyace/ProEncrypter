@@ -8,7 +8,7 @@ password to get the original back.
 ## Features
 
 - Drag & drop or browse for any number of files — or whole folders (recursive)
-- Optionally combine many files into **one** encrypted archive (streamed, never staged unencrypted)
+- Optionally combine many files into **one** encrypted archive (streamed, never staged unencrypted); folders keep their subfolders
 - Automatic detection: plain files are encrypted, `.pxenc` files are decrypted
 - Finder integration: `.pxenc` files get a lock icon and open in ProEncrypter; drop anything on the Dock icon
 - AES-256-GCM authenticated encryption, PBKDF2-SHA256 (600k iterations) key derivation
@@ -105,7 +105,8 @@ printf '%s\n' "$PASSWORD" | pxenc decrypt holiday.jpg.pxenc -o ~/Desktop --passw
 ```
 
 Passwords are asked at the terminal without echo (twice when encrypting); `--keyfile` adds a
-keyfile. Folders go into one archive with `--archive`, which decrypts back into a folder. In a
+keyfile. Folders go into one archive with `--archive`, which decrypts back into a folder with its
+subfolders. For tab completion in zsh, add `eval "$(pxenc completion zsh)"` to `~/.zshrc`. In a
 terminal, a progress line shows how far each file is. `pxenc --help` lists every option. It exits with 1 if any file failed and 2 for a usage
 error. Or run it from the checkout with `swift run pxenc --help`.
 

@@ -6,8 +6,7 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Archives keep the folder structure (today entries are stored flat by file name)
-- [ ] Shell completion for `pxenc` (zsh), installed next to the tool
+- [ ] Decrypt part of an archive: list its entries (`pxenc list`) and extract chosen ones
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
 ## Done
@@ -62,6 +61,8 @@ architecture review in the log at the bottom.
 - [x] Text preview with the system find bar (⌘F, ⌘G) and selection
 - [x] `pxenc` command-line tool (encrypt, decrypt, verify, info), shipped inside the app bundle
 - [x] `pxenc --archive <name>`: files and folders into one archive; a progress line in terminals
+- [x] Archives keep subfolders (bundle format v2, written only when needed), in the app and in `pxenc`
+- [x] zsh completion: `pxenc completion zsh`, generated from the parser's own tables
 
 ## Review log
 
@@ -541,4 +542,21 @@ architecture review in the log at the bottom.
 - Noticed while testing: archive entries are stored by file name only, so a folder's inner
   structure is flattened (the extractor already de-duplicates names). Added to the backlog —
   it needs a format change, which deserves its own iteration.
+
+### Iteration 36 — folders inside archives, zsh completion
+- Bundle format v2: an entry name may be a relative path. `BundleArchive.entryPaths(for:)`
+  makes paths relative to the deepest folder containing every file, so a dropped folder keeps
+  its inside and loose files stay flat — no API change, so the app's "One archive" and `pxenc
+  --archive` both gained it. Like the container header, v2 is written only when a subfolder is
+  present; flat archives stay v1 and keep opening in older builds.
+- Safety: every v2 path component goes through `FileNameSanitizer`, so `..`, `.`, empty and
+  absolute components are rejected before anything is created (tested with five hostile names).
+  v1 keeps its old "last component only" rule.
+- The extractor's `entrySize` state now carries the destination folder, so subfolders are
+  created exactly when an entry starts, inside the extraction folder only.
+- One test changed meaning: two `note.txt` from different folders used to become `note.txt` and
+  `note 2.txt`; they now keep their folders, which is what the user had.
+- `pxenc completion zsh` is generated from the same command and option tables the parser uses
+  (`CaseIterable` plus `isAllowed(for:)`), so completion can never offer an option a command
+  rejects; a test checks exactly that for `info`.
 

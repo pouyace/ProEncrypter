@@ -4,15 +4,20 @@ import Foundation
 /// encrypted like any other file. It never exists unencrypted on disk.
 ///
 /// ```
-/// "PXBNDL" | version (1) | entry count (UInt32)
+/// "PXBNDL" | version (1 or 2) | entry count (UInt32)
 /// repeated: name length (UInt16) | UTF-8 name | size (UInt64) | file bytes
 /// ```
+///
+/// In version 1 a name is a plain file name. Version 2 allows a relative path ("Day 1/beach.jpg")
+/// so folders come back as they were; it is written only when some entry is in a subfolder, so
+/// flat archives still open in builds that know version 1 only.
 public enum BundleArchive {
     /// Extension of the (encrypted) bundle's inner name, e.g. `Photos.pxbundle`.
     public static let fileExtension = "pxbundle"
 
     static let magic = Data("PXBNDL".utf8)
-    static let version: UInt8 = 1
+    static let flatVersion: UInt8 = 1
+    static let nestedVersion: UInt8 = 2
     static let maximumEntryCount: UInt32 = 100_000
     static let maximumNameLength: UInt16 = 1_024
 
@@ -20,7 +25,26 @@ public enum BundleArchive {
         (fileName as NSString).pathExtension.lowercased() == fileExtension
     }
 
-    static func headerBytes(entryCount: Int) -> Data {
+    /// Each file's path inside the archive: relative to the deepest folder that contains them all,
+    /// so one dropped folder keeps its inner structure and loose files stay flat.
+    public static func entryPaths(for files: [URL]) -> [String] {
+        let folders = files.map { $0.standardizedFileURL.deletingLastPathComponent().pathComponents }
+        guard var common = folders.first else { return [] }
+        for components in folders.dropFirst() {
+            common = Array(zip(common, components).prefix { $0 == $1 }.map(\.0))
+        }
+        return files.map { Array($0.standardizedFileURL.pathComponents.dropFirst(common.count)).joined(separator: "/") }
+    }
+
+    /// The path components of a version 2 entry, each checked like a file name, so no entry can
+    /// point outside the extraction folder ("..", absolute paths, empty components).
+    static func safeComponents(of path: String) throws -> [String] {
+        let components = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard !components.isEmpty else { throw EncryptionError.invalidFileName }
+        return try components.map(FileNameSanitizer.sanitize)
+    }
+
+    static func headerBytes(entryCount: Int, version: UInt8) -> Data {
         var writer = BinaryWriter()
         writer.write(magic)
         writer.write(version)
@@ -57,11 +81,14 @@ final class BundleByteSource: ByteSource {
         guard !files.isEmpty, files.count <= Int(BundleArchive.maximumEntryCount) else {
             throw CocoaError(.fileReadUnknown)
         }
-        var segments: [Segment] = [.bytes(BundleArchive.headerBytes(entryCount: files.count))]
-        var total = UInt64(BundleArchive.headerBytes(entryCount: files.count).count)
-        for url in files {
+        let paths = BundleArchive.entryPaths(for: files)
+        let version = paths.contains { $0.contains("/") } ? BundleArchive.nestedVersion : BundleArchive.flatVersion
+        let header = BundleArchive.headerBytes(entryCount: files.count, version: version)
+        var segments: [Segment] = [.bytes(header)]
+        var total = UInt64(header.count)
+        for (url, path) in zip(files, paths) {
             let size = try FileByteSource(url: url).totalByteCount
-            let entryHeader = BundleArchive.entryHeaderBytes(name: url.lastPathComponent, size: size)
+            let entryHeader = BundleArchive.entryHeaderBytes(name: path, size: size)
             segments.append(.bytes(entryHeader))
             segments.append(.file(url, size: size))
             total += UInt64(entryHeader.count) + size
@@ -114,7 +141,8 @@ final class BundleExtractor {
         case header
         case entryNameLength
         case entryName(length: Int)
-        case entrySize(name: String)
+        /// `folder` is where the entry goes: the extraction folder or a subfolder of it.
+        case entrySize(folder: URL, name: String)
         case entryBody(handle: FileHandle, remaining: UInt64)
         case finished
     }
@@ -124,6 +152,7 @@ final class BundleExtractor {
     private var state = State.header
     private var buffer = Data()
     private var entriesLeft: UInt32 = 0
+    private var version = BundleArchive.flatVersion
 
     init(directory: URL, fileManager: FileManager = .default) {
         self.directory = directory
@@ -149,8 +178,11 @@ final class BundleExtractor {
         case .header:
             let length = BundleArchive.magic.count + 1 + 4
             guard var reader = take(length) else { return false }
-            guard try reader.readBytes(BundleArchive.magic.count) == BundleArchive.magic,
-                  try reader.read(UInt8.self) == BundleArchive.version else {
+            guard try reader.readBytes(BundleArchive.magic.count) == BundleArchive.magic else {
+                throw EncryptionError.corruptedFile
+            }
+            version = try reader.read(UInt8.self)
+            guard version == BundleArchive.flatVersion || version == BundleArchive.nestedVersion else {
                 throw EncryptionError.corruptedFile
             }
             entriesLeft = try reader.read(UInt32.self)
@@ -168,12 +200,12 @@ final class BundleExtractor {
             guard let name = String(data: try reader.readBytes(length), encoding: .utf8) else {
                 throw EncryptionError.corruptedFile
             }
-            state = .entrySize(name: try FileNameSanitizer.sanitize(name))
+            state = try destination(for: name)
 
-        case .entrySize(let name):
+        case .entrySize(let folder, let name):
             guard var reader = take(8) else { return false }
             let size = try reader.read(UInt64.self)
-            let url = UniqueFileNamer.availableURL(in: directory, preferredName: name, fileManager: fileManager)
+            let url = UniqueFileNamer.availableURL(in: folder, preferredName: name, fileManager: fileManager)
             guard fileManager.createFile(atPath: url.path, contents: nil) else {
                 throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: url.path])
             }
@@ -198,6 +230,18 @@ final class BundleExtractor {
             return false
         }
         return true
+    }
+
+    /// Version 1 keeps only the file name; version 2 recreates the entry's subfolders first.
+    private func destination(for name: String) throws -> State {
+        guard version == BundleArchive.nestedVersion else {
+            return .entrySize(folder: directory, name: try FileNameSanitizer.sanitize(name))
+        }
+        var components = try BundleArchive.safeComponents(of: name)
+        let fileName = components.removeLast()
+        let folder = components.reduce(directory) { $0.appendingPathComponent($1, isDirectory: true) }
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        return .entrySize(folder: folder, name: fileName)
     }
 
     /// Removes and returns `count` bytes from the buffer, or `nil` if not enough are available yet.

@@ -24,6 +24,20 @@ final class ArgumentParserTests: XCTestCase {
         XCTAssertEqual(invocation, .encrypt(files: ["a.jpg", "-odd name.txt"], settings: settings))
     }
 
+    func testZshCompletionCoversEveryCommandAndItsOptions() throws {
+        XCTAssertEqual(try ArgumentParser.parse(["completion", "zsh"]), .completion(shell: "zsh"))
+        XCTAssertThrowsError(try ArgumentParser.parse(["completion", "fish"]))
+        let script = ArgumentParser.zshCompletion
+        XCTAssertTrue(script.hasPrefix("#compdef pxenc"))
+        for command in ["encrypt", "decrypt", "verify", "info"] {
+            XCTAssertTrue(script.contains("(\(command)) _arguments"), command)
+        }
+        let encryptLine = try XCTUnwrap(script.split(separator: "\n").first { $0.contains("(encrypt) _arguments") })
+        XCTAssertTrue(encryptLine.contains("--archive") && encryptLine.contains("(standard high maximum)"))
+        let infoLine = try XCTUnwrap(script.split(separator: "\n").first { $0.contains("(info) _arguments") })
+        XCTAssertFalse(infoLine.contains("--keyfile"), "Only options the parser accepts are offered")
+    }
+
     func testUsageErrors() {
         let cases: [([String], String)] = [
             (["shred", "a"], "Unknown command 'shred'."),
@@ -161,7 +175,9 @@ final class CommandRunnerTests: XCTestCase {
         try FileManager.default.createDirectory(at: workspace.appendingPathComponent("out"), withIntermediateDirectories: true)
         XCTAssertEqual(try run(["decrypt", archive.path, "-o", "out", "--password-stdin"], standardInput: ["pw"]), 0)
         let restored = try FileManager.default.contentsOfDirectory(atPath: workspace.appendingPathComponent("out/Holiday").path)
-        XCTAssertEqual(Set(restored), ["beach.txt", "route.txt"])
+        XCTAssertEqual(Set(restored), ["Day 1", "route.txt"], "Inner folders are kept")
+        let beach = workspace.appendingPathComponent("out/Holiday/Day 1/beach.txt")
+        XCTAssertEqual(try String(contentsOf: beach, encoding: .utf8), "sea")
     }
 
     func testProgressIsDrawnOnOneLineAndCleared() throws {

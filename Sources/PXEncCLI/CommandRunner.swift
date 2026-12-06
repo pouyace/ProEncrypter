@@ -47,6 +47,9 @@ public struct CommandRunner {
         case .version:
             print("pxenc " + Self.version)
             return 0
+        case .completion:
+            print(ArgumentParser.zshCompletion)
+            return 0
         case .info(let files):
             return forEach(files) { url in print(url.lastPathComponent + ": " + (try describe(url))) }
         case .encrypt(let files, let settings):
