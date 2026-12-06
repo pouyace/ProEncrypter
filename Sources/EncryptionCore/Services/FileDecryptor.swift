@@ -34,12 +34,16 @@ public struct FileDecryptor: Sendable {
     }
 
     /// Decrypts `source` into `directory`, restoring the original file name.
-    /// - Returns: URL of the restored file.
+    ///
+    /// An archive becomes a folder. `selection` (archives only) restores just those entries, or
+    /// everything under those folders; the rest is still read, so tampering is still detected.
+    /// - Returns: URL of the restored file or folder.
     @discardableResult
     public func decrypt(
         fileAt source: URL,
         into directory: URL,
         password: String,
+        selection: Set<String>? = nil,
         progress: ProgressHandler? = nil
     ) throws -> URL {
         let container = try OpenedContainer(source: source, password: password, keyDeriver: keyDeriver)
@@ -50,11 +54,15 @@ public struct FileDecryptor: Sendable {
             // Archives become a folder of files, extracted while decrypting.
             let folderName = (fileName as NSString).deletingPathExtension
             return try AtomicDirectoryWriter.write(toDirectory: directory, preferredName: folderName) { folder in
-                let extractor = BundleExtractor(directory: folder)
-                try container.streamPlaintext(progress: progress) { try extractor.consume($0) }
-                try extractor.finish()
+                let extractor = BundleExtractor(directory: folder, selection: selection)
+                let parser = BundleParser(sink: extractor)
+                try container.streamPlaintext(progress: progress) { try parser.consume($0) }
+                try parser.finish()
+                // Nothing written means a typo in the selection; leave no empty folder behind.
+                if selection != nil, extractor.extractedCount == 0 { throw EncryptionError.noMatchingEntries }
             }
         }
+        guard selection == nil else { throw EncryptionError.notAnArchive }
         return try AtomicFileWriter.write(toDirectory: directory, preferredName: fileName) { output in
             try container.streamPlaintext(progress: progress) { try output.write(contentsOf: $0) }
         }
@@ -75,6 +83,21 @@ public struct FileDecryptor: Sendable {
             originalFileName: container.metadata.originalFileName,
             originalByteCount: container.metadata.originalByteCount
         )
+    }
+
+    /// Lists an archive's files without writing anything. The whole archive is still decrypted
+    /// and authenticated, so a listing of a damaged archive fails rather than lying.
+    public func listArchive(fileAt source: URL, password: String, progress: ProgressHandler? = nil) throws -> [ArchiveEntry] {
+        let container = try OpenedContainer(source: source, password: password, keyDeriver: keyDeriver)
+        defer { container.close() }
+        guard BundleArchive.isBundleName(try container.metadata.sanitizedFileName()) else {
+            throw EncryptionError.notAnArchive
+        }
+        let lister = BundleLister()
+        let parser = BundleParser(sink: lister)
+        try container.streamPlaintext(progress: progress) { try parser.consume($0) }
+        try parser.finish()
+        return lister.entries
     }
 
     /// Decrypts `source` into memory for previewing; nothing is written to disk.

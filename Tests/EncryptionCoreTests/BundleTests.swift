@@ -90,13 +90,67 @@ final class BundleTests: XCTestCase {
         XCTAssertEqual(try nested.read(upTo: 7).last, BundleArchive.nestedVersion)
     }
 
+    func testListingShowsPathsAndSizesWithoutWriting() throws {
+        let encrypted = try makeTripArchive()
+        let before = try FileManager.default.contentsOfDirectory(atPath: workspace.path).sorted()
+
+        let entries = try FileDecryptor().listArchive(fileAt: encrypted, password: password)
+
+        XCTAssertEqual(entries, [
+            ArchiveEntry(path: "Day 1/beach.txt", byteCount: 3),
+            ArchiveEntry(path: "Day 1/sun.txt", byteCount: 4),
+            ArchiveEntry(path: "route.txt", byteCount: 3)
+        ])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: workspace.path).sorted(), before)
+    }
+
+    func testChosenEntriesAndFoldersAreTheOnlyOnesRestored() throws {
+        let encrypted = try makeTripArchive()
+        let folder = try FileDecryptor().decrypt(
+            fileAt: encrypted, into: try makeDirectory("out"), password: password, selection: ["Day 1"]
+        )
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["Day 1"])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent("Day 1").path).sorted(), ["beach.txt", "sun.txt"])
+
+        let single = try FileDecryptor().decrypt(
+            fileAt: encrypted, into: try makeDirectory("one"), password: password, selection: ["route.txt"]
+        )
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: single.path), ["route.txt"])
+    }
+
+    func testSelectionsThatMatchNothingOrPlainFilesFail() throws {
+        let encrypted = try makeTripArchive()
+        let output = try makeDirectory("none")
+        XCTAssertThrowsError(try FileDecryptor().decrypt(fileAt: encrypted, into: output, password: password, selection: ["Day"])) {
+            XCTAssertEqual($0 as? EncryptionError, .noMatchingEntries, "A partial name is not a folder")
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: output.path), [], "No empty folder left behind")
+
+        let plain = try encryptor.encrypt(fileAt: try makeFile("lone.txt", bytes: 3), into: workspace, password: password)
+        XCTAssertThrowsError(try FileDecryptor().listArchive(fileAt: plain, password: password)) {
+            XCTAssertEqual($0 as? EncryptionError, .notAnArchive)
+        }
+        XCTAssertThrowsError(try FileDecryptor().decrypt(fileAt: plain, into: output, password: password, selection: ["x"])) {
+            XCTAssertEqual($0 as? EncryptionError, .notAnArchive)
+        }
+    }
+
+    func testSelectionMatchesWholePathComponents() {
+        let entry = ArchiveEntry(path: "Day 1/Morning/beach.txt", byteCount: 1)
+        XCTAssertTrue(entry.isSelected(by: ["Day 1"]))
+        XCTAssertTrue(entry.isSelected(by: ["Day 1/Morning"]))
+        XCTAssertTrue(entry.isSelected(by: ["Day 1/Morning/beach.txt"]))
+        XCTAssertFalse(entry.isSelected(by: ["Day"]))
+        XCTAssertFalse(entry.isSelected(by: ["beach.txt"]))
+    }
+
     func testNestedEntriesCannotLeaveTheFolder() throws {
         for name in ["../evil.sh", "a/../../evil.sh", "/etc/evil", "a//b", "a/./b"] {
             var stream = BundleArchive.headerBytes(entryCount: 1, version: BundleArchive.nestedVersion)
             stream.append(BundleArchive.entryHeaderBytes(name: name, size: 1))
             stream.append(Data([1]))
-            let extractor = BundleExtractor(directory: try makeDirectory("out-\(UUID().uuidString)"))
-            XCTAssertThrowsError(try extractor.consume(stream), name)
+            let parser = BundleParser(sink: BundleExtractor(directory: try makeDirectory("out-\(UUID().uuidString)")))
+            XCTAssertThrowsError(try parser.consume(stream), name)
         }
     }
 
@@ -142,9 +196,9 @@ final class BundleTests: XCTestCase {
         stream.append(Data([1, 2]))
 
         let output = try makeDirectory("out")
-        let extractor = BundleExtractor(directory: output)
-        try extractor.consume(stream)
-        try extractor.finish()
+        let parser = BundleParser(sink: BundleExtractor(directory: output))
+        try parser.consume(stream)
+        try parser.finish()
         // The name is reduced to its last component and stays inside the folder.
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: output.path), ["evil.sh"])
     }
@@ -154,12 +208,24 @@ final class BundleTests: XCTestCase {
         stream.append(BundleArchive.entryHeaderBytes(name: "a", size: 10))
         stream.append(Data([1, 2, 3]))
 
-        let extractor = BundleExtractor(directory: try makeDirectory("out"))
-        try extractor.consume(stream)
-        XCTAssertThrowsError(try extractor.finish())
+        let parser = BundleParser(sink: BundleExtractor(directory: try makeDirectory("out")))
+        try parser.consume(stream)
+        XCTAssertThrowsError(try parser.finish())
     }
 
     // MARK: - Helpers
+
+    /// Trip/route.txt, Trip/Day 1/beach.txt and Trip/Day 1/sun.txt in one archive.
+    private func makeTripArchive() throws -> URL {
+        let trip = try makeDirectory("Trip")
+        let day = try makeDirectory("Trip/Day 1")
+        try Data("map".utf8).write(to: trip.appendingPathComponent("route.txt"))
+        try Data("sea".utf8).write(to: day.appendingPathComponent("beach.txt"))
+        try Data("warm".utf8).write(to: day.appendingPathComponent("sun.txt"))
+        return try encryptor.encryptBundle(
+            files: FileCollector.collectFiles(from: [trip]), named: "Trip", into: workspace, password: password
+        )
+    }
 
     private func makeFile(_ name: String, bytes: Int) throws -> URL {
         let url = workspace.appendingPathComponent(name)

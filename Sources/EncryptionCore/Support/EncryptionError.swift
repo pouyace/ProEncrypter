@@ -16,6 +16,10 @@ public enum EncryptionError: LocalizedError, Equatable, Sendable {
     case keyfileRequired
     /// The chosen keyfile is empty or unreadable.
     case invalidKeyfile
+    /// Listing or choosing entries was asked of a file that is not an archive.
+    case notAnArchive
+    /// None of the chosen paths exists in the archive.
+    case noMatchingEntries
 
     /// Messages are looked up in the host app's `Localizable.strings` (English is the key).
     public var errorDescription: String? {
@@ -38,6 +42,10 @@ public enum EncryptionError: LocalizedError, Equatable, Sendable {
             return String(localized: "This file was locked with a keyfile. Choose the keyfile and try again.")
         case .invalidKeyfile:
             return String(localized: "The keyfile is empty or cannot be read.")
+        case .notAnArchive:
+            return String(localized: "This encrypted file is a single file, not an archive.")
+        case .noMatchingEntries:
+            return String(localized: "None of the chosen files or folders is in this archive.")
         case .noEncryptedText:
             return String(localized: "No complete encrypted text block was found. Paste everything from BEGIN to END.")
         case .tooLargeForPreview(let limit):

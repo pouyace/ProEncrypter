@@ -79,10 +79,21 @@ public struct CommandRunner {
                         fileAt: url,
                         into: outputDirectory(settings, for: url),
                         password: password,
+                        selection: settings.selection,
                         progress: progressHandler(for: url)
                     )
                     finishProgress()
                     print(url.lastPathComponent + " → " + output.path)
+                }
+            }
+        case .list(let files, let settings):
+            return withSecrets(settings, confirming: false) { password, deriver in
+                let decryptor = FileDecryptor(keyDeriver: deriver)
+                return forEach(files) { url in
+                    let entries = try decryptor.listArchive(fileAt: url, password: password, progress: progressHandler(for: url))
+                    finishProgress()
+                    if files.count > 1 { print(url.lastPathComponent + ":") }
+                    entries.forEach { print(Self.listing($0)) }
                 }
             }
         case .verify(let files, let settings):
@@ -213,6 +224,12 @@ public struct CommandRunner {
 
     private func isDirectory(_ url: URL) -> Bool {
         (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+    }
+
+    /// "   1.2 MB  Day 1/beach.jpg": sizes right-aligned so the paths line up.
+    static func listing(_ entry: ArchiveEntry) -> String {
+        let size = ByteCountFormatter.string(fromByteCount: Int64(clamping: entry.byteCount), countStyle: .file)
+        return String(repeating: " ", count: max(0, 10 - size.count)) + size + "  " + entry.path
     }
 
     private static func message(for error: Error) -> String {

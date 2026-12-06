@@ -101,6 +101,14 @@ pxenc info holiday.jpg.pxenc
 ```
 
 ```bash
+pxenc list Trip.pxbundle.pxenc
+```
+
+```bash
+pxenc decrypt Trip.pxbundle.pxenc --only "Day 1" --only route.txt
+```
+
+```bash
 printf '%s\n' "$PASSWORD" | pxenc decrypt holiday.jpg.pxenc -o ~/Desktop --password-stdin
 ```
 

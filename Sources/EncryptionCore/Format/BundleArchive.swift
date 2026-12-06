@@ -134,29 +134,59 @@ final class BundleByteSource: ByteSource {
 
 // MARK: - Unpacking
 
-/// Incrementally parses a bundle stream and writes each entry into `directory`.
-/// Fed with decrypted chunks, so the bundle never needs to be stored as one file.
-final class BundleExtractor {
+/// One file inside an archive, as listed without extracting anything.
+public struct ArchiveEntry: Equatable, Sendable {
+    /// Relative path with "/" separators; a plain name in flat (version 1) archives.
+    public let path: String
+    public let byteCount: UInt64
+
+    public init(path: String, byteCount: UInt64) {
+        self.path = path
+        self.byteCount = byteCount
+    }
+
+    /// `true` if `selection` names this entry or a folder above it ("Day 1" selects "Day 1/a.jpg").
+    public func isSelected(by selection: Set<String>) -> Bool {
+        var prefix = ""
+        for component in path.split(separator: "/") {
+            let part = String(component)
+            prefix = prefix.isEmpty ? part : prefix + "/" + part
+            if selection.contains(prefix) { return true }
+        }
+        return false
+    }
+}
+
+/// Receives the entries a `BundleParser` finds, in order: begin, zero or more writes, end.
+protocol BundleEntrySink: AnyObject {
+    /// `components` are already sanitised; the last one is the file name.
+    func beginEntry(components: [String], byteCount: UInt64) throws
+    func write(_ data: Data) throws
+    func endEntry() throws
+    /// The stream broke off; release whatever is open.
+    func abandon()
+}
+
+/// Incrementally parses a bundle stream fed with decrypted chunks, so the bundle never needs to
+/// be stored as one file. What happens to each entry is up to the sink: extract or just list.
+final class BundleParser {
     private enum State {
         case header
         case entryNameLength
         case entryName(length: Int)
-        /// `folder` is where the entry goes: the extraction folder or a subfolder of it.
-        case entrySize(folder: URL, name: String)
-        case entryBody(handle: FileHandle, remaining: UInt64)
+        case entrySize(components: [String])
+        case entryBody(remaining: UInt64)
         case finished
     }
 
-    private let directory: URL
-    private let fileManager: FileManager
+    private let sink: BundleEntrySink
     private var state = State.header
     private var buffer = Data()
     private var entriesLeft: UInt32 = 0
     private var version = BundleArchive.flatVersion
 
-    init(directory: URL, fileManager: FileManager = .default) {
-        self.directory = directory
-        self.fileManager = fileManager
+    init(sink: BundleEntrySink) {
+        self.sink = sink
     }
 
     func consume(_ data: Data) throws {
@@ -167,7 +197,7 @@ final class BundleExtractor {
     /// Must be called after the last chunk; fails if the stream ended mid-archive.
     func finish() throws {
         guard case .finished = state, buffer.isEmpty else {
-            closeOpenEntry()
+            sink.abandon()
             throw EncryptionError.corruptedFile
         }
     }
@@ -200,29 +230,30 @@ final class BundleExtractor {
             guard let name = String(data: try reader.readBytes(length), encoding: .utf8) else {
                 throw EncryptionError.corruptedFile
             }
-            state = try destination(for: name)
+            // Version 1 keeps only the file name; version 2 keeps checked subfolders.
+            let components = version == BundleArchive.nestedVersion
+                ? try BundleArchive.safeComponents(of: name)
+                : [try FileNameSanitizer.sanitize(name)]
+            state = .entrySize(components: components)
 
-        case .entrySize(let folder, let name):
+        case .entrySize(let components):
             guard var reader = take(8) else { return false }
             let size = try reader.read(UInt64.self)
-            let url = UniqueFileNamer.availableURL(in: folder, preferredName: name, fileManager: fileManager)
-            guard fileManager.createFile(atPath: url.path, contents: nil) else {
-                throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: url.path])
-            }
-            state = .entryBody(handle: try FileHandle(forWritingTo: url), remaining: size)
+            try sink.beginEntry(components: components, byteCount: size)
+            state = .entryBody(remaining: size)
 
-        case .entryBody(let handle, let remaining):
+        case .entryBody(let remaining):
             if remaining == 0 {
-                try handle.close()
+                try sink.endEntry()
                 entriesLeft -= 1
                 state = entriesLeft == 0 ? .finished : .entryNameLength
                 return true
             }
             guard !buffer.isEmpty else { return false }
             let count = Int(min(UInt64(buffer.count), remaining))
-            try handle.write(contentsOf: buffer.prefix(count))
+            try sink.write(Data(buffer.prefix(count)))
             buffer.removeFirst(count)
-            state = .entryBody(handle: handle, remaining: remaining - UInt64(count))
+            state = .entryBody(remaining: remaining - UInt64(count))
 
         case .finished:
             // Trailing bytes after the last entry mean the archive was tampered with.
@@ -232,18 +263,6 @@ final class BundleExtractor {
         return true
     }
 
-    /// Version 1 keeps only the file name; version 2 recreates the entry's subfolders first.
-    private func destination(for name: String) throws -> State {
-        guard version == BundleArchive.nestedVersion else {
-            return .entrySize(folder: directory, name: try FileNameSanitizer.sanitize(name))
-        }
-        var components = try BundleArchive.safeComponents(of: name)
-        let fileName = components.removeLast()
-        let folder = components.reduce(directory) { $0.appendingPathComponent($1, isDirectory: true) }
-        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
-        return .entrySize(folder: folder, name: fileName)
-    }
-
     /// Removes and returns `count` bytes from the buffer, or `nil` if not enough are available yet.
     private func take(_ count: Int) -> BinaryReader? {
         guard buffer.count >= count else { return nil }
@@ -251,8 +270,64 @@ final class BundleExtractor {
         buffer.removeFirst(count)
         return BinaryReader(Data(bytes))
     }
+}
 
-    private func closeOpenEntry() {
-        if case .entryBody(let handle, _) = state { try? handle.close() }
+/// Writes entries into `directory`, recreating subfolders. With a `selection`, only the chosen
+/// entries (or folders) are written; the rest are read past, still authenticated.
+final class BundleExtractor: BundleEntrySink {
+    private let directory: URL
+    private let selection: Set<String>?
+    private let fileManager: FileManager
+    private var handle: FileHandle?
+    private(set) var extractedCount = 0
+
+    init(directory: URL, selection: Set<String>? = nil, fileManager: FileManager = .default) {
+        self.directory = directory
+        self.selection = selection
+        self.fileManager = fileManager
     }
+
+    func beginEntry(components: [String], byteCount: UInt64) throws {
+        if let selection {
+            let entry = ArchiveEntry(path: components.joined(separator: "/"), byteCount: byteCount)
+            guard entry.isSelected(by: selection) else { return }
+        }
+        var folders = components
+        let name = folders.removeLast()
+        let folder = folders.reduce(directory) { $0.appendingPathComponent($1, isDirectory: true) }
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = UniqueFileNamer.availableURL(in: folder, preferredName: name, fileManager: fileManager)
+        guard fileManager.createFile(atPath: url.path, contents: nil) else {
+            throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: url.path])
+        }
+        handle = try FileHandle(forWritingTo: url)
+        extractedCount += 1
+    }
+
+    func write(_ data: Data) throws {
+        try handle?.write(contentsOf: data)
+    }
+
+    func endEntry() throws {
+        try handle?.close()
+        handle = nil
+    }
+
+    func abandon() {
+        try? handle?.close()
+        handle = nil
+    }
+}
+
+/// Collects the entries' paths and sizes and discards their bytes.
+final class BundleLister: BundleEntrySink {
+    private(set) var entries: [ArchiveEntry] = []
+
+    func beginEntry(components: [String], byteCount: UInt64) throws {
+        entries.append(ArchiveEntry(path: components.joined(separator: "/"), byteCount: byteCount))
+    }
+
+    func write(_ data: Data) throws {}
+    func endEntry() throws {}
+    func abandon() {}
 }

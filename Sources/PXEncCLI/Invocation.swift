@@ -7,6 +7,7 @@ public enum Invocation: Equatable {
     case decrypt(files: [String], settings: Settings)
     case verify(files: [String], settings: Settings)
     case info(files: [String])
+    case list(files: [String], settings: Settings)
     case help
     case version
     /// Prints a completion script: `eval "$(pxenc completion zsh)"` in ~/.zshrc.
@@ -20,6 +21,8 @@ public enum Invocation: Equatable {
         public var securityLevel: SecurityLevel = .standard
         /// Encrypt everything (folders included) into one archive with this name.
         public var archiveName: String?
+        /// Decrypt only these archive entries or folders (`--only`, repeatable).
+        public var selection: Set<String>?
         public var options = EncryptionOptions()
 
         public init() {}
@@ -80,6 +83,10 @@ public enum ArgumentParser {
 
             switch option {
             case .output: settings.outputDirectory = try value()
+            case .only:
+                let path = try value().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+                guard !path.isEmpty else { throw UsageError("--only needs a file or folder inside the archive.") }
+                settings.selection = (settings.selection ?? []).union([path])
             case .archive:
                 let name = try value()
                 guard !name.isEmpty, !name.contains("/") else { throw UsageError("--archive needs a plain name, like 'Photos'.") }
@@ -104,6 +111,7 @@ public enum ArgumentParser {
         case .decrypt: return .decrypt(files: files, settings: settings)
         case .verify: return .verify(files: files, settings: settings)
         case .info: return .info(files: files)
+        case .list: return .list(files: files, settings: settings)
         }
     }
 
@@ -115,6 +123,7 @@ public enum ArgumentParser {
       decrypt   Restore the original files from .pxenc files
       verify    Check the password and every byte, writing nothing
       info      Show what the clear header says (no password needed)
+      list      Show the files inside an archive (needs the password; writes nothing)
 
     Options:
       -o, --output <folder>   Where to write the results (encrypt, decrypt)
@@ -122,6 +131,7 @@ public enum ArgumentParser {
           --password-stdin    Read the password from standard input instead of the terminal
           --level <level>     standard (default), high or maximum (encrypt)
           --archive <name>    Put every file, and everything in folders, into one <name>.pxbundle.pxenc (encrypt)
+          --only <path>       Restore only this file or folder of an archive; repeatable (decrypt)
           --hide-name         Give the encrypted file a random name (encrypt)
           --hide-size         Pad so the exact size is hidden (encrypt)
           --remove-original   Move originals to the Trash once the result verifies (encrypt)
@@ -159,7 +169,7 @@ public enum ArgumentParser {
     }
 
     private enum CommandKind: String, CaseIterable {
-        case encrypt, decrypt, verify, info
+        case encrypt, decrypt, verify, info, list
 
         var summary: String {
             switch self {
@@ -167,12 +177,13 @@ public enum ArgumentParser {
             case .decrypt: return "Restore the original files"
             case .verify: return "Check the password and every byte"
             case .info: return "Show the clear header"
+            case .list: return "Show the files inside an archive"
             }
         }
     }
 
     private enum Option: CaseIterable {
-        case output, keyfile, passwordStdin, level, archive, hideName, hideSize, removeOriginal
+        case output, keyfile, passwordStdin, level, archive, only, hideName, hideSize, removeOriginal
 
         init?(name: String) {
             switch name {
@@ -181,6 +192,7 @@ public enum ArgumentParser {
             case "--password-stdin": self = .passwordStdin
             case "--level": self = .level
             case "--archive": self = .archive
+            case "--only": self = .only
             case "--hide-name": self = .hideName
             case "--hide-size": self = .hideSize
             case "--remove-original": self = .removeOriginal
@@ -188,7 +200,7 @@ public enum ArgumentParser {
             }
         }
 
-        var takesValue: Bool { [.output, .keyfile, .level, .archive].contains(self) }
+        var takesValue: Bool { [.output, .keyfile, .level, .archive, .only].contains(self) }
 
         /// An `_arguments` spec, e.g. `'(-o --output)'{-o,--output}'[Where to write]:folder:_files -/'`.
         var zshSpec: String {
@@ -198,6 +210,7 @@ public enum ArgumentParser {
             case .passwordStdin: return "'--password-stdin[Read the password from standard input]'"
             case .level: return "'--level[Security level]:level:(standard high maximum)'"
             case .archive: return "'--archive[Put everything into one archive]:name:'"
+            case .only: return "'*--only[Restore only this file or folder of the archive]:path:'"
             case .hideName: return "'--hide-name[Give the result a random name]'"
             case .hideSize: return "'--hide-size[Pad so the exact size is hidden]'"
             case .removeOriginal: return "'--remove-original[Move originals to the Trash after verifying]'"
@@ -209,6 +222,7 @@ public enum ArgumentParser {
             case .output: return command == .encrypt || command == .decrypt
             case .keyfile, .passwordStdin: return command != .info
             case .level, .archive, .hideName, .hideSize, .removeOriginal: return command == .encrypt
+            case .only: return command == .decrypt
             }
         }
     }

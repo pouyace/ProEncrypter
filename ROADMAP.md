@@ -6,7 +6,7 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Decrypt part of an archive: list its entries (`pxenc list`) and extract chosen ones
+- [ ] App: preview an archive as its file list, with "Decrypt Selected…" for chosen entries
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
 ## Done
@@ -63,6 +63,7 @@ architecture review in the log at the bottom.
 - [x] `pxenc --archive <name>`: files and folders into one archive; a progress line in terminals
 - [x] Archives keep subfolders (bundle format v2, written only when needed), in the app and in `pxenc`
 - [x] zsh completion: `pxenc completion zsh`, generated from the parser's own tables
+- [x] List an archive (`pxenc list`) and restore only chosen files or folders (`--only`)
 
 ## Review log
 
@@ -559,4 +560,18 @@ architecture review in the log at the bottom.
 - `pxenc completion zsh` is generated from the same command and option tables the parser uses
   (`CaseIterable` plus `isAllowed(for:)`), so completion can never offer an option a command
   rejects; a test checks exactly that for `info`.
+
+### Iteration 37 — list and partly restore archives
+- Refactor: `BundleExtractor` was a parser and a file writer in one. It is now a `BundleParser`
+  state machine that reports entries to a `BundleEntrySink`; `BundleExtractor` writes files
+  (optionally only a selection) and `BundleLister` only records paths and sizes. Sanitising stays
+  in the parser, so no sink can receive an unsafe path.
+- `FileDecryptor.listArchive` and `decrypt(…, selection:)` read the whole archive either way,
+  so a listing or a partial restore of a tampered archive fails instead of returning partial
+  truth. A selection that matches nothing throws `noMatchingEntries` inside the atomic folder
+  writer, so no empty folder is left behind; selections on single files throw `notAnArchive`.
+- `ArchiveEntry.isSelected(by:)` matches whole path components only: "Day 1" selects
+  "Day 1/a.jpg", "Day" does not.
+- `pxenc list` aligns sizes so paths line up; `--only` is repeatable, trims slashes and is
+  offered by the zsh completion (also generated, so it appeared there without extra work).
 

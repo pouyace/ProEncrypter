@@ -215,6 +215,34 @@ final class CommandRunnerTests: XCTestCase {
         XCTAssertTrue(drawn.contains("\rbig.bin  100%\u{1B}[K"))
     }
 
+    func testListAndRestoreOnlyPartOfAnArchive() throws {
+        let day = workspace.appendingPathComponent("Trip/Day 1", isDirectory: true)
+        try FileManager.default.createDirectory(at: day, withIntermediateDirectories: true)
+        try Data("sea".utf8).write(to: day.appendingPathComponent("beach.txt"))
+        try Data("map".utf8).write(to: workspace.appendingPathComponent("Trip/route.txt"))
+        XCTAssertEqual(try run(["encrypt", "Trip", "--archive", "Trip", "--password-stdin"], standardInput: ["pw"]), 0)
+        out = []
+
+        XCTAssertEqual(try run(["list", "Trip.pxbundle.pxenc", "--password-stdin"], standardInput: ["pw"]), 0)
+        XCTAssertEqual(out.count, 2, "\(out)")
+        XCTAssertTrue(out[0].hasSuffix("  Day 1/beach.txt") && out[1].hasSuffix("  route.txt"), "\(out)")
+        XCTAssertEqual(out[0].count, out[1].count - "route.txt".count + "Day 1/beach.txt".count, "Sizes are aligned")
+
+        try FileManager.default.createDirectory(at: workspace.appendingPathComponent("out"), withIntermediateDirectories: true)
+        XCTAssertEqual(try run(["decrypt", "Trip.pxbundle.pxenc", "--only", "route.txt", "-o", "out", "--password-stdin"], standardInput: ["pw"]), 0)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: workspace.appendingPathComponent("out/Trip").path), ["route.txt"])
+
+        XCTAssertEqual(try run(["decrypt", "Trip.pxbundle.pxenc", "--only", "nope", "-o", "out", "--password-stdin"], standardInput: ["pw"]), 1)
+        XCTAssertEqual(errors.last, "pxenc: Trip.pxbundle.pxenc: " + EncryptionError.noMatchingEntries.localizedDescription)
+    }
+
+    func testOnlyIsRepeatableAndTrimsSlashes() throws {
+        let invocation = try ArgumentParser.parse(["decrypt", "a.pxenc", "--only", "Day 1/", "--only=route.txt"])
+        guard case .decrypt(_, let settings) = invocation else { return XCTFail("\(invocation)") }
+        XCTAssertEqual(settings.selection, ["Day 1", "route.txt"])
+        XCTAssertThrowsError(try ArgumentParser.parse(["encrypt", "a", "--only", "x"]))
+    }
+
     func testNoTerminalPointsToPasswordStdin() throws {
         XCTAssertEqual(try run(["verify", "a.pxenc"], passwords: [nil]), 1)
         XCTAssertEqual(errors, ["pxenc: No terminal to ask for the password. Use --password-stdin in scripts."])
