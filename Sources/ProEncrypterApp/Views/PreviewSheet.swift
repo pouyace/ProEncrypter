@@ -40,6 +40,15 @@ struct PreviewSheet: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer()
+            if case .text(let text) = shown.content {
+                // Same clipboard rules as ⌘C in the text: concealed and cleared after a minute.
+                Button {
+                    SensitiveClipboard.shared.copy(text)
+                } label: {
+                    Label("Copy", systemImage: "doc.on.doc")
+                }
+                .help("Copy the whole text; the clipboard is cleared again after a minute")
+            }
             Button("Done") { dismiss() }
                 .keyboardShortcut(.cancelAction)
         }

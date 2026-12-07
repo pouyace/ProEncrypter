@@ -25,6 +25,8 @@ public enum Invocation: Equatable {
         public var selection: Set<String>?
         /// Write the one decrypted file to standard output instead of next to it (`--stdout`).
         public var writesToStandardOutput = false
+        /// The name stored for data read from standard input (`encrypt - --name x`).
+        public var inputName: String?
         public var options = EncryptionOptions()
 
         public init() {}
@@ -105,10 +107,15 @@ public enum ArgumentParser {
             case .hideSize: settings.options.hidesFileSize = true
             case .removeOriginal: settings.options.removesOriginal = true
             case .stdout: settings.writesToStandardOutput = true
+            case .name:
+                let name = try value()
+                guard !name.isEmpty, !name.contains("/") else { throw UsageError("--name needs a plain file name, like 'notes.txt'.") }
+                settings.inputName = name
             }
         }
         guard !files.isEmpty else { throw UsageError("No files given.") }
         if settings.writesToStandardOutput { try validateStandardOutput(files: files, settings: settings) }
+        if kind == .encrypt { try validateStandardInput(files: files, settings: settings) }
 
         switch kind {
         case .encrypt: return .encrypt(files: files, settings: settings)
@@ -128,8 +135,26 @@ public enum ArgumentParser {
         }
     }
 
+    /// "-" reads the data from a pipe, so it stands alone, needs a name to store, and leaves
+    /// standard input to the data (the password comes from the terminal).
+    private static func validateStandardInput(files: [String], settings: Invocation.Settings) throws {
+        guard files.contains("-") else {
+            if settings.inputName != nil { throw UsageError("--name is only for data read from standard input ('-').") }
+            return
+        }
+        guard files == ["-"] else { throw UsageError("'-' (standard input) cannot be mixed with files.") }
+        guard settings.inputName != nil else { throw UsageError("Name the data from standard input with --name, like --name notes.txt.") }
+        guard !settings.readsPasswordFromStandardInput else {
+            throw UsageError("Standard input holds the data; the password is asked at the terminal instead of --password-stdin.")
+        }
+        guard settings.archiveName == nil, !settings.options.removesOriginal else {
+            throw UsageError("--archive and --remove-original need files, not standard input.")
+        }
+    }
+
     public static let usage = """
     Usage: pxenc <command> [options] <file>...
+           pxenc encrypt [options] --name <name> -      (encrypt what is piped in)
 
     Commands:
       encrypt   Lock files into .pxenc files next to them (or in --output)
@@ -147,6 +172,7 @@ public enum ArgumentParser {
           --only <path>       Restore only this file or folder of an archive; repeatable (decrypt)
           --stdout            Write the decrypted file to standard output; for an archive, name one
                               file with --only (decrypt)
+          --name <name>       The file name to store for data piped in with '-' (encrypt)
           --hide-name         Give the encrypted file a random name (encrypt)
           --hide-size         Pad so the exact size is hidden (encrypt)
           --remove-original   Move originals to the Trash once the result verifies (encrypt)
@@ -198,7 +224,7 @@ public enum ArgumentParser {
     }
 
     private enum Option: CaseIterable {
-        case output, keyfile, passwordStdin, level, archive, only, stdout, hideName, hideSize, removeOriginal
+        case output, keyfile, passwordStdin, level, archive, only, stdout, name, hideName, hideSize, removeOriginal
 
         init?(name: String) {
             switch name {
@@ -209,6 +235,7 @@ public enum ArgumentParser {
             case "--archive": self = .archive
             case "--only": self = .only
             case "--stdout": self = .stdout
+            case "--name": self = .name
             case "--hide-name": self = .hideName
             case "--hide-size": self = .hideSize
             case "--remove-original": self = .removeOriginal
@@ -216,7 +243,7 @@ public enum ArgumentParser {
             }
         }
 
-        var takesValue: Bool { [.output, .keyfile, .level, .archive, .only].contains(self) }
+        var takesValue: Bool { [.output, .keyfile, .level, .archive, .only, .name].contains(self) }
 
         /// An `_arguments` spec, e.g. `'(-o --output)'{-o,--output}'[Where to write]:folder:_files -/'`.
         var zshSpec: String {
@@ -228,6 +255,7 @@ public enum ArgumentParser {
             case .archive: return "'--archive[Put everything into one archive]:name:'"
             case .only: return "'*--only[Restore only this file or folder of the archive]:path:'"
             case .stdout: return "'--stdout[Write the decrypted file to standard output]'"
+            case .name: return "'--name[File name to store for data piped in with -]:name:'"
             case .hideName: return "'--hide-name[Give the result a random name]'"
             case .hideSize: return "'--hide-size[Pad so the exact size is hidden]'"
             case .removeOriginal: return "'--remove-original[Move originals to the Trash after verifying]'"
@@ -238,7 +266,7 @@ public enum ArgumentParser {
             switch self {
             case .output: return command == .encrypt || command == .decrypt
             case .keyfile, .passwordStdin: return command != .info
-            case .level, .archive, .hideName, .hideSize, .removeOriginal: return command == .encrypt
+            case .level, .archive, .name, .hideName, .hideSize, .removeOriginal: return command == .encrypt
             case .only, .stdout: return command == .decrypt
             }
         }

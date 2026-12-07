@@ -53,7 +53,14 @@ final class ArgumentParserTests: XCTestCase {
             (["decrypt", "a.pxenc", "b.pxenc", "--stdout"], "--stdout takes exactly one file."),
             (["decrypt", "a.pxenc", "--stdout", "-o", "x"], "--stdout and --output cannot be used together."),
             (["decrypt", "a.pxenc", "--stdout", "--only", "x", "--only", "y"], "--stdout writes one file: give at most one --only."),
-            (["encrypt", "a", "--stdout"], "--stdout cannot be used with encrypt.")
+            (["encrypt", "a", "--stdout"], "--stdout cannot be used with encrypt."),
+            (["encrypt", "-"], "Name the data from standard input with --name, like --name notes.txt."),
+            (["encrypt", "-", "a", "--name", "x"], "'-' (standard input) cannot be mixed with files."),
+            (["encrypt", "a", "--name", "x"], "--name is only for data read from standard input ('-')."),
+            (["encrypt", "-", "--name", "x", "--password-stdin"], "Standard input holds the data; the password is asked at the terminal instead of --password-stdin."),
+            (["encrypt", "-", "--name", "x", "--archive", "A"], "--archive and --remove-original need files, not standard input."),
+            (["encrypt", "-", "--name", "a/b"], "--name needs a plain file name, like 'notes.txt'."),
+            (["decrypt", "a.pxenc", "--name", "x"], "--name cannot be used with decrypt.")
         ]
         for (arguments, message) in cases {
             XCTAssertThrowsError(try ArgumentParser.parse(arguments), arguments.joined(separator: " ")) {
@@ -68,6 +75,7 @@ final class CommandRunnerTests: XCTestCase {
     private var out: [String] = []
     private var errors: [String] = []
     private var written = Data()
+    private var piped = Data()
 
     override func setUpWithError() throws {
         workspace = FileManager.default.temporaryDirectory.appendingPathComponent("PXEncCLITests-\(UUID().uuidString)")
@@ -75,6 +83,7 @@ final class CommandRunnerTests: XCTestCase {
         out = []
         errors = []
         written = Data()
+        piped = Data()
     }
 
     override func tearDownWithError() throws {
@@ -89,7 +98,8 @@ final class CommandRunnerTests: XCTestCase {
             currentDirectory: workspace,
             print: { [unowned self] in out.append($0) },
             printError: { [unowned self] in errors.append($0) },
-            writeOutput: { [unowned self] in written.append($0) }
+            writeOutput: { [unowned self] in written.append($0) },
+            readInput: { [unowned self] in piped }
         )
     }
 
@@ -271,6 +281,22 @@ final class CommandRunnerTests: XCTestCase {
 
         XCTAssertEqual(try run(["decrypt", "Trip.pxbundle.pxenc", "--stdout", "--password-stdin"], standardInput: ["pw"]), 1)
         XCTAssertEqual(errors.last, "pxenc: Trip.pxbundle.pxenc: " + EncryptionError.archiveEntryRequired.localizedDescription)
+    }
+
+    func testEncryptsWhatIsPipedInUnderTheGivenName() throws {
+        piped = Data("from a pipe".utf8)
+
+        XCTAssertEqual(try run(["encrypt", "-", "--name", "log.txt"], passwords: ["pw", "pw"]), 0)
+        XCTAssertEqual(out.last, "standard input → " + workspace.appendingPathComponent("log.txt.pxenc").path)
+
+        XCTAssertEqual(try run(["decrypt", "log.txt.pxenc", "--stdout"], passwords: ["pw"]), 0)
+        XCTAssertEqual(String(decoding: written, as: UTF8.self), "from a pipe")
+        XCTAssertTrue(errors.isEmpty, "\(errors)")
+    }
+
+    func testPipedDataCannotPretendToBeAnArchive() throws {
+        XCTAssertEqual(try run(["encrypt", "-", "--name", "x.pxbundle"], passwords: ["pw", "pw"]), 1)
+        XCTAssertEqual(errors.last, "pxenc: x.pxbundle: " + EncryptionError.invalidFileName.localizedDescription)
     }
 
     func testNoTerminalPointsToPasswordStdin() throws {

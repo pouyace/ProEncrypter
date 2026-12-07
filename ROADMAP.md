@@ -7,11 +7,13 @@ architecture review in the log at the bottom.
 ## Backlog (top = next)
 
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
-- [ ] App: "Copy" button for a text preview, through the sensitive clipboard (cleared after 60 s)
-- [ ] CLI: `pxenc encrypt -` reads the plaintext from standard input (with `--name` for the stored name)
+- [ ] App: "Save As…" from a preview, to restore just the file on screen (archive entry or single file)
+- [ ] CLI: `pxenc decrypt -` reads the encrypted file from standard input
 
 ## Done
 
+- [x] App: "Copy" button for a text preview, through the sensitive clipboard (cleared after 60 s)
+- [x] CLI: `pxenc encrypt - --name <name>` encrypts what is piped in
 - [x] App: preview a single file inside an archive (image/text/PDF/audio/video) without restoring it
 - [x] CLI: `pxenc decrypt --stdout` streams one file (or one archive entry) to a pipe
 - [x] App: preview an archive as its file list, with "Decrypt Selected…" for chosen entries
@@ -609,3 +611,17 @@ architecture review in the log at the bottom.
 - App: the archive sheet shows a chosen file in place of its list ("Back" or ⌘[ returns),
   instead of stacking a second sheet. `PreviewModel` drops the entry when the archive is
   forgotten, and ignores a result that arrives after the sheet closed.
+
+### Iteration 40 — copy from previews, encrypt from a pipe
+- The container writes the exact size in its metadata before the first data record, so a
+  pipe cannot be streamed straight through. `FileEncryptor.encrypt(data:named:…)` takes the
+  complete bytes and reuses the existing `DataByteSource` (already used for text); the CLI
+  reads standard input to the end first. Documented rather than hidden: big pipes use memory.
+- The stored name must already be a clean single component (the sanitiser's result has to
+  equal the input) and must not end in `.pxbundle`, which would decrypt as a broken archive.
+- CLI rules for `-` sit in one `validateStandardInput` next to `validateStandardOutput`: it
+  stands alone, needs `--name`, and refuses `--password-stdin` because standard input carries
+  the data (the terminal reader uses /dev/tty, so piping and typing a password work together).
+  `CommandRunner` gains a `readInput` closure, injected in tests like `writeOutput`.
+- App: the text preview's "Copy" goes through `SensitiveClipboard`, the same path as ⌘C in the
+  text view, so both are concealed and cleared after a minute.

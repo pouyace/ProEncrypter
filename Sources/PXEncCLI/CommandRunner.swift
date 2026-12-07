@@ -20,6 +20,8 @@ public struct CommandRunner {
     private let printError: (String) -> Void
     /// Raw bytes for `--stdout`; result lines never go here, so the pipe holds only the file.
     private let writeOutput: (Data) -> Void
+    /// Everything piped in, for `encrypt -`.
+    private let readInput: () throws -> Data
     private let progress: ProgressDisplay?
 
     public init(
@@ -30,9 +32,11 @@ public struct CommandRunner {
         print: @escaping (String) -> Void,
         printError: @escaping (String) -> Void,
         writeOutput: @escaping (Data) -> Void = { FileHandle.standardOutput.write($0) },
+        readInput: @escaping () throws -> Data = { try FileHandle.standardInput.readToEnd() ?? Data() },
         progress: ProgressDisplay? = nil
     ) {
         self.writeOutput = writeOutput
+        self.readInput = readInput
         self.progress = progress
         self.terminal = terminal
         self.standardInput = standardInput
@@ -61,6 +65,9 @@ public struct CommandRunner {
                 let encryptor = FileEncryptor(configuration: settings.securityLevel.configuration, keyDeriver: deriver)
                 if let archiveName = settings.archiveName {
                     return encryptArchive(files, named: archiveName, settings: settings, password: password, encryptor: encryptor)
+                }
+                if let inputName = settings.inputName {
+                    return encryptStandardInput(named: inputName, settings: settings, password: password, encryptor: encryptor)
                 }
                 return forEach(files) { url in
                     guard !isDirectory(url) else { throw CLIError.folderNeedsArchive }
@@ -187,6 +194,27 @@ public struct CommandRunner {
             )
             finishProgress()
             print("\(files.count) files → " + output.path)
+            return 0
+        } catch {
+            finishProgress()
+            printError("pxenc: " + name + ": " + Self.message(for: error))
+            return 1
+        }
+    }
+
+    /// The piped data is held in memory: the container stores the exact size before the bytes.
+    private func encryptStandardInput(named name: String, settings: Invocation.Settings, password: String, encryptor: FileEncryptor) -> Int32 {
+        do {
+            let output = try encryptor.encrypt(
+                data: try readInput(),
+                named: name,
+                into: settings.outputDirectory.map(resolve) ?? currentDirectory,
+                password: password,
+                options: settings.options,
+                progress: progressHandler(label: name)
+            )
+            finishProgress()
+            print("standard input → " + output.path)
             return 0
         } catch {
             finishProgress()

@@ -33,6 +33,29 @@ public struct FileEncryptor: Sendable {
         )
     }
 
+    /// Encrypts bytes that have no file of their own (e.g. read from a pipe), stored as `name`.
+    ///
+    /// The container records the exact size before the data, so the bytes must be complete up
+    /// front. `name` must be a plain file name, and not one that would decrypt as an archive.
+    @discardableResult
+    public func encrypt(
+        data: Data,
+        named name: String,
+        into directory: URL,
+        password: String,
+        options: EncryptionOptions = EncryptionOptions(),
+        progress: ProgressHandler? = nil
+    ) throws -> URL {
+        guard !password.isEmpty else { throw EncryptionError.emptyPassword }
+        let originalName = try FileNameSanitizer.sanitize(name)
+        guard originalName == name, !BundleArchive.isBundleName(originalName) else { throw EncryptionError.invalidFileName }
+        return try encrypt(
+            source: DataByteSource(data),
+            originalName: originalName,
+            into: directory, password: password, options: options, progress: progress
+        )
+    }
+
     /// Packs `files` into a single encrypted archive named `<name>.pxbundle.pxenc`.
     /// Decrypting it recreates a folder called `name` containing every file.
     @discardableResult

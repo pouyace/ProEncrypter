@@ -30,6 +30,22 @@ final class FileCryptorTests: XCTestCase {
         }
     }
 
+    func testDataWithoutAFileIsStoredUnderItsGivenName() throws {
+        let original = randomBytes(200)
+        let encrypted = try encryptor.encrypt(data: original, named: "piped.log", into: workspace, password: password)
+        XCTAssertEqual(encrypted.lastPathComponent, "piped.log.pxenc")
+
+        let restored = try decryptor.decryptInMemory(fileAt: encrypted, password: password)
+        XCTAssertEqual(restored.fileName, "piped.log")
+        XCTAssertEqual(restored.data, original)
+
+        for badName in ["", "a/b", "..", "x.pxbundle", " padded "] {
+            XCTAssertThrowsError(try encryptor.encrypt(data: original, named: badName, into: workspace, password: password), badName) {
+                XCTAssertEqual($0 as? EncryptionError, .invalidFileName, badName)
+            }
+        }
+    }
+
     func testDecryptionRestoresOriginalFileName() throws {
         let source = try makeFile(named: "holiday photo.jpg", contents: randomBytes(300))
         let encrypted = try encryptor.encrypt(fileAt: source, into: workspace, password: password)
