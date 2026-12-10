@@ -123,6 +123,22 @@ final class PreviewModelTests: XCTestCase {
         XCTAssertNil(model.previewEntry("a.jpg"), "A single file has no entries")
     }
 
+    func testSaveWritesTheShownBytesAndNotAnArchiveList() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("PreviewSave-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        await model.show(encrypted, password: "pw")?.value
+        let target = folder.appendingPathComponent("copy.txt")
+
+        XCTAssertTrue(model.save(try XCTUnwrap(model.preview), to: target))
+        XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), "hello")
+
+        await showArchive()
+        XCTAssertFalse(model.save(try XCTUnwrap(model.preview), to: folder.appendingPathComponent("list")))
+        XCTAssertFalse(model.save(FilePreview(fileName: "x.txt", data: Data("x".utf8)), to: folder.appendingPathComponent("missing/x.txt")))
+        XCTAssertNotNil(model.errorMessage, "A failed write is reported")
+    }
+
     func testDismissForgetsTheArchive() async {
         await showArchive()
         await model.previewEntry("a.jpg")?.value

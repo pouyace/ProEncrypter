@@ -20,8 +20,8 @@ public struct CommandRunner {
     private let printError: (String) -> Void
     /// Raw bytes for `--stdout`; result lines never go here, so the pipe holds only the file.
     private let writeOutput: (Data) -> Void
-    /// Everything piped in, for `encrypt -`.
-    private let readInput: () throws -> Data
+    /// What is piped in, for `encrypt -` and `decrypt -`.
+    private let standardInput: () throws -> FileHandle
     private let progress: ProgressDisplay?
 
     public init(
@@ -32,11 +32,11 @@ public struct CommandRunner {
         print: @escaping (String) -> Void,
         printError: @escaping (String) -> Void,
         writeOutput: @escaping (Data) -> Void = { FileHandle.standardOutput.write($0) },
-        readInput: @escaping () throws -> Data = { try FileHandle.standardInput.readToEnd() ?? Data() },
+        pipedInput: @escaping () throws -> FileHandle = { FileHandle.standardInput },
         progress: ProgressDisplay? = nil
     ) {
         self.writeOutput = writeOutput
-        self.readInput = readInput
+        self.standardInput = pipedInput
         self.progress = progress
         self.terminal = terminal
         self.standardInput = standardInput
@@ -89,14 +89,32 @@ public struct CommandRunner {
                     // Each chunk is authenticated before it is written; a damaged tail still
                     // exits with 1, so `pxenc decrypt --stdout a | b && …` stays safe to chain.
                     return forEach(files) { url in
-                        try decryptor.streamPlaintext(
-                            fileAt: url,
+                        let progress = progressHandler(for: url)
+                        if isStandardInput(files) {
+                            try decryptor.streamPlaintext(
+                                reading: try standardInput(), password: password,
+                                entryPath: settings.selection?.first, progress: progress, to: writeOutput
+                            )
+                        } else {
+                            try decryptor.streamPlaintext(
+                                fileAt: url, password: password,
+                                entryPath: settings.selection?.first, progress: progress, to: writeOutput
+                            )
+                        }
+                        finishProgress()
+                    }
+                }
+                if isStandardInput(files) {
+                    return forEach(files) { _ in
+                        let output = try decryptor.decrypt(
+                            reading: try standardInput(),
+                            into: settings.outputDirectory.map(resolve) ?? currentDirectory,
                             password: password,
-                            entryPath: settings.selection?.first,
-                            progress: progressHandler(for: url),
-                            to: writeOutput
+                            selection: settings.selection,
+                            progress: progressHandler(label: "standard input")
                         )
                         finishProgress()
+                        print("standard input → " + output.path)
                     }
                 }
                 return forEach(files) { url in
@@ -206,7 +224,7 @@ public struct CommandRunner {
     private func encryptStandardInput(named name: String, settings: Invocation.Settings, password: String, encryptor: FileEncryptor) -> Int32 {
         do {
             let output = try encryptor.encrypt(
-                data: try readInput(),
+                data: try standardInput().readToEnd() ?? Data(),
                 named: name,
                 into: settings.outputDirectory.map(resolve) ?? currentDirectory,
                 password: password,
@@ -266,6 +284,11 @@ public struct CommandRunner {
 
     private func resolve(_ path: String) -> URL {
         URL(fileURLWithPath: (path as NSString).expandingTildeInPath, relativeTo: currentDirectory).standardizedFileURL
+    }
+
+    /// The parser lets "-" appear only on its own.
+    private func isStandardInput(_ files: [String]) -> Bool {
+        files == ["-"]
     }
 
     private func isDirectory(_ url: URL) -> Bool {

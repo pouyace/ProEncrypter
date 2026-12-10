@@ -17,10 +17,18 @@ final class OpenedContainer {
     private var storedByteCount: UInt64 = 0
     private var isFinished = false
 
-    init(source: URL, password: String, keyDeriver: KeyDeriving) throws {
+    convenience init(source: URL, password: String, keyDeriver: KeyDeriving) throws {
         guard !password.isEmpty else { throw EncryptionError.emptyPassword }
+        try self.init(input: try FileHandle(forReadingFrom: source), password: password, keyDeriver: keyDeriver)
+    }
 
-        let input = try FileHandle(forReadingFrom: source)
+    /// Reads strictly front to back, so `input` may be a pipe. Takes ownership: closed on
+    /// failure here, or by `close()`.
+    init(input: FileHandle, password: String, keyDeriver: KeyDeriving) throws {
+        guard !password.isEmpty else {
+            try? input.close()
+            throw EncryptionError.emptyPassword
+        }
         do {
             let header = try EncryptedFileHeader(parsing: try input.readExactly(EncryptedFileHeader.serializedLength))
             let key = try keyDeriver.deriveKey(from: password, parameters: header.keyDerivation)

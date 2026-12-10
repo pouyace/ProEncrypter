@@ -7,11 +7,13 @@ architecture review in the log at the bottom.
 ## Backlog (top = next)
 
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
-- [ ] App: "Save As…" from a preview, to restore just the file on screen (archive entry or single file)
-- [ ] CLI: `pxenc decrypt -` reads the encrypted file from standard input
+- [ ] App: drag the previewed file out of the preview sheet into Finder or Mail
+- [ ] CLI: `pxenc verify -` and `pxenc list -` read from standard input too
 
 ## Done
 
+- [x] App: "Save As…" from a preview, to restore just the file on screen (archive entry or single file)
+- [x] CLI: `pxenc decrypt -` reads the encrypted file from standard input
 - [x] App: "Copy" button for a text preview, through the sensitive clipboard (cleared after 60 s)
 - [x] CLI: `pxenc encrypt - --name <name>` encrypts what is piped in
 - [x] App: preview a single file inside an archive (image/text/PDF/audio/video) without restoring it
@@ -625,3 +627,18 @@ architecture review in the log at the bottom.
   `CommandRunner` gains a `readInput` closure, injected in tests like `writeOutput`.
 - App: the text preview's "Copy" goes through `SensitiveClipboard`, the same path as ⌘C in the
   text view, so both are concealed and cleared after a minute.
+
+### Iteration 41 — save from previews, decrypt from a pipe
+- `OpenedContainer` only ever read front to back, so it now opens from any `FileHandle`
+  (the URL initialiser became a convenience one). `FileDecryptor` gained
+  `decrypt(reading:…)` and `streamPlaintext(reading:…)`; both share the existing private
+  bodies, which now take an opened container instead of a URL, so the archive and
+  single-file rules are not duplicated. A core test feeds a real `Pipe` from another thread.
+- The container closes its handle on every failure path, including the empty-password check
+  that used to run before the handle existed.
+- CLI: `validateStandardInput` now serves `encrypt -` and `decrypt -` (only encrypting needs
+  `--name`). `CommandRunner` takes a `pipedInput` handle factory instead of a "read all"
+  closure, so tests can pass a file handle and decrypting streams instead of buffering.
+- App: `FilePreview` keeps the decrypted bytes it was built from (it already held them as an
+  image, text or player), so "Save As…" writes exactly what is on screen without decrypting
+  again. Archive listings carry no bytes, and the button is hidden for them.

@@ -79,6 +79,20 @@ final class PreviewModel: ObservableObject {
         }
     }
 
+    /// Writes the file on screen to `url`, chosen by the person in a save panel. The bytes come
+    /// from memory, so nothing is decrypted again; the write is atomic.
+    @discardableResult
+    func save(_ shown: FilePreview, to url: URL) -> Bool {
+        guard let data = shown.data else { return false }
+        do {
+            try data.write(to: url, options: .atomic)
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
     /// Back from one file to the archive's list.
     func closeEntryPreview() {
         entryPreview = nil

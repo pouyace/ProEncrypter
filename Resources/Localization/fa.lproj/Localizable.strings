@@ -212,3 +212,5 @@
 "Back" = "بازگشت";
 "This encrypted file is an archive. Choose one file inside it." = "این فایل رمزگذاری‌شده یک بایگانی است. یک فایل داخل آن را انتخاب کنید.";
 "Copy the whole text; the clipboard is cleared again after a minute" = "کپی کل متن؛ کلیپ‌بورد پس از یک دقیقه دوباره پاک می‌شود";
+"Save As…" = "ذخیره با نام…";
+"Save a decrypted copy of this file" = "ذخیرهٔ یک نسخهٔ رمزگشایی‌شده از این فایل";

@@ -53,7 +53,34 @@ public struct FileDecryptor: Sendable {
         selection: Set<String>? = nil,
         progress: ProgressHandler? = nil
     ) throws -> URL {
-        let container = try OpenedContainer(source: source, password: password, keyDeriver: keyDeriver)
+        try decrypt(
+            try OpenedContainer(source: source, password: password, keyDeriver: keyDeriver),
+            into: directory, selection: selection, progress: progress
+        )
+    }
+
+    /// Like `decrypt(fileAt:…)`, reading the encrypted bytes from `input` (e.g. a pipe), which
+    /// is read front to back exactly once and closed afterwards.
+    @discardableResult
+    public func decrypt(
+        reading input: FileHandle,
+        into directory: URL,
+        password: String,
+        selection: Set<String>? = nil,
+        progress: ProgressHandler? = nil
+    ) throws -> URL {
+        try decrypt(
+            try OpenedContainer(input: input, password: password, keyDeriver: keyDeriver),
+            into: directory, selection: selection, progress: progress
+        )
+    }
+
+    private func decrypt(
+        _ container: OpenedContainer,
+        into directory: URL,
+        selection: Set<String>?,
+        progress: ProgressHandler?
+    ) throws -> URL {
         defer { container.close() }
 
         let fileName = try container.metadata.sanitizedFileName()
@@ -137,7 +164,8 @@ public struct FileDecryptor: Sendable {
     ) throws -> DecryptedContent {
         var data = Data()
         let entry = try readPlaintext(
-            of: source, password: password, entryPath: entryPath, maximumByteCount: maximumByteCount, progress: nil
+            of: try OpenedContainer(source: source, password: password, keyDeriver: keyDeriver),
+            entryPath: entryPath, maximumByteCount: maximumByteCount, progress: nil
         ) { data.append($0) }
         return DecryptedContent(fileName: (entry as NSString).lastPathComponent, data: data)
     }
@@ -156,18 +184,34 @@ public struct FileDecryptor: Sendable {
         progress: ProgressHandler? = nil,
         to output: (Data) throws -> Void
     ) throws -> String {
-        try readPlaintext(of: source, password: password, entryPath: entryPath, maximumByteCount: nil, progress: progress, to: output)
+        try readPlaintext(
+            of: try OpenedContainer(source: source, password: password, keyDeriver: keyDeriver),
+            entryPath: entryPath, maximumByteCount: nil, progress: progress, to: output
+        )
+    }
+
+    /// Like `streamPlaintext(fileAt:…)`, reading the encrypted bytes from `input` (e.g. a pipe).
+    @discardableResult
+    public func streamPlaintext(
+        reading input: FileHandle,
+        password: String,
+        entryPath: String? = nil,
+        progress: ProgressHandler? = nil,
+        to output: (Data) throws -> Void
+    ) throws -> String {
+        try readPlaintext(
+            of: try OpenedContainer(input: input, password: password, keyDeriver: keyDeriver),
+            entryPath: entryPath, maximumByteCount: nil, progress: progress, to: output
+        )
     }
 
     private func readPlaintext(
-        of source: URL,
-        password: String,
+        of container: OpenedContainer,
         entryPath: String?,
         maximumByteCount: UInt64?,
         progress: ProgressHandler?,
         to output: (Data) throws -> Void
     ) throws -> String {
-        let container = try OpenedContainer(source: source, password: password, keyDeriver: keyDeriver)
         defer { container.close() }
         let fileName = try container.metadata.sanitizedFileName()
         guard BundleArchive.isBundleName(fileName) else {

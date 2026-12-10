@@ -60,7 +60,9 @@ final class ArgumentParserTests: XCTestCase {
             (["encrypt", "-", "--name", "x", "--password-stdin"], "Standard input holds the data; the password is asked at the terminal instead of --password-stdin."),
             (["encrypt", "-", "--name", "x", "--archive", "A"], "--archive and --remove-original need files, not standard input."),
             (["encrypt", "-", "--name", "a/b"], "--name needs a plain file name, like 'notes.txt'."),
-            (["decrypt", "a.pxenc", "--name", "x"], "--name cannot be used with decrypt.")
+            (["decrypt", "a.pxenc", "--name", "x"], "--name cannot be used with decrypt."),
+            (["decrypt", "-", "--password-stdin"], "Standard input holds the data; the password is asked at the terminal instead of --password-stdin."),
+            (["decrypt", "-", "a.pxenc"], "'-' (standard input) cannot be mixed with files.")
         ]
         for (arguments, message) in cases {
             XCTAssertThrowsError(try ArgumentParser.parse(arguments), arguments.joined(separator: " ")) {
@@ -99,7 +101,12 @@ final class CommandRunnerTests: XCTestCase {
             print: { [unowned self] in out.append($0) },
             printError: { [unowned self] in errors.append($0) },
             writeOutput: { [unowned self] in written.append($0) },
-            readInput: { [unowned self] in piped }
+            pipedInput: { [unowned self] in
+                // A file handle stands in for the pipe; the decryptor reads it front to back.
+                let url = workspace.appendingPathComponent("stdin-\(UUID().uuidString)")
+                try piped.write(to: url)
+                return try FileHandle(forReadingFrom: url)
+            }
         )
     }
 
@@ -292,6 +299,24 @@ final class CommandRunnerTests: XCTestCase {
         XCTAssertEqual(try run(["decrypt", "log.txt.pxenc", "--stdout"], passwords: ["pw"]), 0)
         XCTAssertEqual(String(decoding: written, as: UTF8.self), "from a pipe")
         XCTAssertTrue(errors.isEmpty, "\(errors)")
+    }
+
+    func testDecryptsWhatIsPipedIn() throws {
+        try Data("meet at nine".utf8).write(to: workspace.appendingPathComponent("note.txt"))
+        XCTAssertEqual(try run(["encrypt", "note.txt", "--password-stdin"], standardInput: ["pw"]), 0)
+        piped = try Data(contentsOf: workspace.appendingPathComponent("note.txt.pxenc"))
+        try FileManager.default.createDirectory(at: workspace.appendingPathComponent("out"), withIntermediateDirectories: true)
+
+        XCTAssertEqual(try run(["decrypt", "-", "-o", "out"], passwords: ["pw"]), 0)
+        XCTAssertEqual(try String(contentsOf: workspace.appendingPathComponent("out/note.txt"), encoding: .utf8), "meet at nine")
+        XCTAssertEqual(out.last, "standard input → " + workspace.appendingPathComponent("out/note.txt").path)
+
+        XCTAssertEqual(try run(["decrypt", "-", "--stdout"], passwords: ["pw"]), 0)
+        XCTAssertEqual(String(decoding: written, as: UTF8.self), "meet at nine")
+
+        piped = piped.dropLast(5)
+        XCTAssertEqual(try run(["decrypt", "-", "--stdout"], passwords: ["pw"]), 1, "A cut-off pipe fails")
+        XCTAssertEqual(errors.last, "pxenc: -: " + EncryptionError.corruptedFile.localizedDescription)
     }
 
     func testPipedDataCannotPretendToBeAnArchive() throws {

@@ -115,7 +115,7 @@ public enum ArgumentParser {
         }
         guard !files.isEmpty else { throw UsageError("No files given.") }
         if settings.writesToStandardOutput { try validateStandardOutput(files: files, settings: settings) }
-        if kind == .encrypt { try validateStandardInput(files: files, settings: settings) }
+        if kind == .encrypt || kind == .decrypt { try validateStandardInput(files: files, settings: settings, kind: kind) }
 
         switch kind {
         case .encrypt: return .encrypt(files: files, settings: settings)
@@ -135,15 +135,17 @@ public enum ArgumentParser {
         }
     }
 
-    /// "-" reads the data from a pipe, so it stands alone, needs a name to store, and leaves
-    /// standard input to the data (the password comes from the terminal).
-    private static func validateStandardInput(files: [String], settings: Invocation.Settings) throws {
+    /// "-" reads from a pipe, so it stands alone and leaves standard input to the data (the
+    /// password comes from the terminal). Encrypting also needs a name to store.
+    private static func validateStandardInput(files: [String], settings: Invocation.Settings, kind: CommandKind) throws {
         guard files.contains("-") else {
             if settings.inputName != nil { throw UsageError("--name is only for data read from standard input ('-').") }
             return
         }
         guard files == ["-"] else { throw UsageError("'-' (standard input) cannot be mixed with files.") }
-        guard settings.inputName != nil else { throw UsageError("Name the data from standard input with --name, like --name notes.txt.") }
+        guard kind == .decrypt || settings.inputName != nil else {
+            throw UsageError("Name the data from standard input with --name, like --name notes.txt.")
+        }
         guard !settings.readsPasswordFromStandardInput else {
             throw UsageError("Standard input holds the data; the password is asked at the terminal instead of --password-stdin.")
         }
@@ -155,6 +157,7 @@ public enum ArgumentParser {
     public static let usage = """
     Usage: pxenc <command> [options] <file>...
            pxenc encrypt [options] --name <name> -      (encrypt what is piped in)
+           pxenc decrypt [options] -                    (decrypt what is piped in)
 
     Commands:
       encrypt   Lock files into .pxenc files next to them (or in --output)

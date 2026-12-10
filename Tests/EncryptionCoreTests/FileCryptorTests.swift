@@ -46,6 +46,24 @@ final class FileCryptorTests: XCTestCase {
         }
     }
 
+    func testDecryptsFromAHandleReadOnceFrontToBack() throws {
+        let original = randomBytes(1_000)
+        let encrypted = try encryptor.encrypt(data: original, named: "stream.bin", into: workspace, password: password)
+
+        // A real pipe proves nothing seeks: the writer fills it while the decryptor reads.
+        let pipe = Pipe()
+        let bytes = try Data(contentsOf: encrypted)
+        let writer = Thread {
+            pipe.fileHandleForWriting.write(bytes)
+            try? pipe.fileHandleForWriting.close()
+        }
+        writer.start()
+        let restored = try decryptor.decrypt(reading: pipe.fileHandleForReading, into: try makeDirectory("out"), password: password)
+
+        XCTAssertEqual(restored.lastPathComponent, "stream.bin")
+        XCTAssertEqual(try Data(contentsOf: restored), original)
+    }
+
     func testDecryptionRestoresOriginalFileName() throws {
         let source = try makeFile(named: "holiday photo.jpg", contents: randomBytes(300))
         let encrypted = try encryptor.encrypt(fileAt: source, into: workspace, password: password)

@@ -1,3 +1,4 @@
+import AppKit
 import AVFoundation
 import EncryptionCore
 import PDFKit
@@ -49,6 +50,13 @@ struct PreviewSheet: View {
                 }
                 .help("Copy the whole text; the clipboard is cleared again after a minute")
             }
+            if shown.data != nil {
+                Button(action: saveShownFile) {
+                    Label("Save As…", systemImage: "square.and.arrow.down")
+                }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .help("Save a decrypted copy of this file")
+            }
             Button("Done") { dismiss() }
                 .keyboardShortcut(.cancelAction)
         }
@@ -92,6 +100,16 @@ struct PreviewSheet: View {
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 360)
             }
+        }
+    }
+
+    private func saveShownFile() {
+        let file = shown
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = file.fileName
+        panel.canCreateDirectories = true
+        if panel.runModal() == .OK, let url = panel.url, model.save(file, to: url) {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
         }
     }
 

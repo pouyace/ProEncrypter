@@ -23,10 +23,11 @@ struct FilePreview: Identifiable {
     let id = UUID()
     let fileName: String
     let content: Content
+    /// The decrypted bytes, kept so "Save As…" writes exactly what is shown; `nil` for an archive list.
+    let data: Data?
 
     init(fileName: String, data: Data) {
-        self.fileName = fileName
-        self.content = Self.classify(data, fileExtension: (fileName as NSString).pathExtension)
+        self.init(fileName: fileName, content: Self.classify(data, fileExtension: (fileName as NSString).pathExtension), data: data)
     }
 
     init(_ decrypted: DecryptedContent) {
@@ -38,13 +39,14 @@ struct FilePreview: Identifiable {
         case .file(let decrypted):
             self.init(decrypted)
         case .archive(let name, let entries):
-            self.init(fileName: name, content: .archive(entries))
+            self.init(fileName: name, content: .archive(entries), data: nil)
         }
     }
 
-    private init(fileName: String, content: Content) {
+    private init(fileName: String, content: Content, data: Data?) {
         self.fileName = fileName
         self.content = content
+        self.data = data
     }
 
     /// Picks the richest representation the data supports.
