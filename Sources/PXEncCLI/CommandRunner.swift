@@ -21,7 +21,7 @@ public struct CommandRunner {
     /// Raw bytes for `--stdout`; result lines never go here, so the pipe holds only the file.
     private let writeOutput: (Data) -> Void
     /// What is piped in, for `encrypt -` and `decrypt -`.
-    private let standardInput: () throws -> FileHandle
+    private let pipedInput: () throws -> FileHandle
     private let progress: ProgressDisplay?
 
     public init(
@@ -36,7 +36,7 @@ public struct CommandRunner {
         progress: ProgressDisplay? = nil
     ) {
         self.writeOutput = writeOutput
-        self.standardInput = pipedInput
+        self.pipedInput = pipedInput
         self.progress = progress
         self.terminal = terminal
         self.standardInput = standardInput
@@ -92,7 +92,7 @@ public struct CommandRunner {
                         let progress = progressHandler(for: url)
                         if isStandardInput(files) {
                             try decryptor.streamPlaintext(
-                                reading: try standardInput(), password: password,
+                                reading: try pipedInput(), password: password,
                                 entryPath: settings.selection?.first, progress: progress, to: writeOutput
                             )
                         } else {
@@ -107,7 +107,7 @@ public struct CommandRunner {
                 if isStandardInput(files) {
                     return forEach(files) { _ in
                         let output = try decryptor.decrypt(
-                            reading: try standardInput(),
+                            reading: try pipedInput(),
                             into: settings.outputDirectory.map(resolve) ?? currentDirectory,
                             password: password,
                             selection: settings.selection,
@@ -224,7 +224,7 @@ public struct CommandRunner {
     private func encryptStandardInput(named name: String, settings: Invocation.Settings, password: String, encryptor: FileEncryptor) -> Int32 {
         do {
             let output = try encryptor.encrypt(
-                data: try standardInput().readToEnd() ?? Data(),
+                data: try pipedInput().readToEnd() ?? Data(),
                 named: name,
                 into: settings.outputDirectory.map(resolve) ?? currentDirectory,
                 password: password,
