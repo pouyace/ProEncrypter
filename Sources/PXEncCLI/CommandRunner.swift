@@ -85,67 +85,45 @@ public struct CommandRunner {
         case .decrypt(let files, let settings):
             return withSecrets(settings, confirming: false) { password, deriver in
                 let decryptor = FileDecryptor(keyDeriver: deriver)
-                if settings.writesToStandardOutput {
-                    // Each chunk is authenticated before it is written; a damaged tail still
-                    // exits with 1, so `pxenc decrypt --stdout a | b && …` stays safe to chain.
-                    return forEach(files) { url in
-                        let progress = progressHandler(for: url)
-                        if isStandardInput(files) {
-                            try decryptor.streamPlaintext(
-                                reading: try pipedInput(), password: password,
-                                entryPath: settings.selection?.first, progress: progress, to: writeOutput
-                            )
-                        } else {
-                            try decryptor.streamPlaintext(
-                                fileAt: url, password: password,
-                                entryPath: settings.selection?.first, progress: progress, to: writeOutput
-                            )
-                        }
-                        finishProgress()
-                    }
-                }
-                if isStandardInput(files) {
-                    return forEach(files) { _ in
-                        let output = try decryptor.decrypt(
-                            reading: try pipedInput(),
-                            into: settings.outputDirectory.map(resolve) ?? currentDirectory,
-                            password: password,
-                            selection: settings.selection,
-                            progress: progressHandler(label: "standard input")
+                return forEachSource(files) { source, url, name in
+                    if settings.writesToStandardOutput {
+                        // Each chunk is authenticated before it is written; a damaged tail still
+                        // exits with 1, so `pxenc decrypt --stdout a | b && …` stays safe to chain.
+                        try decryptor.streamPlaintext(
+                            source, password: password, entryPath: settings.selection?.first,
+                            progress: progressHandler(label: name), to: writeOutput
                         )
                         finishProgress()
-                        print("standard input → " + output.path)
+                        return
                     }
-                }
-                return forEach(files) { url in
                     let output = try decryptor.decrypt(
-                        fileAt: url,
+                        source,
                         into: outputDirectory(settings, for: url),
                         password: password,
                         selection: settings.selection,
-                        progress: progressHandler(for: url)
+                        progress: progressHandler(label: name)
                     )
                     finishProgress()
-                    print(url.lastPathComponent + " → " + output.path)
+                    print(name + " → " + output.path)
                 }
             }
         case .list(let files, let settings):
             return withSecrets(settings, confirming: false) { password, deriver in
                 let decryptor = FileDecryptor(keyDeriver: deriver)
-                return forEach(files) { url in
-                    let entries = try decryptor.listArchive(fileAt: url, password: password, progress: progressHandler(for: url))
+                return forEachSource(files) { source, _, name in
+                    let entries = try decryptor.listArchive(source, password: password, progress: progressHandler(label: name))
                     finishProgress()
-                    if files.count > 1 { print(url.lastPathComponent + ":") }
+                    if files.count > 1 { print(name + ":") }
                     entries.forEach { print(Self.listing($0)) }
                 }
             }
         case .verify(let files, let settings):
             return withSecrets(settings, confirming: false) { password, deriver in
                 let decryptor = FileDecryptor(keyDeriver: deriver)
-                return forEach(files) { url in
-                    let info = try decryptor.verify(fileAt: url, password: password, progress: progressHandler(for: url))
+                return forEachSource(files) { source, _, name in
+                    let info = try decryptor.verify(source, password: password, progress: progressHandler(label: name))
                     finishProgress()
-                    print(url.lastPathComponent + ": OK (" + info.originalFileName + ", "
+                    print(name + ": OK (" + info.originalFileName + ", "
                         + ByteCountFormatter.string(fromByteCount: Int64(info.originalByteCount), countStyle: .file) + ")")
                 }
             }
@@ -286,9 +264,17 @@ public struct CommandRunner {
         URL(fileURLWithPath: (path as NSString).expandingTildeInPath, relativeTo: currentDirectory).standardizedFileURL
     }
 
-    /// The parser lets "-" appear only on its own.
-    private func isStandardInput(_ files: [String]) -> Bool {
-        files == ["-"]
+    /// `forEach` for encrypted inputs: "-" (which the parser lets appear only on its own) is
+    /// the piped input. `name` labels results and progress; the URL places outputs (for "-",
+    /// in the working folder).
+    private func forEachSource(_ files: [String], _ work: (EncryptedSource, URL, String) throws -> Void) -> Int32 {
+        forEach(files) { url in
+            if files == ["-"] {
+                try work(.handle(try pipedInput()), url, "standard input")
+            } else {
+                try work(.file(url), url, url.lastPathComponent)
+            }
+        }
     }
 
     private func isDirectory(_ url: URL) -> Bool {

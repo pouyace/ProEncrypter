@@ -32,7 +32,11 @@ struct PreviewSheet: View {
                     Label("Back", systemImage: "chevron.backward")
                 }
                 .keyboardShortcut("[", modifiers: .command)
-            } else {
+            }
+            if let data = shown.data {
+                FileDragHandle(fileName: shown.fileName, data: data)
+                    .frame(width: 24, height: 24)
+            } else if model.entryPreview == nil {
                 Image(systemName: "eye.fill")
                     .foregroundStyle(Theme.accentGradient)
             }

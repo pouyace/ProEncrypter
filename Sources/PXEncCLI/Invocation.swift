@@ -115,7 +115,7 @@ public enum ArgumentParser {
         }
         guard !files.isEmpty else { throw UsageError("No files given.") }
         if settings.writesToStandardOutput { try validateStandardOutput(files: files, settings: settings) }
-        if kind == .encrypt || kind == .decrypt { try validateStandardInput(files: files, settings: settings, kind: kind) }
+        if kind != .info { try validateStandardInput(files: files, settings: settings, kind: kind) }
 
         switch kind {
         case .encrypt: return .encrypt(files: files, settings: settings)
@@ -136,14 +136,15 @@ public enum ArgumentParser {
     }
 
     /// "-" reads from a pipe, so it stands alone and leaves standard input to the data (the
-    /// password comes from the terminal). Encrypting also needs a name to store.
+    /// password comes from the terminal). Encrypting also needs a name to store; decrypt,
+    /// verify and list read an encrypted file from it.
     private static func validateStandardInput(files: [String], settings: Invocation.Settings, kind: CommandKind) throws {
         guard files.contains("-") else {
             if settings.inputName != nil { throw UsageError("--name is only for data read from standard input ('-').") }
             return
         }
         guard files == ["-"] else { throw UsageError("'-' (standard input) cannot be mixed with files.") }
-        guard kind == .decrypt || settings.inputName != nil else {
+        guard kind != .encrypt || settings.inputName != nil else {
             throw UsageError("Name the data from standard input with --name, like --name notes.txt.")
         }
         guard !settings.readsPasswordFromStandardInput else {
@@ -157,7 +158,7 @@ public enum ArgumentParser {
     public static let usage = """
     Usage: pxenc <command> [options] <file>...
            pxenc encrypt [options] --name <name> -      (encrypt what is piped in)
-           pxenc decrypt [options] -                    (decrypt what is piped in)
+           pxenc decrypt|verify|list [options] -        (read the encrypted file from a pipe)
 
     Commands:
       encrypt   Lock files into .pxenc files next to them (or in --output)

@@ -319,6 +319,21 @@ final class CommandRunnerTests: XCTestCase {
         XCTAssertEqual(errors.last, "pxenc: -: " + EncryptionError.corruptedFile.localizedDescription)
     }
 
+    func testVerifyAndListReadFromAPipeToo() throws {
+        let day = workspace.appendingPathComponent("Trip/Day 1", isDirectory: true)
+        try FileManager.default.createDirectory(at: day, withIntermediateDirectories: true)
+        try Data("sea".utf8).write(to: day.appendingPathComponent("beach.txt"))
+        XCTAssertEqual(try run(["encrypt", "Trip", "--archive", "Trip", "--password-stdin"], standardInput: ["pw"]), 0)
+        piped = try Data(contentsOf: workspace.appendingPathComponent("Trip.pxbundle.pxenc"))
+        out = []
+
+        XCTAssertEqual(try run(["verify", "-"], passwords: ["pw"]), 0)
+        XCTAssertTrue(out.last?.hasPrefix("standard input: OK (Trip.pxbundle, ") == true, "\(out)")
+        XCTAssertEqual(try run(["list", "-"], passwords: ["pw"]), 0)
+        XCTAssertTrue(out.last?.hasSuffix("beach.txt") == true, "\(out)")
+        XCTAssertThrowsError(try run(["list", "-", "--password-stdin"], standardInput: ["pw"]), "Rejected before running")
+    }
+
     func testPipedDataCannotPretendToBeAnArchive() throws {
         XCTAssertEqual(try run(["encrypt", "-", "--name", "x.pxbundle"], passwords: ["pw", "pw"]), 1)
         XCTAssertEqual(errors.last, "pxenc: x.pxbundle: " + EncryptionError.invalidFileName.localizedDescription)

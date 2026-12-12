@@ -58,7 +58,7 @@ final class FileCryptorTests: XCTestCase {
             try? pipe.fileHandleForWriting.close()
         }
         writer.start()
-        let restored = try decryptor.decrypt(reading: pipe.fileHandleForReading, into: try makeDirectory("out"), password: password)
+        let restored = try decryptor.decrypt(.handle(pipe.fileHandleForReading), into: try makeDirectory("out"), password: password)
 
         XCTAssertEqual(restored.lastPathComponent, "stream.bin")
         XCTAssertEqual(try Data(contentsOf: restored), original)

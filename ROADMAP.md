@@ -7,11 +7,13 @@ architecture review in the log at the bottom.
 ## Backlog (top = next)
 
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
-- [ ] App: drag the previewed file out of the preview sheet into Finder or Mail
-- [ ] CLI: `pxenc verify -` and `pxenc list -` read from standard input too
+- [ ] App: open a previewed file in another app (e.g. Preview, QuickTime) without saving it next to the original
+- [ ] CLI: `pxenc info -` reads the clear header from a pipe
 
 ## Done
 
+- [x] App: drag the previewed file out of the preview sheet into Finder or Mail (file promise, no temporary copy)
+- [x] CLI: `pxenc verify -` and `pxenc list -` read from standard input too
 - [x] App: "Save As…" from a preview, to restore just the file on screen (archive entry or single file)
 - [x] CLI: `pxenc decrypt -` reads the encrypted file from standard input
 - [x] App: "Copy" button for a text preview, through the sensitive clipboard (cleared after 60 s)
@@ -642,3 +644,15 @@ architecture review in the log at the bottom.
 - App: `FilePreview` keeps the decrypted bytes it was built from (it already held them as an
   image, text or player), so "Save As…" writes exactly what is on screen without decrypting
   again. Archive listings carry no bytes, and the button is hidden for them.
+
+### Iteration 42 — drag out of previews, pipes for verify and list
+- Refactor: last iteration's `decrypt(reading:)` / `streamPlaintext(reading:)` pairs would
+  have doubled again for verify and list. `FileDecryptor` now takes an `EncryptedSource`
+  (`.file(URL)` or `.handle(FileHandle)`) in its four reading operations; the `fileAt:`
+  methods stay as one-line wrappers so the app is untouched, and one private `open` makes the
+  container. The CLI's three commands lost their "-" special cases: `forEachSource` hands each
+  command a source, a URL for placing output and a display name ("standard input" for "-").
+- The drag handle uses `NSFilePromiseProvider`: Finder or Mail names the destination and the
+  bytes are written there directly. A URL-based `NSItemProvider` (as the file list uses) would
+  have needed the plaintext in a temporary file first. The promise's delegate is held by the
+  view because the provider only keeps it weakly; its write logic is tested without a drag.
