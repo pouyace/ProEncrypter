@@ -6,12 +6,16 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
+- [ ] iPhone step 2: shared `ProEncrypterKit` module (view models, models, services) for macOS + iOS — see docs/iOS.md
+- [ ] iPhone step 3: iPhone app target (XcodeGen), pick/encrypt/decrypt/save/share, preview, text
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 - [ ] App: Settings toggle to delete opened copies sooner (when the preview closes)
 - [ ] CLI: `pxenc info --json` for scripts (format, level, keyfile, padded)
 
 ## Done
 
+- [x] iPhone step 1: EncryptionCore declared for iOS 16; CI tests it in an iOS simulator
+- [x] Release workflow: publishing a GitHub Release builds and attaches the app, `pxenc` and checksums
 - [x] App: open a previewed file in its default app through a private copy, deleted on lock/quit/next launch
 - [x] CLI: `pxenc info -` reads the clear header from a pipe
 - [x] App: drag the previewed file out of the preview sheet into Finder or Mail (file promise, no temporary copy)
@@ -682,4 +686,16 @@ architecture review in the log at the bottom.
   way to run it; the README says what `swift run` lacks. Settings checks
   `LanguageStore.hasTranslations(for:)` (is there a `Localizable.strings` for that language in
   the running bundle?) and, when not, says so in English instead of silently doing nothing.
+
+### Iteration 44 — release pipeline, iPhone groundwork
+- Releases: `release.yml` runs when a GitHub Release is published (the session cannot push
+  tags, so the release is created through the API, which creates the tag on GitHub). It tests,
+  builds the tag, checks that the app's and `pxenc`'s versions equal the tag, and attaches the
+  zipped app, the `pxenc` binary and SHA-256 sums. Notes live in `docs/releases/<tag>.md`.
+- iOS: the engine imported only Foundation, CryptoKit, CommonCrypto and Security, so declaring
+  iOS 16 was all it needed. `Package.swift` reads `PROENCRYPTER_CORE_ONLY` to drop the Mac
+  targets, because xcodebuild resolves the whole package for the chosen destination; the new
+  `ios-core` CI job tests the engine in a simulator it picks from what the runner has.
+- The rest is planned in docs/iOS.md: one shared module with the view models, behind small
+  platform protocols, then a thin iPhone app on top.
 

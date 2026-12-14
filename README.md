@@ -55,6 +55,11 @@ password to get the original back.
 - macOS 13 Ventura or later
 - Xcode 15+ / Swift 5.9+
 
+## iPhone
+
+An iPhone app is in progress: the encryption engine already builds for iOS and passes its
+tests in an iPhone simulator on every CI run. The plan is in [docs/iOS.md](docs/iOS.md).
+
 ## Build & run
 
 Build the app bundle into `build/ProEncrypter.app` and open it:

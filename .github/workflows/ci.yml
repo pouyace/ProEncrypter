@@ -41,3 +41,32 @@ jobs:
         with:
           name: ProEncrypter-app
           path: build/ProEncrypter.zip
+
+  # The engine also has to work on iPhone: build it and run all its tests in an iOS simulator.
+  ios-core:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      PROENCRYPTER_CORE_ONLY: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Pick an iPhone simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for runtime, list_ in sorted(devices.items(), reverse=True)
+                     if "iOS" in runtime for d in list_ if d["name"].startswith("iPhone")))')
+          echo "SIMULATOR=$udid" >> "$GITHUB_ENV"
+          echo "Using simulator $udid"
+
+      - name: Test EncryptionCore on iOS
+        run: |
+          # Xcode names the package-wide scheme "<name>-Package" only when there are several
+          # products; in core-only mode the engine's own scheme carries its tests.
+          xcodebuild -list | tee schemes.txt
+          scheme=EncryptionCore
+          grep -q "ProEncrypter-Package" schemes.txt && scheme=ProEncrypter-Package
+          xcodebuild test -scheme "$scheme" -destination "id=$SIMULATOR" -quiet
+
