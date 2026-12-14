@@ -52,12 +52,22 @@ struct PreviewSheet: View {
                 } label: {
                     Label("Copy", systemImage: "doc.on.doc")
                 }
+                .labelStyle(.iconOnly)
                 .help("Copy the whole text; the clipboard is cleared again after a minute")
             }
             if shown.data != nil {
+                Button {
+                    model.openInDefaultApp(shown)
+                } label: {
+                    Label("Open in Default App", systemImage: "arrow.up.forward.app")
+                }
+                .labelStyle(.iconOnly)
+                .keyboardShortcut("o", modifiers: [.command, .shift])
+                .help("Open in the app that usually opens this kind of file. The temporary copy is deleted when the Mac locks or ProEncrypter quits.")
                 Button(action: saveShownFile) {
                     Label("Save As…", systemImage: "square.and.arrow.down")
                 }
+                .labelStyle(.iconOnly)
                 .keyboardShortcut("s", modifiers: [.command, .shift])
                 .help("Save a decrypted copy of this file")
             }

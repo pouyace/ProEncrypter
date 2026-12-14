@@ -21,6 +21,7 @@ password to get the original back.
 - Per-file progress, cancel at any time, reveal results in Finder
 - Preview encrypted photos, PDFs, audio, videos and text right in the app — decrypted in memory only, never saved
 - Save just the file you are previewing — a single file or one file from an archive — with "Save As…" (⇧⌘S), or drag its icon into Finder or Mail; the decrypted copy is written straight to where you drop it
+- Open a previewed file in the app that usually opens it (⇧⌘O) — through a private temporary copy that is deleted when the Mac locks or ProEncrypter quits
 - Copy a previewed text with one click; the clipboard is concealed from clipboard managers and cleared after a minute
 - Preview an encrypted archive as its file list, open any file in it from memory (double-click), and restore only the files or folders you pick ("Decrypt Selected…")
 - Optional keyfile as a second factor: choose any file or create a random one; files then need both.
@@ -132,8 +133,8 @@ keyfile. Folders go into one archive with `--archive`, which decrypts back into 
 subfolders. `--stdout` sends one decrypted file (for an archive, the one named with `--only`)
 to a pipe; each chunk is checked before it is written, and a damaged file still ends with exit
 status 1. `encrypt -` encrypts what is piped in under the name given with `--name` (the data
-is held in memory, and the password is asked at the terminal). `decrypt -`, `verify -` and
-`list -` read an encrypted file from a pipe as it arrives; `decrypt` writes it into the working
+is held in memory, and the password is asked at the terminal). `decrypt -`, `verify -`,
+`list -` and `info -` read an encrypted file from a pipe as it arrives; `decrypt` writes it into the working
 folder, `--output` or `--stdout`. For tab completion in zsh, add `eval "$(pxenc completion zsh)"` to `~/.zshrc`. In a
 terminal, a progress line shows how far each file is. `pxenc --help` lists every option. It exits with 1 if any file failed and 2 for a usage
 error. Or run it from the checkout with `swift run pxenc --help`.

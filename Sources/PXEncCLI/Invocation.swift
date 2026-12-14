@@ -115,7 +115,7 @@ public enum ArgumentParser {
         }
         guard !files.isEmpty else { throw UsageError("No files given.") }
         if settings.writesToStandardOutput { try validateStandardOutput(files: files, settings: settings) }
-        if kind != .info { try validateStandardInput(files: files, settings: settings, kind: kind) }
+        try validateStandardInput(files: files, settings: settings, kind: kind)
 
         switch kind {
         case .encrypt: return .encrypt(files: files, settings: settings)
@@ -158,7 +158,7 @@ public enum ArgumentParser {
     public static let usage = """
     Usage: pxenc <command> [options] <file>...
            pxenc encrypt [options] --name <name> -      (encrypt what is piped in)
-           pxenc decrypt|verify|list [options] -        (read the encrypted file from a pipe)
+           pxenc decrypt|verify|list|info [options] -   (read the encrypted file from a pipe)
 
     Commands:
       encrypt   Lock files into .pxenc files next to them (or in --output)

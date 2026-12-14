@@ -1,3 +1,4 @@
+import AppKit
 import EncryptionCore
 import Foundation
 
@@ -25,11 +26,19 @@ final class PreviewModel: ObservableObject {
     var onPreviewed: (@MainActor (URL) -> Void)?
 
     private let previewer: FilePreviewing
+    private let openedCopies: OpenedCopyStore
+    private let openFile: (URL) -> Void
     /// What opened the archive on screen, kept only while it is shown.
     private var archiveSource: (url: URL, password: String, keyfile: Keyfile?)?
 
-    init(previewer: FilePreviewing = FilePreviewService()) {
+    init(
+        previewer: FilePreviewing = FilePreviewService(),
+        openedCopies: OpenedCopyStore = OpenedCopyStore(),
+        openFile: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) }
+    ) {
         self.previewer = previewer
+        self.openedCopies = openedCopies
+        self.openFile = openFile
     }
 
     /// Only encrypted files can be previewed, one at a time, with a typed or saved password.
@@ -91,6 +100,25 @@ final class PreviewModel: ObservableObject {
             errorMessage = error.localizedDescription
             return false
         }
+    }
+
+    /// Hands the file on screen to the app macOS opens it with (Preview, QuickTime, …), through a
+    /// short-lived private copy; see `OpenedCopyStore` for when copies are deleted.
+    @discardableResult
+    func openInDefaultApp(_ shown: FilePreview) -> Bool {
+        guard let data = shown.data else { return false }
+        do {
+            openFile(try openedCopies.write(data, named: shown.fileName))
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    /// Deletes every copy opened in another app (the Mac locked, or the app is quitting).
+    func removeOpenedCopies() {
+        openedCopies.removeAll()
     }
 
     /// Back from one file to the archive's list.

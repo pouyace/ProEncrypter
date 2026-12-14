@@ -68,6 +68,7 @@ struct ProEncrypterApp: App {
                             changePasswordModel.dismiss()
                             textModel.dismiss()
                             previewModel.dismiss()
+                            previewModel.removeOpenedCopies()
                         }
                     )
                 }
@@ -99,7 +100,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         activityMonitor = monitor
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        // Decrypted copies opened in other apps never outlive the app.
+        OpenedCopyStore().removeAll()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Left over if the app crashed or was force-quit last time.
+        OpenedCopyStore().removeAll()
         // Needed when launched via `swift run` (no app bundle) to get a Dock icon and focus.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)

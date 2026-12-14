@@ -139,6 +139,27 @@ final class PreviewModelTests: XCTestCase {
         XCTAssertNotNil(model.errorMessage, "A failed write is reported")
     }
 
+    func testOpenInDefaultAppHandsOverAPrivateCopy() async throws {
+        let store = OpenedCopyStore(
+            directory: FileManager.default.temporaryDirectory.appendingPathComponent("Opened-\(UUID().uuidString)", isDirectory: true)
+        )
+        defer { store.removeAll() }
+        var opened: [URL] = []
+        model = PreviewModel(previewer: previewer, openedCopies: store, openFile: { opened.append($0) })
+        await model.show(encrypted, password: "pw")?.value
+
+        XCTAssertTrue(model.openInDefaultApp(try XCTUnwrap(model.preview)))
+        XCTAssertEqual(opened.map(\.lastPathComponent), ["notes.txt"])
+        XCTAssertEqual(try String(contentsOf: opened[0], encoding: .utf8), "hello")
+
+        model.removeOpenedCopies()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: opened[0].path))
+
+        await showArchive()
+        XCTAssertFalse(model.openInDefaultApp(try XCTUnwrap(model.preview)), "An archive list has no file to open")
+        XCTAssertEqual(opened.count, 1)
+    }
+
     func testDismissForgetsTheArchive() async {
         await showArchive()
         await model.previewEntry("a.jpg")?.value

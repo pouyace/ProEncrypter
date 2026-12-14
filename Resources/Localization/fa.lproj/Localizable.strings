@@ -215,3 +215,5 @@
 "Save As…" = "ذخیره با نام…";
 "Save a decrypted copy of this file" = "ذخیرهٔ یک نسخهٔ رمزگشایی‌شده از این فایل";
 "Drag to Finder or Mail to save a decrypted copy" = "برای ذخیرهٔ یک نسخهٔ رمزگشایی‌شده، به Finder یا Mail بکشید";
+"Open in Default App" = "باز کردن در برنامهٔ پیش‌فرض";
+"Open in the app that usually opens this kind of file. The temporary copy is deleted when the Mac locks or ProEncrypter quits." = "در برنامه‌ای که معمولاً این نوع فایل را باز می‌کند باز شود. نسخهٔ موقت هنگام قفل شدن مک یا بستن ProEncrypter پاک می‌شود.";

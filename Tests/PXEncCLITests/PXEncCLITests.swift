@@ -332,6 +332,12 @@ final class CommandRunnerTests: XCTestCase {
         XCTAssertEqual(try run(["list", "-"], passwords: ["pw"]), 0)
         XCTAssertTrue(out.last?.hasSuffix("beach.txt") == true, "\(out)")
         XCTAssertThrowsError(try run(["list", "-", "--password-stdin"], standardInput: ["pw"]), "Rejected before running")
+
+        XCTAssertEqual(try run(["info", "-"]), 0, "No password needed")
+        XCTAssertTrue(out.last?.hasPrefix("standard input: format v") == true, "\(out)")
+        piped = Data("not encrypted".utf8)
+        XCTAssertEqual(try run(["info", "-"]), 1)
+        XCTAssertEqual(errors.last, "pxenc: -: " + EncryptionError.notAnEncryptedFile.localizedDescription)
     }
 
     func testPipedDataCannotPretendToBeAnArchive() throws {

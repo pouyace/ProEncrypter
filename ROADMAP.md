@@ -7,11 +7,13 @@ architecture review in the log at the bottom.
 ## Backlog (top = next)
 
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
-- [ ] App: open a previewed file in another app (e.g. Preview, QuickTime) without saving it next to the original
-- [ ] CLI: `pxenc info -` reads the clear header from a pipe
+- [ ] App: Settings toggle to delete opened copies sooner (when the preview closes)
+- [ ] CLI: `pxenc info --json` for scripts (format, level, keyfile, padded)
 
 ## Done
 
+- [x] App: open a previewed file in its default app through a private copy, deleted on lock/quit/next launch
+- [x] CLI: `pxenc info -` reads the clear header from a pipe
 - [x] App: drag the previewed file out of the preview sheet into Finder or Mail (file promise, no temporary copy)
 - [x] CLI: `pxenc verify -` and `pxenc list -` read from standard input too
 - [x] App: "Save As…" from a preview, to restore just the file on screen (archive entry or single file)
@@ -656,3 +658,17 @@ architecture review in the log at the bottom.
   bytes are written there directly. A URL-based `NSItemProvider` (as the file list uses) would
   have needed the plaintext in a temporary file first. The promise's delegate is held by the
   view because the provider only keeps it weakly; its write logic is tested without a drag.
+
+### Iteration 43 — open previews in other apps, `info -`
+- Other apps can only open files, so "Open in Default App" is the one feature that writes
+  plaintext without the person choosing where. `OpenedCopyStore` keeps that in one place:
+  owner-only folder (0700) in the per-user temp folder, one subfolder per copy (0700, file
+  0600) so names never clash, and a single `removeAll`. It runs when the Mac locks (following
+  the auto-clear setting like the rest of the lock handling), when the app quits, and at
+  launch, which catches crashes and force-quits. Copies are not deleted when the sheet closes:
+  QuickTime and others keep reading the file while it is open.
+- `PreviewModel` gets the store and an `openFile` closure injected, so tests check the copy
+  and the hand-off without launching anything. The three header actions became icon-only
+  buttons with tooltips and shortcuts (⇧⌘O, ⇧⌘S), so the file name keeps its room.
+- `EncryptedFileInspector.header(in:)` takes an `EncryptedSource` like the decryptor does,
+  so `info` joined `forEachSource` and "-" validation now applies to every command alike.

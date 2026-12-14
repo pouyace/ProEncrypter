@@ -12,7 +12,20 @@ public enum EncryptedFileInspector {
 
     /// The clear header of an encrypted file, or `nil` for anything else (including damaged headers).
     public static func header(at url: URL) -> EncryptedFileHeader? {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        header(in: .file(url))
+    }
+
+    /// The clear header from any source; only the header's bytes are read, and a handle is
+    /// closed afterwards like every other reader of an `EncryptedSource`.
+    public static func header(in source: EncryptedSource) -> EncryptedFileHeader? {
+        let handle: FileHandle
+        switch source {
+        case .file(let url):
+            guard let opened = try? FileHandle(forReadingFrom: url) else { return nil }
+            handle = opened
+        case .handle(let input):
+            handle = input
+        }
         defer { try? handle.close() }
         guard let bytes = try? handle.readExactly(EncryptedFileHeader.serializedLength) else { return nil }
         return try? EncryptedFileHeader(parsing: bytes)

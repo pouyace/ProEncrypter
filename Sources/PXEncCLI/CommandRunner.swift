@@ -59,7 +59,7 @@ public struct CommandRunner {
             print(ArgumentParser.zshCompletion)
             return 0
         case .info(let files):
-            return forEach(files) { url in print(url.lastPathComponent + ": " + (try describe(url))) }
+            return forEachSource(files) { source, _, name in print(name + ": " + (try describe(source))) }
         case .encrypt(let files, let settings):
             return withSecrets(settings, confirming: true) { password, deriver in
                 let encryptor = FileEncryptor(configuration: settings.securityLevel.configuration, keyDeriver: deriver)
@@ -248,8 +248,8 @@ public struct CommandRunner {
         return failed ? 1 : 0
     }
 
-    private func describe(_ url: URL) throws -> String {
-        guard let header = EncryptedFileInspector.header(at: url) else { throw EncryptionError.notAnEncryptedFile }
+    private func describe(_ source: EncryptedSource) throws -> String {
+        guard let header = EncryptedFileInspector.header(in: source) else { throw EncryptionError.notAnEncryptedFile }
         let iterations = header.keyDerivation.iterations
         let level = SecurityLevel(iterations: iterations).map { $0.rawValue } ?? "below standard"
         return "format v\(header.version), \(level) security (\(iterations) PBKDF2 iterations), "
