@@ -12,7 +12,7 @@ final class PreviewModelTests: XCTestCase {
 
     override func setUp() async throws {
         previewer = FakePreviewer()
-        model = PreviewModel(previewer: previewer)
+        model = PreviewModel(previewer: previewer, openFile: { _ in })
     }
 
     func testPreviewRequiresEncryptedItemAndPassword() {

@@ -1,4 +1,8 @@
+#if canImport(AppKit)
 import AppKit
+#elseif canImport(UIKit)
+import UIKit
+#endif
 import AVFoundation
 import EncryptionCore
 import PDFKit
@@ -7,7 +11,7 @@ import UniformTypeIdentifiers
 /// A decrypted file prepared for display. Lives only in memory.
 struct FilePreview: Identifiable {
     enum Content {
-        case image(NSImage)
+        case image(PlatformImage)
         /// Parsed from memory by PDFKit; never written out.
         case pdf(PDFDocument)
         /// Played from memory; the player is created here so unplayable data falls through.
@@ -57,7 +61,7 @@ struct FilePreview: Identifiable {
         }
         let type = UTType(filenameExtension: fileExtension)
 
-        if type?.conforms(to: .image) == true, let image = NSImage(data: data) {
+        if type?.conforms(to: .image) == true, let image = PlatformImage(data: data) {
             return .image(image)
         }
         if type?.conforms(to: .pdf) == true || data.starts(with: Self.pdfSignature),

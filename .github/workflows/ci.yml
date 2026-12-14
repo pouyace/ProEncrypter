@@ -61,6 +61,12 @@ jobs:
           echo "SIMULATOR=$udid" >> "$GITHUB_ENV"
           echo "Using simulator $udid"
 
+      - name: Build the app code shared with the iPhone app
+        run: |
+          xcodebuild build -scheme ProEncrypterShared -destination "id=$SIMULATOR" 2>&1 | tee shared.log \
+            | grep -E "error:|warning: .*(Sendable|main actor)|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" shared.log
+
       - name: Test EncryptionCore on iOS
         run: |
           # Xcode's scheme names depend on the product count ("ProEncrypter" with the engine

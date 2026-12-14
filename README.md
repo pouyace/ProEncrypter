@@ -162,10 +162,12 @@ Sources/
 ├── PXEncCLI/                # Command-line parsing and runner (tested without a process)
 ├── pxenc/                   # main.swift for the `pxenc` tool
 └── ProEncrypterApp/         # SwiftUI app, MVVM
-    ├── App/                 # @main entry point
-    ├── Models/              # FileItem, FileCategory
-    ├── Services/            # FileProcessing protocol → bridges UI and engine
-    ├── ViewModels/          # EncryptionViewModel, PreviewModel (@MainActor)
+    ├── Shared/              # Platform-neutral, also compiled into the iPhone app:
+    │   ├── Models/          #   FileItem, FilePreview, BatchSummary, …
+    │   ├── Services/        #   FileProcessing, preview, Keychain, preferences → bridge to the engine
+    │   └── ViewModels/      #   EncryptionViewModel, PreviewModel, … (@MainActor)
+    ├── App/                 # @main entry point, menus, Finder Services (Mac)
+    ├── Services/            # Mac-only: clipboard, notifications, lock/idle monitor, drag promises
     └── Views/               # ContentView, DropZone, FileList, PasswordPanel, ActionBar, Theme
 ```
 

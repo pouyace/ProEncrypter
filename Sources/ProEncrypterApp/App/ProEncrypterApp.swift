@@ -20,10 +20,14 @@ struct ProEncrypterApp: App {
         let viewModel = EncryptionViewModel(
             processor: FileProcessingService(passwords: passwords),
             preferencesModel: preferences,
+            notifier: SystemBatchNotifier(),
             passwordChanger: passwordChanger
         )
         _viewModel = StateObject(wrappedValue: viewModel)
-        let previewModel = PreviewModel(previewer: FilePreviewService(passwords: passwords))
+        let previewModel = PreviewModel(
+            previewer: FilePreviewService(passwords: passwords),
+            openFile: { NSWorkspace.shared.open($0) }
+        )
         previewModel.onPreviewed = { [weak viewModel] url in viewModel?.noteOpened(url) }
         _previewModel = StateObject(wrappedValue: previewModel)
 

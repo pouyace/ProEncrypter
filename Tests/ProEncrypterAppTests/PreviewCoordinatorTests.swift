@@ -18,7 +18,7 @@ final class PreviewCoordinatorTests: XCTestCase {
             notifier: RecordingNotifier()
         )
         previewer = FakePreviewer()
-        previewModel = PreviewModel(previewer: previewer)
+        previewModel = PreviewModel(previewer: previewer, openFile: { _ in })
         viewModel.add([photo, locked])
     }
 

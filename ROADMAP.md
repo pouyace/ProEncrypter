@@ -6,7 +6,6 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] iPhone step 2: shared `ProEncrypterKit` module (view models, models, services) for macOS + iOS — see docs/iOS.md
 - [ ] iPhone step 3: iPhone app target (XcodeGen), pick/encrypt/decrypt/save/share, preview, text
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 - [ ] App: Settings toggle to delete opened copies sooner (when the preview closes)
@@ -14,6 +13,7 @@ architecture review in the log at the bottom.
 
 ## Done
 
+- [x] iPhone step 2: platform-neutral app code in `ProEncrypterApp/Shared`, built for iOS in CI
 - [x] iPhone step 1: EncryptionCore declared for iOS 16; CI tests it in an iOS simulator
 - [x] Release workflow: publishing a GitHub Release builds and attaches the app, `pxenc` and checksums
 - [x] App: open a previewed file in its default app through a private copy, deleted on lock/quit/next launch
@@ -698,4 +698,16 @@ architecture review in the log at the bottom.
   `ios-core` CI job tests the engine in a simulator it picks from what the runner has.
 - The rest is planned in docs/iOS.md: one shared module with the view models, behind small
   platform protocols, then a thin iPhone app on top.
+
+### Iteration 45 — shared app code for the iPhone
+- A separate `ProEncrypterKit` module would have required `public` on every type and member the
+  views touch (hundreds) for no gain inside one repository. Instead the 21 platform-neutral files
+  moved to `ProEncrypterApp/Shared/` and are compiled into each app directly. Core-only mode
+  declares that folder as a `ProEncrypterShared` target, so the `ios-core` CI job builds it for an
+  iOS simulator; a Mac-only type slipping into it now fails CI instead of the iPhone build later.
+- Three seams made the folder platform-neutral: the `BatchCompletionNotifying` protocol moved in
+  while `SystemBatchNotifier` (NSSound, notifications) stayed Mac-side; `PreviewModel` lost its
+  `NSWorkspace` default (`openFile` is now required, the composition root passes it); previews
+  hold a `PlatformImage`. `EncryptionViewModel`'s notifier is required too, so no build of the
+  shared code silently picks a Mac default; every test already passed a recorder.
 

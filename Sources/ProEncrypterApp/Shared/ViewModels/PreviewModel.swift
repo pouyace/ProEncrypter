@@ -1,4 +1,3 @@
-import AppKit
 import EncryptionCore
 import Foundation
 
@@ -34,7 +33,7 @@ final class PreviewModel: ObservableObject {
     init(
         previewer: FilePreviewing = FilePreviewService(),
         openedCopies: OpenedCopyStore = OpenedCopyStore(),
-        openFile: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) }
+        openFile: @escaping (URL) -> Void
     ) {
         self.previewer = previewer
         self.openedCopies = openedCopies

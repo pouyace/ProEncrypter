@@ -34,7 +34,7 @@ final class EncryptionViewModel: ObservableObject {
     init(
         processor: FileProcessing = FileProcessingService(),
         preferencesModel: PreferencesModel,
-        notifier: any BatchCompletionNotifying = SystemBatchNotifier(),
+        notifier: any BatchCompletionNotifying,
         passwordChanger: PasswordChanging = PasswordChangeService(),
         now: @escaping () -> Date = Date.init
     ) {

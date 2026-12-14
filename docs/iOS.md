@@ -15,13 +15,16 @@ with as little new code as possible.
 ## Steps
 
 1. **Done:** engine builds and is tested on iOS in CI.
-2. Shared module `ProEncrypterKit` (iOS + macOS): move the view models, `FileItem`,
-   `BatchSummary`, preferences, Keychain vault and the preview/processing services into it.
-   Platform bits go behind small protocols, injected by each app:
-   - opening a file in another app (`NSWorkspace` / share sheet)
-   - pasteboard writing (`NSPasteboard` / `UIPasteboard`)
-   - images in previews (`NSImage` / `UIImage`, via `#if canImport(UIKit)` in one place)
-   The Mac app then becomes views + composition root on top of it; its tests move along.
+2. **Done:** shared code. Instead of a separate module (which would have meant marking every
+   type and member `public`), the platform-neutral files live in
+   `Sources/ProEncrypterApp/Shared/` and are compiled straight into each app: the Mac app as
+   part of its target, the iPhone app by listing the folder in its project. In core-only mode
+   the folder is its own `ProEncrypterShared` target, and CI builds it for an iOS simulator.
+   Platform bits are injected by each app's composition root:
+   - finish sound/notification: `BatchCompletionNotifying` (Mac: `SystemBatchNotifier`)
+   - opening a file in another app: `PreviewModel(openFile:)` (Mac: `NSWorkspace`)
+   - preview images: `PlatformImage` (`NSImage` / `UIImage`, chosen in one file)
+   The view-model tests stay in `ProEncrypterAppTests` (run on the Mac).
 3. iPhone app target, described as an XcodeGen `project.yml` (no committed `.xcodeproj`):
    - pick files from Files or Photos (`fileImporter`, `PhotosPicker`), or share into the app
    - password field (with the same strength meter and generator), optional keyfile

@@ -1,18 +1,12 @@
 import AppKit
 import UserNotifications
 
-/// Tells the user a run has finished. Abstracted so tests stay silent.
-@MainActor
-protocol BatchCompletionNotifying {
-    func batchDidFinish(_ summary: BatchSummary)
-}
-
 /// Plays a sound after long runs and posts a notification when the app is in the background.
 struct SystemBatchNotifier: BatchCompletionNotifying {
     /// Short runs finish while the user is still watching; only longer ones deserve a sound.
     static let soundThreshold: Duration = .seconds(3)
 
-    /// Stateless, so it can be created anywhere (e.g. as a default argument).
+    /// Stateless, so it can be created anywhere (the composition root makes one).
     nonisolated init() {}
 
     func batchDidFinish(_ summary: BatchSummary) {
