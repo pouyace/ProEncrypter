@@ -70,5 +70,8 @@ jobs:
           schemes = json.load(sys.stdin)["workspace"]["schemes"]
           print(next((s for s in schemes if s.endswith("-Package")), schemes[0]))')
           echo "Using scheme $scheme"
-          xcodebuild test -scheme "$scheme" -destination "id=$SIMULATOR" -quiet
+          # Full log in the job's output file; the console shows the summary and any failure.
+          xcodebuild test -scheme "$scheme" -destination "id=$SIMULATOR" 2>&1 | tee xcodebuild.log \
+            | grep -E "Executed [0-9]+ tests|error:|failed|TEST (SUCCEEDED|FAILED)" || true
+          grep -q "TEST SUCCEEDED" xcodebuild.log
 
