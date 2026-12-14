@@ -672,3 +672,14 @@ architecture review in the log at the bottom.
   buttons with tooltips and shortcuts (⇧⌘O, ⇧⌘S), so the file name keeps its room.
 - `EncryptedFileInspector.header(in:)` takes an `EncryptedSource` like the decryptor does,
   so `info` joined `forEachSource` and "-" validation now applies to every command alike.
+
+### Fix — Persian did not stick under `swift run`
+- Reported: choosing Persian, quitting and reopening with `swift run ProEncrypter` stayed in
+  English. The choice was saved; the string tables were missing. `build-app.sh` copies
+  `Resources/Localization/*.lproj` into the `.app`, and a bare `swift run` binary has no
+  bundle to hold them, so every lookup falls back to the English keys.
+- `scripts/run-app.sh` builds and opens the real app in one step and is now the documented
+  way to run it; the README says what `swift run` lacks. Settings checks
+  `LanguageStore.hasTranslations(for:)` (is there a `Localizable.strings` for that language in
+  the running bundle?) and, when not, says so in English instead of silently doing nothing.
+

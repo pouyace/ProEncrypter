@@ -41,6 +41,12 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(String(localized: "list.separator", defaultValue: ", ", bundle: bundle), "، ")
     }
 
+    func testTranslationsAreFoundOnlyWhereTheTablesWereCopied() throws {
+        XCTAssertTrue(LanguageStore.hasTranslations(for: .persian, in: try makeBundle(languages: ["fa"])))
+        XCTAssertFalse(LanguageStore.hasTranslations(for: .persian, in: try makeBundle(languages: [])), "Like a bare swift run binary")
+        XCTAssertTrue(LanguageStore.hasTranslations(for: .english, in: try makeBundle(languages: [])), "English is the source text")
+    }
+
     func testLanguageStoreWritesAndClearsTheOverride() throws {
         let suite = "LanguageStoreTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -77,6 +83,7 @@ final class LocalizationTests: XCTestCase {
     private func makeBundle(languages: [String]) throws -> Bundle {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("LocalizationTests-\(UUID().uuidString).bundle")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         for language in languages {
             let folder = root.appendingPathComponent("\(language).lproj")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -33,6 +33,14 @@ struct LanguageStore {
         self.defaults = defaults
     }
 
+    /// Whether the running app has a string table for `language`. The tables are copied into
+    /// the `.app` by `scripts/build-app.sh`; a bare `swift run` binary has none, so a choice
+    /// there is saved but cannot change what is shown.
+    static func hasTranslations(for language: AppLanguage, in bundle: Bundle = .main) -> Bool {
+        language == .system || language == .english
+            || bundle.path(forResource: "Localizable", ofType: "strings", inDirectory: nil, forLocalization: language.rawValue) != nil
+    }
+
     var selection: AppLanguage {
         defaults.string(forKey: Self.selectionKey).flatMap(AppLanguage.init(rawValue:)) ?? .system
     }

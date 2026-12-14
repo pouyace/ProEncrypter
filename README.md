@@ -57,15 +57,21 @@ password to get the original back.
 
 ## Build & run
 
+Build the app bundle into `build/ProEncrypter.app` and open it:
+
 ```bash
-swift run ProEncrypter
+scripts/run-app.sh
 ```
 
-Build a double-clickable app bundle into `build/ProEncrypter.app`:
+Or only build it (to copy into /Applications, for example):
 
 ```bash
 scripts/build-app.sh
 ```
+
+`swift run ProEncrypter` also starts the app and is quicker while coding, but it runs a bare
+binary without the app bundle. It is always in English (the translations live in the bundle),
+and "Restart Now", Open With and the Services menu need the bundle too.
 
 Translations live in `Resources/Localization/<lang>.lproj/Localizable.strings` (keys are the
 English text) and are copied into the app bundle by `build-app.sh`.

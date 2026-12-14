@@ -75,6 +75,13 @@ struct SettingsView: View {
                 }
                 .onChange(of: language) { languageStore.select($0) }
 
+                if !LanguageStore.hasTranslations(for: language) {
+                    // Not localized on purpose: this build has no translations to show it in.
+                    Text(verbatim: "This copy has no \(language.title) translation, so it stays in English. Translations are only in the packaged app: run scripts/run-app.sh (instead of swift run).")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+
                 if language != Self.languageAtLaunch {
                     HStack {
                         Text("Takes effect after ProEncrypter restarts.")
