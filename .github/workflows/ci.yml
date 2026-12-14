@@ -63,10 +63,12 @@ jobs:
 
       - name: Test EncryptionCore on iOS
         run: |
-          # Xcode names the package-wide scheme "<name>-Package" only when there are several
-          # products; in core-only mode the engine's own scheme carries its tests.
-          xcodebuild -list | tee schemes.txt
-          scheme=EncryptionCore
-          grep -q "ProEncrypter-Package" schemes.txt && scheme=ProEncrypter-Package
+          # Xcode's scheme names depend on the product count ("ProEncrypter" with the engine
+          # alone, "ProEncrypter-Package" with several): take the package-wide one if listed.
+          scheme=$(xcodebuild -list -json | python3 -c '
+          import json, sys
+          schemes = json.load(sys.stdin)["workspace"]["schemes"]
+          print(next((s for s in schemes if s.endswith("-Package")), schemes[0]))')
+          echo "Using scheme $scheme"
           xcodebuild test -scheme "$scheme" -destination "id=$SIMULATOR" -quiet
 
