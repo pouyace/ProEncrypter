@@ -49,7 +49,6 @@ struct PhonePasswordFields: View {
         }
     }
 }
-}
 
 /// Copies text that only this device can paste, and only for two minutes.
 func copyPrivately(_ text: String) {
