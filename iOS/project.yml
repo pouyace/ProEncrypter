@@ -2,6 +2,7 @@
 #   cd iOS && xcodegen generate && open ProEncrypter.xcodeproj
 # The app compiles the platform-neutral app code in Sources/ProEncrypterApp/Shared plus the
 # iPhone screens in this folder, and links the EncryptionCore library from the root package.
+# The Share extension (ShareExtension/) reuses the same shared code and the views in Common/.
 name: ProEncrypter
 options:
   bundleIdPrefix: app.proencrypter
@@ -22,11 +23,13 @@ targets:
     platform: iOS
     sources:
       - path: ProEncrypter
+      - path: Common
       - path: ../Sources/ProEncrypterApp/Shared
         group: Shared
     dependencies:
       - package: ProEncrypterPackage
         product: EncryptionCore
+      - target: ShareExtension
     scheme: {}
     info:
       # Written by XcodeGen at generate time (not committed); these keys are merged with the defaults.
@@ -68,4 +71,35 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.proencrypter.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
+
+  ShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+      - path: Common
+      - path: ../Sources/ProEncrypterApp/Shared
+        group: Shared
+    dependencies:
+      - package: ProEncrypterPackage
+        product: EncryptionCore
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: ProEncrypter
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareViewController
+          NSExtensionAttributes:
+            # Offered for files, photos and videos (not for web pages or plain text).
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsFileWithMaxCount: 20
+              NSExtensionActivationSupportsImageWithMaxCount: 20
+              NSExtensionActivationSupportsMovieWithMaxCount: 20
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.proencrypter.ios.share
         TARGETED_DEVICE_FAMILY: "1,2"

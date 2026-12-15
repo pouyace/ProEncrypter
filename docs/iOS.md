@@ -40,8 +40,10 @@ with as little new code as possible.
    - leaving the app clears passwords and previews (when auto-clear is on)
    - keyfiles: choose one from Files, or create one (saved in Documents, then the share sheet)
    - tapping a `.pxenc` file in Files, or "Open in ProEncrypter" from another app, adds it
-4. Next: Share extension ("Encrypt with ProEncrypter"); Face ID for Keychain passwords; an iPad
-   layout.
+4. **Done:** Share extension. "ProEncrypter" in any app's share sheet (files, photos, videos)
+   encrypts them, or decrypts `.pxenc` files, with the same view model as the app; the results
+   go to "Save to Files" or the share sheet, and nothing is kept once it closes.
+5. Next: Face ID for Keychain passwords; an iPad layout.
 
 ## Run it
 

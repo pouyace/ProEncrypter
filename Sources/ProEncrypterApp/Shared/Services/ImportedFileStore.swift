@@ -38,7 +38,9 @@ final class ImportedFileStore {
         return result
     }
 
-    func importCopy(of url: URL) throws -> URL {
+    /// `name` replaces the file's own name, for items shared from other apps that arrive under a
+    /// temporary name; only its last path component is used, and an empty one is ignored.
+    func importCopy(of url: URL, named name: String? = nil) throws -> URL {
         // Picked files are security-scoped; files already inside the app are not, and that is fine.
         let isScoped = url.startAccessingSecurityScopedResource()
         defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
@@ -46,7 +48,7 @@ final class ImportedFileStore {
         let folder = directory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try fileManager.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
-        let copy = folder.appendingPathComponent(url.lastPathComponent)
+        let copy = folder.appendingPathComponent(Self.safeName(name) ?? url.lastPathComponent)
         do {
             try fileManager.copyItem(at: url, to: copy)
         } catch {
@@ -54,6 +56,24 @@ final class ImportedFileStore {
             throw error
         }
         return copy
+    }
+
+    /// The name another app suggests for a shared item, with the file's extension added when the
+    /// suggestion lacks it ("Holiday" + "IMG_0001.HEIC" → "Holiday.HEIC"), so the type survives.
+    static func name(suggested: String?, for file: URL) -> String? {
+        guard let suggested, !suggested.isEmpty else { return nil }
+        let fileExtension = file.pathExtension
+        let suggestedExtension = (suggested as NSString).pathExtension
+        if fileExtension.isEmpty || suggestedExtension.caseInsensitiveCompare(fileExtension) == .orderedSame {
+            return suggested
+        }
+        return suggested + "." + fileExtension
+    }
+
+    private static func safeName(_ name: String?) -> String? {
+        guard let last = name.map({ ($0 as NSString).lastPathComponent }),
+              !last.isEmpty, last != ".", last != ".." else { return nil }
+        return last
     }
 
     /// Whether `url` is one of this store's copies (so it may be deleted when it leaves the queue).

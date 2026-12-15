@@ -61,7 +61,8 @@ The iPhone (and iPad) app in `iOS/` opens and creates the same `.pxenc` files. I
 engine and the view models with the Mac app; only its screens are new. Pick files or photos,
 encrypt or decrypt them (with an optional keyfile), preview them from memory, share the results
 or find them in the Files app, and encrypt text blocks. Tapping a `.pxenc` file in Files opens it
-in the app. To run it, on a Mac with Xcode:
+in the app, and "ProEncrypter" in any app's share sheet encrypts photos, videos and files on
+the spot. To run it, on a Mac with Xcode:
 
 ```bash
 brew install xcodegen
@@ -184,7 +185,9 @@ Sources/
     └── Views/               # ContentView, DropZone, FileList, PasswordPanel, ActionBar, Theme
 iOS/
 ├── project.yml              # XcodeGen spec: iPhone app = Shared/ + these screens + EncryptionCore
-└── ProEncrypter/            # iPhone composition root, screens, share sheet, haptics
+├── ProEncrypter/            # iPhone composition root, screens, share sheet
+├── ShareExtension/          # "ProEncrypter" in other apps' share sheets
+└── Common/                  # Views both use: file row, password fields, haptics
 ```
 
 - **Dependency rule:** the app and `pxenc` depend on `EncryptionCore`; the core knows nothing about UI.

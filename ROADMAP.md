@@ -6,7 +6,6 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] iPhone step 4: Share extension ("Encrypt with ProEncrypter" in every app's share sheet)
 - [ ] iPhone: iPad layout (file list and password side by side)
 - [ ] iPhone: Face ID before using a password saved in the Keychain
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
@@ -15,6 +14,7 @@ architecture review in the log at the bottom.
 
 ## Done
 
+- [x] iPhone step 4a: Share extension: encrypt (or decrypt) files, photos and videos from any app's share sheet, then Save to Files or share
 - [x] iPhone: open `.pxenc` (or any file) from Files / "Open in ProEncrypter"; it joins the queue
 - [x] iPhone: keyfile picker and "Create New Keyfile" (saved to Documents, share sheet for a backup)
 - [x] iPhone step 3: iPhone app (XcodeGen `iOS/project.yml`): pick from Files/Photos, encrypt/decrypt, share/save, preview, text, settings; built in CI
@@ -749,3 +749,18 @@ architecture review in the log at the bottom.
   `ImportedFileStore` copy as picked files. Only the app's own `Documents/Inbox` copy is deleted
   afterwards; a file opened in place is never touched.
 - Review: the Documents path was computed in four files; it now lives in `PhoneFolders`.
+
+### Iteration 48 — Share extension
+- "ProEncrypter" now appears in the share sheet of Photos, Files, Mail and other apps (files,
+  photos and videos, up to 20). The extension runs the app's own `EncryptionViewModel`, so the
+  password rules, confirmation, progress, `.pxenc` decryption and errors are identical.
+- No App Group: results are written to the extension's own temporary folder and leave through
+  "Save to Files" (`UIDocumentPickerViewController` exporting a copy) or the share sheet; both
+  temporary folders are deleted on Done or Cancel. App Groups would need a paid developer
+  account and a shared container that outlives the sheet, for no gain here.
+- Shared items arrive under temporary names: `ImportedFileStore.importCopy(of:named:)` takes
+  the name the sharing app suggests (only its last component, so it cannot leave its folder) and
+  `ImportedFileStore.name(suggested:for:)` keeps the file's extension; both are unit-tested.
+- Review: the views both targets show (file row, password fields, haptics) moved to
+  `iOS/Common`; the Files screen's section composes the shared fields with its keyfile row. The
+  extension's code stays free of `UIApplication.shared`, which extensions may not use.

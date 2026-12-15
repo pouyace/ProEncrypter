@@ -42,6 +42,29 @@ final class ImportedFileStoreTests: XCTestCase {
         XCTAssertEqual(result.copies.map(\.lastPathComponent), ["note.txt"])
     }
 
+    func testACopyCanBeRenamedButNeverLeavesItsFolder() throws {
+        let shared = try write("clip", named: "tmp-4F2A.mov")
+
+        let renamed = try store.importCopy(of: shared, named: "Holiday.mov")
+        let escaped = try store.importCopy(of: shared, named: "../../Holiday.mov")
+        let unnamed = try store.importCopy(of: shared, named: "..")
+
+        XCTAssertEqual(renamed.lastPathComponent, "Holiday.mov")
+        XCTAssertEqual(escaped.lastPathComponent, "Holiday.mov")
+        XCTAssertTrue(store.contains(escaped))
+        XCTAssertEqual(unnamed.lastPathComponent, "tmp-4F2A.mov")
+    }
+
+    func testSuggestedNamesKeepTheFileType() {
+        let photo = URL(fileURLWithPath: "/tmp/IMG_0001.HEIC")
+
+        XCTAssertEqual(ImportedFileStore.name(suggested: "Holiday", for: photo), "Holiday.HEIC")
+        XCTAssertEqual(ImportedFileStore.name(suggested: "Holiday.heic", for: photo), "Holiday.heic")
+        XCTAssertEqual(ImportedFileStore.name(suggested: "Notes", for: URL(fileURLWithPath: "/tmp/data")), "Notes")
+        XCTAssertNil(ImportedFileStore.name(suggested: "", for: photo))
+        XCTAssertNil(ImportedFileStore.name(suggested: nil, for: photo))
+    }
+
     func testRemoveAllDeletesEveryCopy() throws {
         let copy = try store.importCopy(of: write("a", named: "a.txt"))
         XCTAssertTrue(store.hasCopies)
