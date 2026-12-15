@@ -185,7 +185,7 @@ private struct AudioPreview: View {
             Image(systemName: isPlaying ? "pause.circle.fill" : "play.circle.fill")
                 .font(.system(size: 72))
         }
-        .accessibilityLabel(isPlaying ? "Pause" : "Play")
+        .accessibilityLabel(isPlaying ? Text("Pause") : Text("Play"))
         .onDisappear { player.stop() }
     }
 }

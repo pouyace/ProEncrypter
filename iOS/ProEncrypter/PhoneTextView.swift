@@ -19,7 +19,7 @@ struct PhoneTextView: View {
                     }
                     .disabled(!UIPasteboard.general.hasStrings)
                 } header: {
-                    Text(model.mode == .decrypt ? "Encrypted Block" : "Message")
+                    model.mode == .decrypt ? Text("Encrypted Block") : Text("Message")
                 } footer: {
                     Text("Paste a ProEncrypter block to decrypt it; anything else is encrypted.")
                 }
@@ -30,7 +30,7 @@ struct PhoneTextView: View {
                         model.run()
                     } label: {
                         HStack {
-                            Label(model.mode == .decrypt ? "Decrypt Text" : "Encrypt Text",
+                            Label(model.mode == .decrypt ? LocalizedStringKey("Decrypt Text") : "Encrypt Text",
                                   systemImage: model.mode == .decrypt ? "lock.open" : "lock")
                             Spacer()
                             if model.isWorking { ProgressView() }

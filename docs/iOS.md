@@ -45,7 +45,10 @@ with as little new code as possible.
    go to "Save to Files" or the share sheet, and nothing is kept once it closes.
 5. **Done:** saved Keychain passwords need Face ID, Touch ID or the passcode on every use; on
    the iPad the file list and the password panel sit side by side.
-6. Next: English and Persian translations for the iPhone screens.
+6. **Done:** English and Persian (the Mac's string tables, bundled into the app and the
+   extension). Choose the language in iOS Settings › ProEncrypter › Language.
+7. Next: Persian Face ID prompt and app name (`InfoPlist.strings`); a check of the RTL layout
+   on a device.
 
 ## Run it
 

@@ -66,7 +66,7 @@ struct ShareExtensionView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(outputs.isEmpty ? "Cancel" : "Done", action: close)
+                    Button(outputs.isEmpty ? LocalizedStringKey("Cancel") : "Done", action: close)
                 }
             }
         }

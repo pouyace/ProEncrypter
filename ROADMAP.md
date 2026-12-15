@@ -6,13 +6,14 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] iPhone: English and Persian translations (bundle `Resources/Localization`, add the iPhone strings)
+- [ ] iPhone: Persian Face ID prompt and app name (`InfoPlist.strings`), and a check of the RTL layout on a device
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 - [ ] App: Settings toggle to delete opened copies sooner (when the preview closes)
 - [ ] CLI: `pxenc info --json` for scripts (format, level, keyfile, padded)
 
 ## Done
 
+- [x] iPhone: English and Persian, from the Mac's string tables; a test fails if an iPhone label has no Persian entry
 - [x] iPhone: Face ID / Touch ID / passcode before a password saved in the Keychain is used
 - [x] iPad: file list and password panel side by side in wide windows
 - [x] iPhone step 4a: Share extension: encrypt (or decrypt) files, photos and videos from any app's share sheet, then Save to Files or share
@@ -778,3 +779,16 @@ architecture review in the log at the bottom.
 - iPad: in a regular-width window the Files screen shows the list and a 380-point password
   panel side by side; the iPhone keeps one list. The sections became small computed views
   (`filesSection`, `controls`) shared by both layouts instead of one long `body`.
+
+### Iteration 50 — the iPhone speaks Persian
+- The iPhone app and the Share extension bundle the Mac's `Resources/Localization` tables
+  (without the Mac-only Services menu), so there is still one string table per language; 49
+  iPhone strings were added to the Persian table. iOS offers the app's language in Settings ›
+  ProEncrypter › Language as soon as a bundle has two localizations, so no in-app switcher.
+- Bug class removed: `Text(flag ? "A" : "B")` produces a `String`, which SwiftUI shows verbatim,
+  never translated. The five such places now pick between two `Text`s or `LocalizedStringKey`s,
+  and the file row joins a translated word with a verbatim size instead of using a key built
+  from two variables.
+- New guard: `LocalizationTests` scans every Swift file under `iOS/` for fixed labels (`Text`,
+  `Button`, `Label`, `Section`, …) and fails on any without a Persian entry. CI also checks that
+  the built app and its extension contain `fa.lproj/Localizable.strings`.

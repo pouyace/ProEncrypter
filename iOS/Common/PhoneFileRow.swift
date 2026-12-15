@@ -32,7 +32,7 @@ struct PhoneFileRow: View {
     private var status: some View {
         switch item.status {
         case .pending:
-            Text("\(item.operation == .encrypt ? String(localized: "Encrypt") : String(localized: "Decrypt")) · \(item.formattedSize)")
+            ((item.operation == .encrypt ? Text("Encrypt") : Text("Decrypt")) + Text(verbatim: " · " + item.formattedSize))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         case .processing(let progress):

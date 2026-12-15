@@ -89,6 +89,11 @@ jobs:
           xcodegen generate
           # Unsigned simulator build: proves the iPhone screens, the shared code and the engine link.
           xcodebuild build -project ProEncrypter.xcodeproj -scheme ProEncrypter -destination "id=$SIMULATOR" \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee ../ios-app.log \
+            -derivedDataPath ../build/ios CODE_SIGNING_ALLOWED=NO 2>&1 | tee ../ios-app.log \
             | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" ../ios-app.log
+          # The Persian strings ship in the app and in the Share extension.
+          app=$(find ../build/ios/Build/Products -maxdepth 2 -name "ProEncrypter.app" | head -1)
+          test -f "$app/fa.lproj/Localizable.strings"
+          test -f "$app/PlugIns/ShareExtension.appex/fa.lproj/Localizable.strings"
+          echo "Persian strings found in $app and its Share extension"

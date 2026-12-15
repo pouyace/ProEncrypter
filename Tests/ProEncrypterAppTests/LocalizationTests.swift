@@ -41,6 +41,31 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(String(localized: "list.separator", defaultValue: ", ", bundle: bundle), "، ")
     }
 
+    /// Every fixed label on the iPhone screens (`Text("…")`, `Button("…")`, …) has a Persian entry,
+    /// so a new screen cannot ship half in English. Interpolated keys are checked by hand.
+    func testEveryIPhoneLabelHasAPersianTranslation() throws {
+        let persian = try table("fa")
+        let iOSFolder = Self.localizationFolder.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("iOS")
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: iOSFolder, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }
+            .filter { $0.pathExtension == "swift" }
+        XCTAssertGreaterThan(files.count, 10, "The iPhone sources were not found")
+
+        let label = try NSRegularExpression(
+            pattern: #"\b(?:Text|Label|Button|Section|navigationTitle|SecureField|Toggle|Picker|alert|LocalizedStringKey)\(\s*"((?:[^"\\]|\\.)*)""#
+        )
+        for file in files {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            for match in label.matches(in: source, range: NSRange(source.startIndex..., in: source)) {
+                guard let range = Range(match.range(at: 1), in: source) else { continue }
+                let key = String(source[range])
+                guard !key.contains("\\(") else { continue }
+                XCTAssertNotNil(persian[key], "No Persian for \"\(key)\" in \(file.lastPathComponent)")
+            }
+        }
+    }
+
     func testTranslationsAreFoundOnlyWhereTheTablesWereCopied() throws {
         XCTAssertTrue(LanguageStore.hasTranslations(for: .persian, in: try makeBundle(languages: ["fa"])))
         XCTAssertFalse(LanguageStore.hasTranslations(for: .persian, in: try makeBundle(languages: [])), "Like a bare swift run binary")

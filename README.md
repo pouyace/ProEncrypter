@@ -62,8 +62,9 @@ engine and the view models with the Mac app; only its screens are new. Pick file
 encrypt or decrypt them (with an optional keyfile), preview them from memory, share the results
 or find them in the Files app, and encrypt text blocks. Tapping a `.pxenc` file in Files opens it
 in the app, and "ProEncrypter" in any app's share sheet encrypts photos, videos and files on
-the spot. Saved passwords are only used after Face ID, and the iPad shows the files and the
-password side by side. To run it, on a Mac with Xcode:
+the spot. Saved passwords are only used after Face ID, the iPad shows the files and the
+password side by side, and the app speaks English and Persian (choose in iOS Settings ›
+ProEncrypter › Language). To run it, on a Mac with Xcode:
 
 ```bash
 brew install xcodegen

@@ -6,6 +6,7 @@
 name: ProEncrypter
 options:
   bundleIdPrefix: app.proencrypter
+  developmentLanguage: en
   deploymentTarget:
     iOS: "16.0"
   createIntermediateGroups: true
@@ -26,6 +27,12 @@ targets:
       - path: Common
       - path: ../Sources/ProEncrypterApp/Shared
         group: Shared
+      # The Mac app's string tables (English source text, Persian); the Mac-only Services menu is left out.
+      - path: ../Resources/Localization
+        group: Localization
+        buildPhase: resources
+        excludes:
+          - "**/ServicesMenu.strings"
     dependencies:
       - package: ProEncrypterPackage
         product: EncryptionCore
@@ -82,6 +89,12 @@ targets:
       - path: Common
       - path: ../Sources/ProEncrypterApp/Shared
         group: Shared
+      # The Mac app's string tables (English source text, Persian); the Mac-only Services menu is left out.
+      - path: ../Resources/Localization
+        group: Localization
+        buildPhase: resources
+        excludes:
+          - "**/ServicesMenu.strings"
     dependencies:
       - package: ProEncrypterPackage
         product: EncryptionCore
