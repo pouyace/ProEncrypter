@@ -20,60 +20,84 @@ struct PhoneFilesView: View {
     @State private var photoSelection: [PhotosPickerItem] = []
     @State private var isLoadingPhotos = false
     @State private var importProblem: String?
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         NavigationStack {
-            List {
-                if viewModel.items.isEmpty {
-                    emptyState
-                } else {
-                    Section("Files") {
-                        ForEach(viewModel.items) { item in
-                            PhoneFileRow(item: item, isLoadingPreview: previewModel.loadingItemID == item.id)
-                                .contentShape(Rectangle())
-                                .onTapGesture { open(item) }
-                                .swipeActions {
-                                    if !viewModel.isProcessing {
-                                        Button("Remove", role: .destructive) { viewModel.remove(item) }
-                                    }
-                                }
-                        }
+            content
+                .navigationTitle("ProEncrypter")
+                .toolbar { toolbar }
+                .fileImporter(
+                    isPresented: $isPickerPresented,
+                    allowedContentTypes: [.item],
+                    allowsMultipleSelection: pickerPurpose == .queue
+                ) { result in
+                    switch (result, pickerPurpose) {
+                    case (.success(let urls), .keyfile):
+                        if let url = urls.first { viewModel.useKeyfile(at: url) }
+                    case (.success(let urls), _):
+                        add(imports.importCopies(of: urls))
+                    case (.failure(let error), _):
+                        importProblem = error.localizedDescription
                     }
-                    PhonePasswordSection(viewModel: viewModel, chooseKeyfile: { openPicker(for: .keyfile) })
-                    runSection
                 }
-            }
-            .navigationTitle("ProEncrypter")
-            .toolbar { toolbar }
-            .fileImporter(
-                isPresented: $isPickerPresented,
-                allowedContentTypes: [.item],
-                allowsMultipleSelection: pickerPurpose == .queue
-            ) { result in
-                switch (result, pickerPurpose) {
-                case (.success(let urls), .keyfile):
-                    if let url = urls.first { viewModel.useKeyfile(at: url) }
-                case (.success(let urls), _):
-                    add(imports.importCopies(of: urls))
-                case (.failure(let error), _):
-                    importProblem = error.localizedDescription
+                .onChange(of: photoSelection) { selection in loadPhotos(selection) }
+                .sheet(item: $previewModel.preview) { preview in
+                    PhonePreviewView(model: previewModel, preview: preview)
                 }
+                .alert("Could Not Add", isPresented: problemBinding(for: $importProblem)) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text(importProblem ?? "")
+                }
+                .alert("Could Not Preview", isPresented: problemBinding(for: $previewModel.errorMessage)) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text(previewModel.errorMessage ?? "")
+                }
+        }
+    }
+
+    /// One list on the iPhone; on the iPad (or a wide window) the files and the password panel
+    /// sit side by side, so the list stays in view while typing.
+    @ViewBuilder
+    private var content: some View {
+        if viewModel.items.isEmpty {
+            List { emptyState }
+        } else if sizeClass == .regular {
+            HStack(spacing: 0) {
+                List { filesSection }
+                Divider()
+                List { controls }
+                    .frame(width: 380)
             }
-            .onChange(of: photoSelection) { selection in loadPhotos(selection) }
-            .sheet(item: $previewModel.preview) { preview in
-                PhonePreviewView(model: previewModel, preview: preview)
-            }
-            .alert("Could Not Add", isPresented: problemBinding(for: $importProblem)) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(importProblem ?? "")
-            }
-            .alert("Could Not Preview", isPresented: problemBinding(for: $previewModel.errorMessage)) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(previewModel.errorMessage ?? "")
+        } else {
+            List {
+                filesSection
+                controls
             }
         }
+    }
+
+    private var filesSection: some View {
+        Section("Files") {
+            ForEach(viewModel.items) { item in
+                PhoneFileRow(item: item, isLoadingPreview: previewModel.loadingItemID == item.id)
+                    .contentShape(Rectangle())
+                    .onTapGesture { open(item) }
+                    .swipeActions {
+                        if !viewModel.isProcessing {
+                            Button("Remove", role: .destructive) { viewModel.remove(item) }
+                        }
+                    }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var controls: some View {
+        PhonePasswordSection(viewModel: viewModel, chooseKeyfile: { openPicker(for: .keyfile) })
+        runSection
     }
 
     private var emptyState: some View {

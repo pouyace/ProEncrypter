@@ -28,7 +28,7 @@ struct PhoneSettingsView: View {
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("With clearing on, passwords and previews are also wiped when you leave the app.")
+                    Text("A saved password is only used after Face ID, Touch ID or your passcode. With clearing on, passwords and previews are also wiped when you leave the app.")
                 }
             }
             .navigationTitle("Settings")

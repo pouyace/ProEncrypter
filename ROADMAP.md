@@ -6,14 +6,15 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] iPhone: iPad layout (file list and password side by side)
-- [ ] iPhone: Face ID before using a password saved in the Keychain
+- [ ] iPhone: English and Persian translations (bundle `Resources/Localization`, add the iPhone strings)
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 - [ ] App: Settings toggle to delete opened copies sooner (when the preview closes)
 - [ ] CLI: `pxenc info --json` for scripts (format, level, keyfile, padded)
 
 ## Done
 
+- [x] iPhone: Face ID / Touch ID / passcode before a password saved in the Keychain is used
+- [x] iPad: file list and password panel side by side in wide windows
 - [x] iPhone step 4a: Share extension: encrypt (or decrypt) files, photos and videos from any app's share sheet, then Save to Files or share
 - [x] iPhone: open `.pxenc` (or any file) from Files / "Open in ProEncrypter"; it joins the queue
 - [x] iPhone: keyfile picker and "Create New Keyfile" (saved to Documents, share sheet for a backup)
@@ -764,3 +765,16 @@ architecture review in the log at the bottom.
 - Review: the views both targets show (file row, password fields, haptics) moved to
   `iOS/Common`; the Files screen's section composes the shared fields with its keyfile row. The
   extension's code stays free of `UIApplication.shared`, which extensions may not use.
+
+### Iteration 49 — Face ID for saved passwords, iPad layout
+- `KeychainPasswordVault(requiresUserPresence:)`: on the iPhone new items carry a
+  `SecAccessControl` with `.userPresence` (this device only, while unlocked), so iOS itself asks
+  for Face ID, Touch ID or the passcode whenever a saved password is read; nothing in the view
+  models changed. Checking whether a password exists reads attributes only and never prompts.
+  Replacing a protected item deletes and re-adds it instead of updating, which would prompt.
+- The Mac keeps the plain item: `.userPresence` needs the data-protection Keychain, which an
+  ad-hoc-signed build cannot use. The attribute choice is a static function, so the rule
+  "access control instead of accessibility, never both" is unit-tested on the Mac.
+- iPad: in a regular-width window the Files screen shows the list and a 380-point password
+  panel side by side; the iPhone keeps one list. The sections became small computed views
+  (`filesSection`, `controls`) shared by both layouts instead of one long `body`.

@@ -22,7 +22,8 @@ struct ProEncrypterPhoneApp: App {
         preferences.preferences.outputDirectory = PhoneFolders.documents
         _preferences = StateObject(wrappedValue: preferences)
 
-        let passwords = RememberedPasswords(vault: KeychainPasswordVault())
+        // Saved passwords are handed out only after Face ID / Touch ID or the passcode.
+        let passwords = RememberedPasswords(vault: KeychainPasswordVault(requiresUserPresence: true))
         let viewModel = EncryptionViewModel(
             processor: FileProcessingService(passwords: passwords),
             preferencesModel: preferences,

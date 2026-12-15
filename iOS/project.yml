@@ -39,6 +39,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        NSFaceIDUsageDescription: Face ID unlocks the file passwords you saved in the Keychain.
         # Results in Documents appear in the Files app under On My iPhone › ProEncrypter.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true

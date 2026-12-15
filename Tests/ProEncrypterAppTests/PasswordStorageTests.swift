@@ -158,4 +158,14 @@ final class KeychainPasswordVaultTests: XCTestCase {
         XCTAssertFalse(vault.containsPassword(for: id))
         XCTAssertNil(vault.password(for: id))
     }
+
+    func testProtectedItemsCarryAnAccessControlInsteadOfAnAccessibility() throws {
+        let plain = try KeychainPasswordVault.newItemAttributes(requiresUserPresence: false)
+        let protected = try KeychainPasswordVault.newItemAttributes(requiresUserPresence: true)
+
+        XCTAssertEqual(plain[kSecAttrAccessible as String] as? String, kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String)
+        XCTAssertNil(plain[kSecAttrAccessControl as String])
+        XCTAssertNotNil(protected[kSecAttrAccessControl as String])
+        XCTAssertNil(protected[kSecAttrAccessible as String], "Security rejects items that set both")
+    }
 }

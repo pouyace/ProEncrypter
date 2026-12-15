@@ -1,3 +1,4 @@
+import EncryptionCore
 import SwiftUI
 import UIKit
 
@@ -22,7 +23,12 @@ final class ShareViewController: UIViewController {
 
         let preferences = PreferencesModel()
         preferences.preferences.outputDirectory = outputFolder
-        let viewModel = EncryptionViewModel(preferencesModel: preferences, notifier: PhoneBatchNotifier())
+        let passwords = RememberedPasswords(vault: KeychainPasswordVault(requiresUserPresence: true))
+        let viewModel = EncryptionViewModel(
+            processor: FileProcessingService(passwords: passwords),
+            preferencesModel: preferences,
+            notifier: PhoneBatchNotifier()
+        )
         self.viewModel = viewModel
 
         let root = ShareExtensionView(
