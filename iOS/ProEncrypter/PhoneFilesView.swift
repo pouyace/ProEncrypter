@@ -195,7 +195,7 @@ struct PhoneFileRow: View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.title2)
-                .foregroundStyle(item.operation == .decrypt ? .indigo : .teal)
+                .foregroundStyle(item.operation == .decrypt ? Color.indigo : Color.teal)
                 .frame(width: 32)
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.name)
