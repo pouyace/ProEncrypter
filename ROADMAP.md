@@ -6,13 +6,16 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] iPhone step 3: iPhone app target (XcodeGen), pick/encrypt/decrypt/save/share, preview, text
+- [ ] iPhone: keyfile picker (choose a keyfile from Files, same as the Mac)
+- [ ] iPhone step 4: Share extension ("Encrypt with ProEncrypter"), open `.pxenc` from Files, iPad layout
+- [ ] iPhone: Face ID before using a password saved in the Keychain
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 - [ ] App: Settings toggle to delete opened copies sooner (when the preview closes)
 - [ ] CLI: `pxenc info --json` for scripts (format, level, keyfile, padded)
 
 ## Done
 
+- [x] iPhone step 3: iPhone app (XcodeGen `iOS/project.yml`): pick from Files/Photos, encrypt/decrypt, share/save, preview, text, settings; built in CI
 - [x] iPhone step 2: platform-neutral app code in `ProEncrypterApp/Shared`, built for iOS in CI
 - [x] iPhone step 1: EncryptionCore declared for iOS 16; CI tests it in an iOS simulator
 - [x] Release workflow: publishing a GitHub Release builds and attaches the app, `pxenc` and checksums
@@ -711,3 +714,22 @@ architecture review in the log at the bottom.
   hold a `PlatformImage`. `EncryptionViewModel`'s notifier is required too, so no build of the
   shared code silently picks a Mac default; every test already passed a recorder.
 
+### Iteration 46 — the iPhone app
+- `iOS/project.yml` (XcodeGen) describes the app; no `.xcodeproj` is committed. The target
+  compiles `ProEncrypterApp/Shared` plus nine iPhone files and links `EncryptionCore` from the
+  root package, so the iPhone runs the same view models as the Mac: only the composition root,
+  the screens, a haptic `BatchCompletionNotifying` and a UIKit share sheet are new.
+- Files picked on iOS belong to other apps and are often readable only briefly, so the new
+  shared `ImportedFileStore` copies them into an owner-only folder first (tested on the Mac like
+  `OpenedCopyStore`), and results go to the app's Documents folder, which the Files app shows.
+  Both private folders are emptied at launch; the imports also when the queue is cleared.
+- "Open in Default App" maps to the share sheet through the existing `openFile` seam: no change
+  to `PreviewModel`. Leaving the app is treated like locking the Mac (same auto-clear rule), so
+  passwords and previews are gone before the app-switcher snapshot.
+- The share sheet is presented from UIKit on the top view controller instead of a SwiftUI
+  `.sheet` per screen: it is needed from the main list and from inside the preview sheet, and
+  SwiftUI cannot present a second sheet from the first one's parent.
+- Text copied on the phone (generated passwords, decrypted text) is local-only and expires after
+  two minutes, the iOS counterpart of the Mac's concealed clipboard.
+- CI: the `ios-core` job now also installs XcodeGen, generates the project and builds the app,
+  unsigned, for the simulator.

@@ -25,14 +25,33 @@ with as little new code as possible.
    - opening a file in another app: `PreviewModel(openFile:)` (Mac: `NSWorkspace`)
    - preview images: `PlatformImage` (`NSImage` / `UIImage`, chosen in one file)
    The view-model tests stay in `ProEncrypterAppTests` (run on the Mac).
-3. iPhone app target, described as an XcodeGen `project.yml` (no committed `.xcodeproj`):
-   - pick files from Files or Photos (`fileImporter`, `PhotosPicker`), or share into the app
-   - password field (with the same strength meter and generator), optional keyfile
-   - encrypt / decrypt with progress, results saved back to Files (`fileExporter`) or shared
-   - in-memory preview (QuickLook-style for images, PDF, text, audio/video)
-   - encrypt text blocks
-   - Face ID for remembered passwords
-4. Later: Share extension ("Encrypt with ProEncrypter"), Files app document types, iPad layout.
+3. **Done:** the iPhone app, described by `iOS/project.yml` (XcodeGen; no `.xcodeproj` is
+   committed). Its sources are `iOS/ProEncrypter/` plus the shared folder; CI builds it for the
+   simulator.
+   - pick files from Files (`fileImporter`) or Photos (`PhotosPicker`); each is copied into a
+     private folder first (`ImportedFileStore`), since another app's file may vanish
+   - password with the same strength meter and generator
+   - encrypt / decrypt with progress; results go to the app's Documents folder (Files › On My
+     iPhone › ProEncrypter) and can be shared or saved anywhere from the share sheet
+   - in-memory preview of images, PDF, text, audio and video; archives list their files, preview
+     one, or restore all into Documents; "Share" sends a short-lived private copy
+   - text blocks (encrypt, decrypt, copy, share)
+   - settings: security level, combine into one file, hide names and sizes, Keychain, auto-clear
+   - leaving the app clears passwords and previews (when auto-clear is on)
+4. Next: keyfile picker and Face ID for Keychain passwords; Share extension ("Encrypt with
+   ProEncrypter"); open `.pxenc` from Files (document type); an iPad layout.
+
+## Run it
+
+On a Mac with Xcode 16 and [XcodeGen](https://github.com/yonaskolb/XcodeGen):
+
+```bash
+brew install xcodegen
+cd iOS && xcodegen generate && open ProEncrypter.xcodeproj
+```
+
+Pick the ProEncrypter scheme and an iPhone simulator, then Run. For a real iPhone, choose your
+team under Signing & Capabilities (and change the bundle identifier if Xcode asks).
 
 ## Needs on the Mac
 

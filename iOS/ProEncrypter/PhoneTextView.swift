@@ -1,0 +1,70 @@
+import UIKit
+import SwiftUI
+
+/// Encrypts a message into a text block to paste anywhere, or decrypts a pasted block.
+struct PhoneTextView: View {
+    @ObservedObject var model: TextEncryptionModel
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextEditor(text: $model.input)
+                        .frame(minHeight: 140)
+                        .font(.system(.body, design: model.mode == .decrypt ? .monospaced : .default))
+                    Button {
+                        model.input = UIPasteboard.general.string ?? model.input
+                    } label: {
+                        Label("Paste", systemImage: "doc.on.clipboard")
+                    }
+                    .disabled(!UIPasteboard.general.hasStrings)
+                } header: {
+                    Text(model.mode == .decrypt ? "Encrypted Block" : "Message")
+                } footer: {
+                    Text("Paste a ProEncrypter block to decrypt it; anything else is encrypted.")
+                }
+                Section("Password") {
+                    SecureField("Password", text: $model.password)
+                        .textContentType(.password)
+                    Button {
+                        model.run()
+                    } label: {
+                        HStack {
+                            Label(model.mode == .decrypt ? "Decrypt Text" : "Encrypt Text",
+                                  systemImage: model.mode == .decrypt ? "lock.open" : "lock")
+                            Spacer()
+                            if model.isWorking { ProgressView() }
+                        }
+                    }
+                    .disabled(!model.canRun)
+                }
+                if let message = model.errorMessage {
+                    Section {
+                        Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                    }
+                }
+                if let result = model.result {
+                    Section("Result") {
+                        Text(result)
+                            .font(.system(.footnote, design: .monospaced))
+                            .textSelection(.enabled)
+                        Button { copyPrivately(result) } label: { Label("Copy", systemImage: "doc.on.doc") }
+                        if model.mode == .encrypt {
+                            // The block is safe to send; decrypted text stays on this device.
+                            Button { ShareSheet.present([result]) } label: {
+                                Label("Share", systemImage: "square.and.arrow.up")
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Text")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Clear") { model.dismiss() }
+                        .disabled(model.input.isEmpty && model.password.isEmpty)
+                }
+            }
+        }
+    }
+}

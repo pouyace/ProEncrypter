@@ -57,8 +57,20 @@ password to get the original back.
 
 ## iPhone
 
-An iPhone app is in progress: the encryption engine already builds for iOS and passes its
-tests in an iPhone simulator on every CI run. The plan is in [docs/iOS.md](docs/iOS.md).
+The iPhone (and iPad) app in `iOS/` opens and creates the same `.pxenc` files. It shares the
+engine and the view models with the Mac app; only its screens are new. Pick files or photos,
+encrypt or decrypt them, preview them from memory, share the results or find them in the Files
+app, and encrypt text blocks. To run it, on a Mac with Xcode:
+
+```bash
+brew install xcodegen
+```
+
+```bash
+cd iOS && xcodegen generate && open ProEncrypter.xcodeproj
+```
+
+Details, and what comes next, are in [docs/iOS.md](docs/iOS.md).
 
 ## Build & run
 
@@ -169,6 +181,9 @@ Sources/
     ├── App/                 # @main entry point, menus, Finder Services (Mac)
     ├── Services/            # Mac-only: clipboard, notifications, lock/idle monitor, drag promises
     └── Views/               # ContentView, DropZone, FileList, PasswordPanel, ActionBar, Theme
+iOS/
+├── project.yml              # XcodeGen spec: iPhone app = Shared/ + these screens + EncryptionCore
+└── ProEncrypter/            # iPhone composition root, screens, share sheet, haptics
 ```
 
 - **Dependency rule:** the app and `pxenc` depend on `EncryptionCore`; the core knows nothing about UI.

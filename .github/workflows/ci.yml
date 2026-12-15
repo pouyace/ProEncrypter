@@ -81,3 +81,14 @@ jobs:
             | grep -E "Executed [0-9]+ tests|error:|failed|TEST (SUCCEEDED|FAILED)" || true
           grep -q "TEST SUCCEEDED" xcodebuild.log
 
+
+      - name: Build the iPhone app
+        run: |
+          brew install xcodegen
+          cd iOS
+          xcodegen generate
+          # Unsigned simulator build: proves the iPhone screens, the shared code and the engine link.
+          xcodebuild build -project ProEncrypter.xcodeproj -scheme ProEncrypter -destination "id=$SIMULATOR" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee ../ios-app.log \
+            | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" ../ios-app.log
