@@ -6,6 +6,7 @@ import SwiftUI
 /// Password, confirmation (only when encrypting), strength, and a generator.
 struct PhonePasswordSection: View {
     @ObservedObject var viewModel: EncryptionViewModel
+    let chooseKeyfile: () -> Void
 
     var body: some View {
         Section {
@@ -38,6 +39,7 @@ struct PhonePasswordSection: View {
                     Label("Generate Strong Password (Copies It)", systemImage: "wand.and.stars")
                 }
             }
+            PhoneKeyfileRow(viewModel: viewModel, chooseKeyfile: chooseKeyfile)
         } header: {
             Text("Password")
         } footer: {

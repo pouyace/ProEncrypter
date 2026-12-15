@@ -17,10 +17,9 @@ struct ProEncrypterPhoneApp: App {
         OpenedCopyStore().removeAll()
 
         let preferences = PreferencesModel()
-        // Picked files are private copies, so results go to the app's Documents folder, which the
-        // Files app shows under "On My iPhone › ProEncrypter". Set at every launch: the folder's
-        // path changes when the app is updated.
-        preferences.preferences.outputDirectory = Self.documentsFolder
+        // Picked files are private copies, so results go to the app's Documents folder.
+        // Set at every launch: the folder's path changes when the app is updated.
+        preferences.preferences.outputDirectory = PhoneFolders.documents
         _preferences = StateObject(wrappedValue: preferences)
 
         let passwords = RememberedPasswords(vault: KeychainPasswordVault())
@@ -64,9 +63,5 @@ struct ProEncrypterPhoneApp: App {
             previewModel.dismiss()
             previewModel.removeOpenedCopies()
         }
-    }
-
-    private static var documentsFolder: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
 }

@@ -6,8 +6,8 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] iPhone: keyfile picker (choose a keyfile from Files, same as the Mac)
-- [ ] iPhone step 4: Share extension ("Encrypt with ProEncrypter"), open `.pxenc` from Files, iPad layout
+- [ ] iPhone step 4: Share extension ("Encrypt with ProEncrypter" in every app's share sheet)
+- [ ] iPhone: iPad layout (file list and password side by side)
 - [ ] iPhone: Face ID before using a password saved in the Keychain
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 - [ ] App: Settings toggle to delete opened copies sooner (when the preview closes)
@@ -15,6 +15,8 @@ architecture review in the log at the bottom.
 
 ## Done
 
+- [x] iPhone: open `.pxenc` (or any file) from Files / "Open in ProEncrypter"; it joins the queue
+- [x] iPhone: keyfile picker and "Create New Keyfile" (saved to Documents, share sheet for a backup)
 - [x] iPhone step 3: iPhone app (XcodeGen `iOS/project.yml`): pick from Files/Photos, encrypt/decrypt, share/save, preview, text, settings; built in CI
 - [x] iPhone step 2: platform-neutral app code in `ProEncrypterApp/Shared`, built for iOS in CI
 - [x] iPhone step 1: EncryptionCore declared for iOS 16; CI tests it in an iOS simulator
@@ -733,3 +735,17 @@ architecture review in the log at the bottom.
   two minutes, the iOS counterpart of the Mac's concealed clipboard.
 - CI: the `ios-core` job now also installs XcodeGen, generates the project and builds the app,
   unsigned, for the simulator.
+
+### Iteration 47 — iPhone keyfiles, opening files from other apps
+- Keyfiles on the phone: choose any file, or create a random one in Documents (the share sheet
+  opens at once so a backup can be saved elsewhere). `useKeyfile(at:)` in the shared view model
+  now opens the security scope itself, the one change a picked iOS file needs; on the Mac the
+  call is a no-op.
+- One file picker per screen: SwiftUI on iOS 16 is unreliable with a `fileImporter` inside a list
+  row, so the keyfile row asks the Files screen's picker, which remembers what it is picking for
+  in its own state (the presentation flag can be reset before the result arrives).
+- The app declares the `.pxenc` type (owner) and any file (alternate), so tapping an encrypted
+  file in Files or "Open in ProEncrypter" from Mail adds it to the queue through the same
+  `ImportedFileStore` copy as picked files. Only the app's own `Documents/Inbox` copy is deleted
+  afterwards; a file opened in place is never touched.
+- Review: the Documents path was computed in four files; it now lives in `PhoneFolders`.

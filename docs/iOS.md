@@ -38,8 +38,10 @@ with as little new code as possible.
    - text blocks (encrypt, decrypt, copy, share)
    - settings: security level, combine into one file, hide names and sizes, Keychain, auto-clear
    - leaving the app clears passwords and previews (when auto-clear is on)
-4. Next: keyfile picker and Face ID for Keychain passwords; Share extension ("Encrypt with
-   ProEncrypter"); open `.pxenc` from Files (document type); an iPad layout.
+   - keyfiles: choose one from Files, or create one (saved in Documents, then the share sheet)
+   - tapping a `.pxenc` file in Files, or "Open in ProEncrypter" from another app, adds it
+4. Next: Share extension ("Encrypt with ProEncrypter"); Face ID for Keychain passwords; an iPad
+   layout.
 
 ## Run it
 

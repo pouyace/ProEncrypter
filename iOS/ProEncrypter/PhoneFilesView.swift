@@ -9,7 +9,14 @@ struct PhoneFilesView: View {
     @ObservedObject var previewModel: PreviewModel
     let imports: ImportedFileStore
 
-    @State private var isImporterPresented = false
+    /// What the one file picker of this screen is choosing for.
+    private enum PickerPurpose {
+        case queue, keyfile
+    }
+
+    @State private var isPickerPresented = false
+    /// Kept after the picker closes: SwiftUI may reset `isPickerPresented` before the result arrives.
+    @State private var pickerPurpose = PickerPurpose.queue
     @State private var photoSelection: [PhotosPickerItem] = []
     @State private var isLoadingPhotos = false
     @State private var importProblem: String?
@@ -32,16 +39,24 @@ struct PhoneFilesView: View {
                                 }
                         }
                     }
-                    PhonePasswordSection(viewModel: viewModel)
+                    PhonePasswordSection(viewModel: viewModel, chooseKeyfile: { openPicker(for: .keyfile) })
                     runSection
                 }
             }
             .navigationTitle("ProEncrypter")
             .toolbar { toolbar }
-            .fileImporter(isPresented: $isImporterPresented, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
-                switch result {
-                case .success(let urls): add(imports.importCopies(of: urls))
-                case .failure(let error): importProblem = error.localizedDescription
+            .fileImporter(
+                isPresented: $isPickerPresented,
+                allowedContentTypes: [.item],
+                allowsMultipleSelection: pickerPurpose == .queue
+            ) { result in
+                switch (result, pickerPurpose) {
+                case (.success(let urls), .keyfile):
+                    if let url = urls.first { viewModel.useKeyfile(at: url) }
+                case (.success(let urls), _):
+                    add(imports.importCopies(of: urls))
+                case (.failure(let error), _):
+                    importProblem = error.localizedDescription
                 }
             }
             .onChange(of: photoSelection) { selection in loadPhotos(selection) }
@@ -108,7 +123,7 @@ struct PhoneFilesView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             Menu {
-                Button { isImporterPresented = true } label: { Label("Choose Files", systemImage: "folder") }
+                Button { openPicker(for: .queue) } label: { Label("Choose Files", systemImage: "folder") }
                 PhotosPicker(selection: $photoSelection, matching: .any(of: [.images, .videos])) {
                     Label("Photos & Videos", systemImage: "photo.on.rectangle")
                 }
@@ -129,6 +144,11 @@ struct PhoneFilesView: View {
             }
             .disabled(viewModel.items.isEmpty || viewModel.isProcessing)
         }
+    }
+
+    private func openPicker(for purpose: PickerPurpose) {
+        pickerPurpose = purpose
+        isPickerPresented = true
     }
 
     private var finishedOutputs: [URL] {

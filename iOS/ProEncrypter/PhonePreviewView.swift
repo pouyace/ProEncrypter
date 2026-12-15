@@ -71,7 +71,7 @@ struct PhonePreviewView: View {
             }
             Section {
                 Button {
-                    model.extract(Set(entries.map(\.path)), into: Self.documentsFolder)
+                    model.extract(Set(entries.map(\.path)), into: PhoneFolders.documents)
                 } label: {
                     if model.isExtracting {
                         ProgressView()
@@ -87,10 +87,6 @@ struct PhonePreviewView: View {
                 }
             }
         }
-    }
-
-    private static var documentsFolder: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
 }
 

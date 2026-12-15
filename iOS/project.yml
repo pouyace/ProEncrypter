@@ -39,6 +39,23 @@ targets:
         # Results in Documents appear in the Files app under On My iPhone › ProEncrypter.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        # Tapping a .pxenc file in Files (or "Open in ProEncrypter" from another app) adds it to
+        # the queue; any other file can be sent here too, to be encrypted.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.proencrypter.pxenc
+            UTTypeDescription: ProEncrypter Encrypted File
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [pxenc]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: ProEncrypter Encrypted File
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes: [com.proencrypter.pxenc]
+          - CFBundleTypeName: Any File
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.item]
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft

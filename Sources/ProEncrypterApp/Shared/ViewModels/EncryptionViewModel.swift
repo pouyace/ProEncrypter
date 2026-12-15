@@ -233,6 +233,9 @@ final class EncryptionViewModel: ObservableObject {
 
     /// Uses the file at `url` as keyfile. Only its digest is kept; the file is not modified.
     func useKeyfile(at url: URL) {
+        // A file picked on iOS (Files, iCloud Drive) is readable only inside this scope.
+        let isScoped = url.startAccessingSecurityScopedResource()
+        defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
         do {
             keyfile = SelectedKeyfile(url: url, keyfile: try Keyfile(contentsOf: url))
             keyfileError = nil

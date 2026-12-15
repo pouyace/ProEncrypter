@@ -59,8 +59,9 @@ password to get the original back.
 
 The iPhone (and iPad) app in `iOS/` opens and creates the same `.pxenc` files. It shares the
 engine and the view models with the Mac app; only its screens are new. Pick files or photos,
-encrypt or decrypt them, preview them from memory, share the results or find them in the Files
-app, and encrypt text blocks. To run it, on a Mac with Xcode:
+encrypt or decrypt them (with an optional keyfile), preview them from memory, share the results
+or find them in the Files app, and encrypt text blocks. Tapping a `.pxenc` file in Files opens it
+in the app. To run it, on a Mac with Xcode:
 
 ```bash
 brew install xcodegen

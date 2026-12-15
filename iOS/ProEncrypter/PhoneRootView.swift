@@ -2,20 +2,52 @@ import SwiftUI
 
 /// Three tabs: the file queue, text blocks, and settings.
 struct PhoneRootView: View {
+    private enum Tab {
+        case files, text, settings
+    }
+
     @ObservedObject var viewModel: EncryptionViewModel
     @ObservedObject var previewModel: PreviewModel
     @ObservedObject var textModel: TextEncryptionModel
     let imports: ImportedFileStore
 
+    @State private var tab = Tab.files
+    @State private var openProblem: String?
+
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             PhoneFilesView(viewModel: viewModel, previewModel: previewModel, imports: imports)
                 .tabItem { Label("Files", systemImage: "lock.doc") }
+                .tag(Tab.files)
             PhoneTextView(model: textModel)
                 .tabItem { Label("Text", systemImage: "text.bubble") }
+                .tag(Tab.text)
             PhoneSettingsView()
                 .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tag(Tab.settings)
         }
         .tint(.indigo)
+        .onOpenURL(perform: receive)
+        .alert("Could Not Open", isPresented: Binding(get: { openProblem != nil }, set: { if !$0 { openProblem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(openProblem ?? "")
+        }
+    }
+
+    /// A file tapped in Files or sent with "Open in ProEncrypter" joins the queue, like a picked one.
+    private func receive(_ url: URL) {
+        guard url.isFileURL else { return }
+        tab = .files
+        let result = imports.importCopies(of: [url])
+        viewModel.add(result.copies)
+        if !result.failures.isEmpty {
+            openProblem = String(localized: "“\(url.lastPathComponent)” could not be read.")
+        }
+        // Files sent from another app arrive in Documents/Inbox; the private copy replaces them.
+        // Only that folder: a file opened in place (iCloud Drive, a user's own "Inbox") is never touched.
+        if url.deletingLastPathComponent().standardizedFileURL == PhoneFolders.inbox.standardizedFileURL {
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 }
