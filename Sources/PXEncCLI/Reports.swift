@@ -33,18 +33,11 @@ struct InfoReport: Equatable, Encodable {
             + (requiresKeyfile ? "needs a keyfile" : "password only")
     }
 
-    /// Stable for scripts: sorted keys, and `null` (not a missing key) for what is unknown.
-    static func json(_ reports: [InfoReport]) -> String {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        // Encoding plain values cannot fail.
-        return (try? String(decoding: encoder.encode(reports), as: UTF8.self)) ?? "[]"
-    }
-
     private enum CodingKeys: String, CodingKey {
         case file, format, securityLevel, iterations, requiresKeyfile, padded
     }
 
+    /// Unknown values are written as `null`, not left out, so every object has every key.
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(file, forKey: .file)
@@ -53,5 +46,33 @@ struct InfoReport: Equatable, Encodable {
         try container.encode(iterations, forKey: .iterations)
         try container.encode(requiresKeyfile, forKey: .requiresKeyfile)
         try container.encode(padded, forKey: .padded)
+    }
+}
+
+/// What `pxenc list --json` reports about one archive.
+struct ListReport: Equatable, Encodable {
+    struct Entry: Equatable, Encodable {
+        /// Relative path with "/" separators, as stored in the archive.
+        let path: String
+        let byteCount: UInt64
+    }
+
+    let file: String
+    let entries: [Entry]
+
+    init(file: String, entries: [ArchiveEntry]) {
+        self.file = file
+        self.entries = entries.map { Entry(path: $0.path, byteCount: $0.byteCount) }
+    }
+}
+
+/// The one JSON style of `pxenc`: pretty, sorted keys, slashes unescaped, so output is stable
+/// between runs and readable in a terminal. Always an array, one element per file.
+enum JSONOutput {
+    static func string<Report: Encodable>(_ reports: [Report]) -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        // Encoding plain values cannot fail.
+        return (try? String(decoding: encoder.encode(reports), as: UTF8.self)) ?? "[]"
     }
 }

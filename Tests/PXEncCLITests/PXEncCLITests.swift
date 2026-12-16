@@ -46,6 +46,7 @@ final class ArgumentParserTests: XCTestCase {
             (["decrypt", "a.pxenc", "--level", "high"], "--level cannot be used with decrypt."),
             (["info", "a.pxenc", "-k", "x"], "-k cannot be used with info."),
             (["verify", "a.pxenc", "--json"], "--json cannot be used with verify."),
+            (["decrypt", "a.pxenc", "--json"], "--json cannot be used with decrypt."),
             (["info", "a.pxenc", "--json=yes"], "--json does not take a value."),
             (["encrypt", "a", "--output"], "--output needs a value."),
             (["encrypt", "a", "--hide-name=yes"], "--hide-name does not take a value."),
@@ -285,6 +286,25 @@ final class CommandRunnerTests: XCTestCase {
 
         XCTAssertEqual(try run(["decrypt", "Trip.pxbundle.pxenc", "--only", "nope", "-o", "out", "--password-stdin"], standardInput: ["pw"]), 1)
         XCTAssertEqual(errors.last, "pxenc: Trip.pxbundle.pxenc: " + EncryptionError.noMatchingEntries.localizedDescription)
+    }
+
+    func testListAsJSONForScripts() throws {
+        let day = workspace.appendingPathComponent("Trip/Day 1", isDirectory: true)
+        try FileManager.default.createDirectory(at: day, withIntermediateDirectories: true)
+        try Data("sea".utf8).write(to: day.appendingPathComponent("beach.txt"))
+        try Data("map!".utf8).write(to: workspace.appendingPathComponent("Trip/route.txt"))
+        XCTAssertEqual(try run(["encrypt", "Trip", "--archive", "Trip", "--password-stdin"], standardInput: ["pw"]), 0)
+        out = []
+
+        XCTAssertEqual(try run(["list", "--json", "Trip.pxbundle.pxenc", "--password-stdin"], standardInput: ["pw"]), 0)
+
+        XCTAssertEqual(out.count, 1, "Only the array, no per-file headings")
+        XCTAssertTrue(out[0].contains("\"Day 1/beach.txt\""), "Slashes are not escaped: \(out[0])")
+        let parsed = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(out[0].utf8)) as? [[String: Any]])
+        XCTAssertEqual(parsed.first?["file"] as? String, "Trip.pxbundle.pxenc")
+        let entries = try XCTUnwrap(parsed.first?["entries"] as? [[String: Any]])
+        XCTAssertEqual(entries.compactMap { $0["path"] as? String }, ["Day 1/beach.txt", "route.txt"])
+        XCTAssertEqual(entries.compactMap { $0["byteCount"] as? Int }, [3, 4])
     }
 
     func testOnlyIsRepeatableAndTrimsSlashes() throws {

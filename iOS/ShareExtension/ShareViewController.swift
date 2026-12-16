@@ -44,15 +44,9 @@ final class ShareViewController: UIViewController {
 
     private func load(_ providers: [NSItemProvider]) {
         Task { @MainActor in
-            var copies: [URL] = []
-            for (index, provider) in providers.enumerated() {
-                do {
-                    copies.append(try await ShareItemLoader.load(provider, into: imports))
-                } catch {
-                    session.unreadable.append(provider.suggestedName ?? String(localized: "Item \(index + 1)"))
-                }
-            }
-            viewModel?.add(copies)
+            let result = await ShareItemLoader.loadAll(providers, into: imports)
+            session.unreadable = result.failures
+            viewModel?.add(result.copies)
             session.isLoading = false
         }
     }

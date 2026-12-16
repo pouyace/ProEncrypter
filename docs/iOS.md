@@ -51,7 +51,8 @@ with as little new code as possible.
    copies from a preview are deleted as soon as the preview closes.
 8. **Done:** Verify Integrity and Change Password (swipe or long press on an encrypted file);
    the re-encrypted file is also kept in Documents.
-9. Next: drag and drop onto the iPad window; a check of the RTL layout on a device (by hand).
+9. **Done:** drop files onto the Files screen (iPad multitasking, or inside the app).
+10. Next: Home Screen quick actions; a check of the RTL layout on a device (by hand).
 
 ## Run it
 

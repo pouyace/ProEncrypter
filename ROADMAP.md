@@ -8,11 +8,14 @@ architecture review in the log at the bottom.
 
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
-- [ ] iPad: drop files from other apps onto the window (multitasking drag and drop)
-- [ ] CLI: `pxenc list --json` (archive entries with path and size, for scripts)
+- [ ] iPhone: Home Screen quick actions (Encrypt Photos, Encrypt Text) for one-tap starts
+- [ ] App: "Copy as Text Block" for small files (armour a file into a pasteable block, like text)
+- [ ] CLI: `pxenc encrypt --json` / `decrypt --json` reporting each output path, for scripts
 
 ## Done
 
+- [x] iPad and iPhone: drop files from other apps onto the Files screen
+- [x] CLI: `pxenc list --json` (archive entries with path and byte count)
 - [x] iPhone: Verify Integrity and Change Password (swipe or long press on an encrypted file); the re-encrypted file is kept in Documents
 - [x] CLI: `pxenc info --json` for scripts (format, level, iterations, keyfile, padded)
 - [x] App: Settings toggle to delete opened copies as soon as the preview closes (always on for the iPhone)
@@ -834,3 +837,14 @@ architecture review in the log at the bottom.
   `ChangePasswordModel.title` / `submitTitle` and a shared `KeyfileChange` extension, so both
   platforms say the same thing, and the rule is now unit-tested.
 - Leaving the app also closes the Change Password sheet and forgets what was typed in it.
+
+### Iteration 54 — drag and drop on the iPad, `list --json`
+- The Files screen accepts dropped files (iPad multitasking, Slide Over, or inside the app),
+  with a dashed outline while hovering and the same spinner as Photos imports. Dropped items
+  go through the Share extension's loader, which moved to `iOS/Common` and gained `loadAll`,
+  so both entry points name, copy and report unreadable items identically.
+- `pxenc list --json`: one array, each object the archive's `file` and its `entries` (`path`,
+  `byteCount`). The JSON style (pretty, sorted keys, unescaped slashes, always an array) is now
+  one `JSONOutput` helper used by `info` and `list`, so the two cannot drift; the report types
+  live together in `Reports.swift`.
+- Backlog refilled with three new features.

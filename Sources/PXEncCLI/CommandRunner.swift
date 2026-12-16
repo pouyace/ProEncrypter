@@ -66,7 +66,7 @@ public struct CommandRunner {
             // fail are reported on standard error and left out (the exit status is still 1).
             var reports: [InfoReport] = []
             let status = forEachSource(files) { source, _, name in reports.append(try InfoReport(file: name, source: source)) }
-            print(InfoReport.json(reports))
+            print(JSONOutput.string(reports))
             return status
         case .encrypt(let files, let settings):
             return withSecrets(settings, confirming: true) { password, deriver in
@@ -118,12 +118,19 @@ public struct CommandRunner {
         case .list(let files, let settings):
             return withSecrets(settings, confirming: false) { password, deriver in
                 let decryptor = FileDecryptor(keyDeriver: deriver)
-                return forEachSource(files) { source, _, name in
+                var reports: [ListReport] = []
+                let status = forEachSource(files) { source, _, name in
                     let entries = try decryptor.listArchive(source, password: password, progress: progressHandler(label: name))
                     finishProgress()
-                    if files.count > 1 { print(name + ":") }
-                    entries.forEach { print(Self.listing($0)) }
+                    if settings.writesJSON {
+                        reports.append(ListReport(file: name, entries: entries))
+                    } else {
+                        if files.count > 1 { print(name + ":") }
+                        entries.forEach { print(Self.listing($0)) }
+                    }
                 }
+                if settings.writesJSON { print(JSONOutput.string(reports)) }
+                return status
             }
         case .verify(let files, let settings):
             return withSecrets(settings, confirming: false) { password, deriver in

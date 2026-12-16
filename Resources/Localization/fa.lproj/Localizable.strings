@@ -227,7 +227,7 @@
 "Could Not Open" = "باز کردن ممکن نشد";
 "Remove" = "حذف";
 "Encrypt photos, videos and documents" = "عکس‌ها، ویدیوها و اسناد را رمزگذاری کنید";
-"Add files with the + button. Encrypted files (.pxenc) are decrypted with their password." = "با دکمهٔ + فایل اضافه کنید. فایل‌های رمزگذاری‌شده (‎.pxenc‎) با رمز عبورشان رمزگشایی می‌شوند.";
+"Add files with the + button, or drop them here. Encrypted files (.pxenc) are decrypted with their password." = "با دکمهٔ + فایل اضافه کنید یا آن‌ها را اینجا رها کنید. فایل‌های رمزگذاری‌شده (‎.pxenc‎) با رمز عبورشان رمزگشایی می‌شوند.";
 "Share or Save Results" = "اشتراک یا ذخیرهٔ نتیجه‌ها";
 "Results are also kept in Files › On My iPhone › ProEncrypter." = "نتیجه‌ها در Files › On My iPhone › ProEncrypter هم نگه داشته می‌شوند.";
 "Choose Files" = "انتخاب فایل‌ها";

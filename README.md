@@ -140,6 +140,9 @@ For scripts, `--json` prints one array with an object per file (`format`, `secur
 pxenc info --json *.pxenc
 ```
 
+`list --json` does the same for archives: each object has the `file` and its `entries`, each
+with a `path` and a `byteCount`.
+
 ```bash
 pxenc list Trip.pxbundle.pxenc
 ```

@@ -19,13 +19,25 @@ struct PhoneFilesView: View {
     /// Kept after the picker closes: SwiftUI may reset `isPickerPresented` before the result arrives.
     @State private var pickerPurpose = PickerPurpose.queue
     @State private var photoSelection: [PhotosPickerItem] = []
-    @State private var isLoadingPhotos = false
+    /// Photos or dropped files are being copied in.
+    @State private var isImporting = false
+    @State private var isDropTargeted = false
     @State private var importProblem: String?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         NavigationStack {
             content
+                // Files dragged from another app (iPad multitasking, or within the app).
+                .onDrop(of: [.item], isTargeted: $isDropTargeted, perform: receiveDrop)
+                .overlay {
+                    if isDropTargeted {
+                        RoundedRectangle(cornerRadius: 16)
+                            .strokeBorder(Color.indigo, style: StrokeStyle(lineWidth: 3, dash: [10, 6]))
+                            .padding(8)
+                            .allowsHitTesting(false)
+                    }
+                }
                 .navigationTitle("ProEncrypter")
                 .toolbar { toolbar }
                 .fileImporter(
@@ -139,7 +151,7 @@ struct PhoneFilesView: View {
                 .foregroundStyle(.indigo)
             Text("Encrypt photos, videos and documents")
                 .font(.headline)
-            Text("Add files with the + button. Encrypted files (.pxenc) are decrypted with their password.")
+            Text("Add files with the + button, or drop them here. Encrypted files (.pxenc) are decrypted with their password.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -184,9 +196,9 @@ struct PhoneFilesView: View {
                     Label("Photos & Videos", systemImage: "photo.on.rectangle")
                 }
             } label: {
-                if isLoadingPhotos { ProgressView() } else { Image(systemName: "plus") }
+                if isImporting { ProgressView() } else { Image(systemName: "plus") }
             }
-            .disabled(viewModel.isProcessing || isLoadingPhotos)
+            .disabled(viewModel.isProcessing || isImporting)
             .accessibilityLabel("Add Files")
         }
         ToolbarItem(placement: .secondaryAction) {
@@ -236,9 +248,19 @@ struct PhoneFilesView: View {
         }
     }
 
+    private func receiveDrop(_ providers: [NSItemProvider]) -> Bool {
+        guard !providers.isEmpty, !viewModel.isProcessing, !isImporting else { return false }
+        isImporting = true
+        Task {
+            add(await ShareItemLoader.loadAll(providers, into: imports))
+            isImporting = false
+        }
+        return true
+    }
+
     private func loadPhotos(_ selection: [PhotosPickerItem]) {
         guard !selection.isEmpty else { return }
-        isLoadingPhotos = true
+        isImporting = true
         Task {
             var result = ImportedFileStore.Result()
             for (index, item) in selection.enumerated() {
@@ -250,7 +272,7 @@ struct PhoneFilesView: View {
             }
             add(result)
             photoSelection = []
-            isLoadingPhotos = false
+            isImporting = false
         }
     }
 
