@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 struct PhoneFilesView: View {
     @ObservedObject var viewModel: EncryptionViewModel
     @ObservedObject var previewModel: PreviewModel
+    @ObservedObject var changePasswordModel: ChangePasswordModel
     let imports: ImportedFileStore
 
     /// What the one file picker of this screen is choosing for.
@@ -44,6 +45,18 @@ struct PhoneFilesView: View {
                 .onChange(of: photoSelection) { selection in loadPhotos(selection) }
                 .sheet(item: $previewModel.preview) { preview in
                     PhonePreviewView(model: previewModel, preview: preview)
+                }
+                .sheet(isPresented: Binding(get: { changePasswordModel.isPresented }, set: { if !$0 { changePasswordModel.dismiss() } })) {
+                    PhoneChangePasswordView(model: changePasswordModel)
+                }
+                .alert(
+                    viewModel.verification?.title ?? "",
+                    isPresented: Binding(get: { viewModel.verification != nil }, set: { if !$0 { viewModel.verification = nil } }),
+                    presenting: viewModel.verification
+                ) { _ in
+                    Button("OK", role: .cancel) {}
+                } message: { report in
+                    Text(verbatim: report.message)
                 }
                 .alert("Could Not Add", isPresented: problemBinding(for: $importProblem)) {
                     Button("OK", role: .cancel) {}
@@ -88,6 +101,25 @@ struct PhoneFilesView: View {
                     .swipeActions {
                         if !viewModel.isProcessing {
                             Button("Remove", role: .destructive) { viewModel.remove(item) }
+                        }
+                        if isChangeable(item) {
+                            Button { beginChange(item) } label: { Label("Change Password…", systemImage: "key.horizontal") }
+                                .tint(.indigo)
+                        }
+                        if viewModel.canVerify(item) {
+                            Button { viewModel.verify(item) } label: { Label("Verify", systemImage: "checkmark.shield") }
+                                .tint(.teal)
+                        }
+                    }
+                    .contextMenu {
+                        if viewModel.canVerify(item) {
+                            Button { viewModel.verify(item) } label: { Label("Verify Integrity", systemImage: "checkmark.shield") }
+                        }
+                        if isChangeable(item) {
+                            Button { beginChange(item) } label: { Label("Change Password…", systemImage: "key.horizontal") }
+                        }
+                        if !viewModel.isProcessing {
+                            Button(role: .destructive) { viewModel.remove(item) } label: { Label("Remove", systemImage: "trash") }
                         }
                     }
             }
@@ -168,6 +200,15 @@ struct PhoneFilesView: View {
             }
             .disabled(viewModel.items.isEmpty || viewModel.isProcessing)
         }
+    }
+
+    /// An encrypted file waiting in the queue, while nothing else runs.
+    private func isChangeable(_ item: FileItem) -> Bool {
+        item.operation == .decrypt && item.status == .pending && !viewModel.isProcessing
+    }
+
+    private func beginChange(_ item: FileItem) {
+        changePasswordModel.begin(item, keyfile: viewModel.keyfile?.keyfile)
     }
 
     private func openPicker(for purpose: PickerPurpose) {

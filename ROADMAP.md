@@ -8,12 +8,12 @@ architecture review in the log at the bottom.
 
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
-- [ ] iPhone: Verify Integrity and Change Password as swipe actions on encrypted files (shared view models)
 - [ ] iPad: drop files from other apps onto the window (multitasking drag and drop)
 - [ ] CLI: `pxenc list --json` (archive entries with path and size, for scripts)
 
 ## Done
 
+- [x] iPhone: Verify Integrity and Change Password (swipe or long press on an encrypted file); the re-encrypted file is kept in Documents
 - [x] CLI: `pxenc info --json` for scripts (format, level, iterations, keyfile, padded)
 - [x] App: Settings toggle to delete opened copies as soon as the preview closes (always on for the iPhone)
 - [x] iPhone: Persian Face ID prompt (`iOS/Localization/*/InfoPlist.strings`)
@@ -821,3 +821,16 @@ architecture review in the log at the bottom.
 - `--json` is in the parser's option table, so `--help`, the zsh completion and the
   "cannot be used with" errors pick it up without extra code.
 - Backlog refilled: iPhone verify and change password, iPad drag and drop, `list --json`.
+
+### Iteration 53 — verify and change password on the iPhone
+- Encrypted rows get Verify and Change Password as swipe actions and in the long-press menu.
+  Both run through the shared `EncryptionViewModel.verify` and `ChangePasswordModel`, so the
+  checks, keyfile handling, Keychain move and failure rules are the Mac's, already tested.
+- The queue on the phone holds private copies, so a password change would otherwise stay
+  invisible: the iPhone's `onPasswordChanged` also keeps a copy in Documents
+  (`PhoneFolders.keepCopy`, under a free name). The Mac changes the file in place, as before.
+- Review: the sheet's title rule ("Change Password" / "Upgrade Security" / "Change Keyfile")
+  and the keyfile choice texts lived as private helpers in the Mac view; they moved into
+  `ChangePasswordModel.title` / `submitTitle` and a shared `KeyfileChange` extension, so both
+  platforms say the same thing, and the rule is now unit-tested.
+- Leaving the app also closes the Change Password sheet and forgets what was typed in it.

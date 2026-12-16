@@ -49,7 +49,9 @@ with as little new code as possible.
    extension). Choose the language in iOS Settings › ProEncrypter › Language.
 7. **Done:** the Face ID prompt in Persian (`iOS/Localization/*/InfoPlist.strings`); shared
    copies from a preview are deleted as soon as the preview closes.
-8. Next: a check of the RTL layout on a device (by hand).
+8. **Done:** Verify Integrity and Change Password (swipe or long press on an encrypted file);
+   the re-encrypted file is also kept in Documents.
+9. Next: drag and drop onto the iPad window; a check of the RTL layout on a device (by hand).
 
 ## Run it
 

@@ -8,6 +8,7 @@ struct ProEncrypterPhoneApp: App {
     @StateObject private var viewModel: EncryptionViewModel
     @StateObject private var previewModel: PreviewModel
     @StateObject private var textModel: TextEncryptionModel
+    @StateObject private var changePasswordModel: ChangePasswordModel
     private let imports = ImportedFileStore()
 
     /// Composition root: the same shared models as the Mac app, wired to iPhone services.
@@ -24,13 +25,23 @@ struct ProEncrypterPhoneApp: App {
 
         // Saved passwords are handed out only after Face ID / Touch ID or the passcode.
         let passwords = RememberedPasswords(vault: KeychainPasswordVault(requiresUserPresence: true))
+        let passwordChanger = PasswordChangeService(passwords: passwords)
         let viewModel = EncryptionViewModel(
             processor: FileProcessingService(passwords: passwords),
             preferencesModel: preferences,
             notifier: PhoneBatchNotifier(),
-            passwordChanger: PasswordChangeService(passwords: passwords)
+            passwordChanger: passwordChanger
         )
         _viewModel = StateObject(wrappedValue: viewModel)
+
+        let changePasswordModel = ChangePasswordModel(changer: passwordChanger, preferencesModel: preferences)
+        changePasswordModel.onPasswordChanged = { [weak viewModel] url in
+            viewModel?.refreshInspection(for: url)
+            viewModel?.noteOpened(url)
+            // The queue holds a private copy; the re-encrypted file must also reach the user.
+            try? PhoneFolders.keepCopy(of: url)
+        }
+        _changePasswordModel = StateObject(wrappedValue: changePasswordModel)
 
         // "Open in…" on the iPhone is the share sheet, fed by the same short-lived private copy.
         _previewModel = StateObject(wrappedValue: PreviewModel(
@@ -51,6 +62,7 @@ struct ProEncrypterPhoneApp: App {
                 viewModel: viewModel,
                 previewModel: previewModel,
                 textModel: textModel,
+                changePasswordModel: changePasswordModel,
                 imports: imports
             )
             .environmentObject(preferences)
@@ -63,6 +75,7 @@ struct ProEncrypterPhoneApp: App {
             // anything decrypted on screen are wiped before the app-switcher snapshot.
             guard phase == .background, viewModel.systemDidLock() else { return }
             textModel.dismiss()
+            changePasswordModel.dismiss()
             previewModel.dismiss()
             previewModel.removeOpenedCopies()
         }

@@ -25,6 +25,20 @@ final class ChangePasswordModelTests: XCTestCase {
         XCTAssertEqual(model.subject, "secret.pxenc")
     }
 
+    func testTitlesFollowWhatTheSheetWillDo() {
+        model.begin(encrypted)
+        XCTAssertEqual(model.title, "Change Password")
+        XCTAssertEqual(model.submitTitle, "Change Password")
+
+        model.keepsPassword = true
+        XCTAssertEqual(model.title, "Upgrade Security")
+        XCTAssertEqual(model.submitTitle, "Upgrade")
+
+        model.keyfileChange = .remove
+        XCTAssertEqual(model.title, "Change Keyfile")
+        XCTAssertEqual(model.submitTitle, "Change Keyfile")
+    }
+
     func testSubmitRequiresCurrentAndMatchingNewPassword() {
         model.begin(encrypted)
         model.newPassword = "new-pass"

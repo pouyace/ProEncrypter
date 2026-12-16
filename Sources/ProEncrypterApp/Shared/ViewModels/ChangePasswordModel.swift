@@ -63,6 +63,18 @@ final class ChangePasswordModel: ObservableObject {
     /// The level the file will have afterwards.
     var targetLevel: SecurityLevel { preferencesModel.preferences.securityLevel }
 
+    /// What the sheet does with the current choices: a new password, the same one at a stronger
+    /// level, or only the keyfile requirement changes.
+    var title: String {
+        guard keepsPassword else { return String(localized: "Change Password") }
+        return keyfileChange == .keep ? String(localized: "Upgrade Security") : String(localized: "Change Keyfile")
+    }
+
+    var submitTitle: String {
+        guard keepsPassword else { return String(localized: "Change Password") }
+        return keyfileChange == .keep ? String(localized: "Upgrade") : String(localized: "Change Keyfile")
+    }
+
     var canSubmit: Bool {
         guard isPresented, !isWorking, !isMissingKeyfile, !needsCurrentPassword || !currentPassword.isEmpty else { return false }
         guard availableKeyfileChanges.contains(keyfileChange) else { return false }

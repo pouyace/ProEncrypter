@@ -9,6 +9,7 @@ struct PhoneRootView: View {
     @ObservedObject var viewModel: EncryptionViewModel
     @ObservedObject var previewModel: PreviewModel
     @ObservedObject var textModel: TextEncryptionModel
+    @ObservedObject var changePasswordModel: ChangePasswordModel
     let imports: ImportedFileStore
 
     @State private var tab = Tab.files
@@ -16,7 +17,7 @@ struct PhoneRootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            PhoneFilesView(viewModel: viewModel, previewModel: previewModel, imports: imports)
+            PhoneFilesView(viewModel: viewModel, previewModel: previewModel, changePasswordModel: changePasswordModel, imports: imports)
                 .tabItem { Label("Files", systemImage: "lock.doc") }
                 .tag(Tab.files)
             PhoneTextView(model: textModel)

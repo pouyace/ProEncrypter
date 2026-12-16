@@ -97,7 +97,7 @@ struct ChangePasswordSheet: View {
             Image(systemName: "key.horizontal.fill")
                 .foregroundStyle(Theme.accentGradient)
             VStack(alignment: .leading, spacing: 2) {
-                Text(headerTitle)
+                Text(model.title)
                     .font(.headline)
                 Text(model.subject)
                     .font(.caption)
@@ -118,37 +118,10 @@ struct ChangePasswordSheet: View {
             Button("Cancel") { model.dismiss() }
                 .keyboardShortcut(.cancelAction)
                 .disabled(model.isWorking)
-            Button(submitTitle) { model.submit() }
+            Button(model.submitTitle) { model.submit() }
                 .keyboardShortcut(.defaultAction)
                 .disabled(!model.canSubmit)
         }
     }
 
-    private var headerTitle: LocalizedStringKey {
-        guard model.keepsPassword else { return "Change Password" }
-        return model.keyfileChange == .keep ? "Upgrade Security" : "Change Keyfile"
-    }
-
-    private var submitTitle: LocalizedStringKey {
-        guard model.keepsPassword else { return "Change Password" }
-        return model.keyfileChange == .keep ? "Upgrade" : "Change Keyfile"
-    }
-}
-
-private extension KeyfileChange {
-    var title: String {
-        switch self {
-        case .keep: String(localized: "Keep as it is")
-        case .add: String(localized: "Add the chosen keyfile")
-        case .remove: String(localized: "Remove the keyfile")
-        }
-    }
-
-    var explanation: String? {
-        switch self {
-        case .keep: nil
-        case .add: String(localized: "Afterwards these files open only with the password and the keyfile.")
-        case .remove: String(localized: "Afterwards the password alone opens these files.")
-        }
-    }
 }

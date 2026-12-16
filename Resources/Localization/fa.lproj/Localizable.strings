@@ -268,3 +268,9 @@
 "Save the results before closing: nothing is kept after Done." = "پیش از بستن نتیجه‌ها را ذخیره کنید: پس از «تمام» چیزی نگه داشته نمی‌شود.";
 "Delete opened copies when the preview closes" = "حذف نسخه‌های بازشده هنگام بستن پیش‌نمایش";
 "Files opened in another app from a preview are decrypted copies. They are always deleted when ProEncrypter quits; with this on, also as soon as the preview closes, so save your changes in the other app first." = "فایل‌هایی که از پیش‌نمایش در برنامهٔ دیگری باز می‌شوند نسخه‌های رمزگشایی‌شده‌اند. این نسخه‌ها همیشه هنگام بستن ProEncrypter حذف می‌شوند؛ با روشن بودن این گزینه، بلافاصله پس از بستن پیش‌نمایش هم حذف می‌شوند، پس اول تغییراتتان را در آن برنامه ذخیره کنید.";
+"Current Password" = "رمز عبور فعلی";
+"New Password" = "رمز عبور جدید";
+"Confirm New Password" = "تکرار رمز عبور جدید";
+"The new file is also saved in Files › On My iPhone › ProEncrypter." = "فایل جدید در Files › On My iPhone › ProEncrypter هم ذخیره می‌شود.";
+"These files need a keyfile. Add it on the Files screen first." = "این فایل‌ها به فایل کلید نیاز دارند. ابتدا آن را در صفحهٔ فایل‌ها اضافه کنید.";
+"Verify" = "بررسی";
