@@ -63,6 +63,16 @@ public struct EncryptedFileHeader: Equatable, Sendable {
     /// Opening the file needs a keyfile as well as the password.
     public var requiresKeyfile: Bool { keyDerivation.algorithm == .pbkdf2SHA256Keyfile }
 
+    /// What the clear header alone says about size padding: never for v1, always for v2; `nil`
+    /// for v3, which records it in the encrypted metadata (known only with the password).
+    public var paddingFromHeader: Bool? {
+        switch version {
+        case Self.currentVersion: return false
+        case Self.paddedVersion: return true
+        default: return nil
+        }
+    }
+
     /// Whether the (authenticated) metadata may say the content is or is not padded:
     /// v1 never is, v2 always is, v3 records it in the metadata either way.
     func permitsPadding(_ isPadded: Bool) -> Bool {

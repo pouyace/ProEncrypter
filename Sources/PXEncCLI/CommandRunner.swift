@@ -58,8 +58,16 @@ public struct CommandRunner {
         case .completion:
             print(ArgumentParser.zshCompletion)
             return 0
-        case .info(let files):
-            return forEachSource(files) { source, _, name in print(name + ": " + (try describe(source))) }
+        case .info(let files, let json):
+            guard json else {
+                return forEachSource(files) { source, _, name in print(name + ": " + (try InfoReport(file: name, source: source)).summary) }
+            }
+            // One array even for one file, so scripts parse every run the same way; files that
+            // fail are reported on standard error and left out (the exit status is still 1).
+            var reports: [InfoReport] = []
+            let status = forEachSource(files) { source, _, name in reports.append(try InfoReport(file: name, source: source)) }
+            print(InfoReport.json(reports))
+            return status
         case .encrypt(let files, let settings):
             return withSecrets(settings, confirming: true) { password, deriver in
                 let encryptor = FileEncryptor(configuration: settings.securityLevel.configuration, keyDeriver: deriver)
@@ -246,14 +254,6 @@ public struct CommandRunner {
             }
         }
         return failed ? 1 : 0
-    }
-
-    private func describe(_ source: EncryptedSource) throws -> String {
-        guard let header = EncryptedFileInspector.header(in: source) else { throw EncryptionError.notAnEncryptedFile }
-        let iterations = header.keyDerivation.iterations
-        let level = SecurityLevel(iterations: iterations).map { $0.rawValue } ?? "below standard"
-        return "format v\(header.version), \(level) security (\(iterations) PBKDF2 iterations), "
-            + (header.requiresKeyfile ? "needs a keyfile" : "password only")
     }
 
     private func outputDirectory(_ settings: Invocation.Settings, for url: URL) -> URL {

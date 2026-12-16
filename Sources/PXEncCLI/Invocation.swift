@@ -6,7 +6,8 @@ public enum Invocation: Equatable {
     case encrypt(files: [String], settings: Settings)
     case decrypt(files: [String], settings: Settings)
     case verify(files: [String], settings: Settings)
-    case info(files: [String])
+    /// `json`: one machine-readable array instead of a line per file (`--json`).
+    case info(files: [String], json: Bool)
     case list(files: [String], settings: Settings)
     case help
     case version
@@ -27,6 +28,8 @@ public enum Invocation: Equatable {
         public var writesToStandardOutput = false
         /// The name stored for data read from standard input (`encrypt - --name x`).
         public var inputName: String?
+        /// Print JSON for scripts (`info --json`).
+        public var writesJSON = false
         public var options = EncryptionOptions()
 
         public init() {}
@@ -107,6 +110,7 @@ public enum ArgumentParser {
             case .hideSize: settings.options.hidesFileSize = true
             case .removeOriginal: settings.options.removesOriginal = true
             case .stdout: settings.writesToStandardOutput = true
+            case .json: settings.writesJSON = true
             case .name:
                 let name = try value()
                 guard !name.isEmpty, !name.contains("/") else { throw UsageError("--name needs a plain file name, like 'notes.txt'.") }
@@ -121,7 +125,7 @@ public enum ArgumentParser {
         case .encrypt: return .encrypt(files: files, settings: settings)
         case .decrypt: return .decrypt(files: files, settings: settings)
         case .verify: return .verify(files: files, settings: settings)
-        case .info: return .info(files: files)
+        case .info: return .info(files: files, json: settings.writesJSON)
         case .list: return .list(files: files, settings: settings)
         }
     }
@@ -180,6 +184,7 @@ public enum ArgumentParser {
           --hide-name         Give the encrypted file a random name (encrypt)
           --hide-size         Pad so the exact size is hidden (encrypt)
           --remove-original   Move originals to the Trash once the result verifies (encrypt)
+          --json              Print a JSON array, one object per file, for scripts (info)
       -h, --help              Show this help
       -V, --version           Show the version
 
@@ -228,7 +233,7 @@ public enum ArgumentParser {
     }
 
     private enum Option: CaseIterable {
-        case output, keyfile, passwordStdin, level, archive, only, stdout, name, hideName, hideSize, removeOriginal
+        case output, keyfile, passwordStdin, level, archive, only, stdout, name, hideName, hideSize, removeOriginal, json
 
         init?(name: String) {
             switch name {
@@ -243,6 +248,7 @@ public enum ArgumentParser {
             case "--hide-name": self = .hideName
             case "--hide-size": self = .hideSize
             case "--remove-original": self = .removeOriginal
+            case "--json": self = .json
             default: return nil
             }
         }
@@ -263,6 +269,7 @@ public enum ArgumentParser {
             case .hideName: return "'--hide-name[Give the result a random name]'"
             case .hideSize: return "'--hide-size[Pad so the exact size is hidden]'"
             case .removeOriginal: return "'--remove-original[Move originals to the Trash after verifying]'"
+            case .json: return "'--json[Print JSON for scripts]'"
             }
         }
 
@@ -272,6 +279,7 @@ public enum ArgumentParser {
             case .keyfile, .passwordStdin: return command != .info
             case .level, .archive, .name, .hideName, .hideSize, .removeOriginal: return command == .encrypt
             case .only, .stdout: return command == .decrypt
+            case .json: return command == .info
             }
         }
     }

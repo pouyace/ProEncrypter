@@ -45,6 +45,8 @@ final class ArgumentParserTests: XCTestCase {
             (["encrypt", "a", "--colour"], "Unknown option '--colour'."),
             (["decrypt", "a.pxenc", "--level", "high"], "--level cannot be used with decrypt."),
             (["info", "a.pxenc", "-k", "x"], "-k cannot be used with info."),
+            (["verify", "a.pxenc", "--json"], "--json cannot be used with verify."),
+            (["info", "a.pxenc", "--json=yes"], "--json does not take a value."),
             (["encrypt", "a", "--output"], "--output needs a value."),
             (["encrypt", "a", "--hide-name=yes"], "--hide-name does not take a value."),
             (["encrypt", "a", "--level", "extreme"], "Unknown level 'extreme'. Use standard, high or maximum."),
@@ -150,6 +152,31 @@ final class CommandRunnerTests: XCTestCase {
         XCTAssertEqual(try run(["info", "a.txt.pxenc"]), 0)
 
         XCTAssertEqual(out, ["a.txt.pxenc: format v3, high security (1500000 PBKDF2 iterations), needs a keyfile"])
+    }
+
+    func testInfoAsJSONForScripts() throws {
+        try Data("x".utf8).write(to: workspace.appendingPathComponent("a.txt"))
+        try Data("y".utf8).write(to: workspace.appendingPathComponent("b.txt"))
+        try Keyfile.generateContents().write(to: workspace.appendingPathComponent("my.key"))
+        XCTAssertEqual(try run(["encrypt", "a.txt", "-k", "my.key", "--level", "high", "--password-stdin"], standardInput: ["pw"]), 0)
+        XCTAssertEqual(try run(["encrypt", "b.txt", "--hide-size", "--password-stdin"], standardInput: ["pw"]), 0)
+        out = []
+
+        XCTAssertEqual(try run(["info", "--json", "a.txt.pxenc", "b.txt.pxenc", "missing.pxenc"]), 1, "A missing file still fails the run")
+
+        XCTAssertEqual(out.count, 1, "One array for the whole run")
+        let parsed = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(out[0].utf8)) as? [[String: Any]])
+        XCTAssertEqual(parsed.count, 2, "Failed files are reported on standard error only")
+        XCTAssertEqual(parsed[0]["file"] as? String, "a.txt.pxenc")
+        XCTAssertEqual(parsed[0]["format"] as? Int, 3)
+        XCTAssertEqual(parsed[0]["securityLevel"] as? String, "high")
+        XCTAssertEqual(parsed[0]["iterations"] as? Int, 1_500_000)
+        XCTAssertEqual(parsed[0]["requiresKeyfile"] as? Bool, true)
+        XCTAssertTrue(parsed[0]["padded"] is NSNull, "Unknown is an explicit null, not a missing key")
+        XCTAssertEqual(parsed[1]["securityLevel"] as? String, "standard")
+        XCTAssertEqual(parsed[1]["requiresKeyfile"] as? Bool, false)
+        XCTAssertEqual(parsed[1]["padded"] as? Bool, true)
+        XCTAssertEqual(errors.count, 1)
     }
 
     func testOneBadFileFailsTheRunButNotTheOthers() throws {

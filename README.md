@@ -133,6 +133,13 @@ pxenc encrypt ~/Pictures/Trip --archive Trip
 pxenc info holiday.jpg.pxenc
 ```
 
+For scripts, `--json` prints one array with an object per file (`format`, `securityLevel`,
+`iterations`, `requiresKeyfile`, `padded`; `null` where the header does not say):
+
+```bash
+pxenc info --json *.pxenc
+```
+
 ```bash
 pxenc list Trip.pxbundle.pxenc
 ```

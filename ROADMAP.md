@@ -8,10 +8,13 @@ architecture review in the log at the bottom.
 
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
-- [ ] CLI: `pxenc info --json` for scripts (format, level, keyfile, padded)
+- [ ] iPhone: Verify Integrity and Change Password as swipe actions on encrypted files (shared view models)
+- [ ] iPad: drop files from other apps onto the window (multitasking drag and drop)
+- [ ] CLI: `pxenc list --json` (archive entries with path and size, for scripts)
 
 ## Done
 
+- [x] CLI: `pxenc info --json` for scripts (format, level, iterations, keyfile, padded)
 - [x] App: Settings toggle to delete opened copies as soon as the preview closes (always on for the iPhone)
 - [x] iPhone: Persian Face ID prompt (`iOS/Localization/*/InfoPlist.strings`)
 - [x] iPhone: English and Persian, from the Mac's string tables; a test fails if an iPhone label has no Persian entry
@@ -806,3 +809,15 @@ architecture review in the log at the bottom.
   app that receives a shared file copies it first.
 - Review: `PreviewModel.preview`'s `didSet` now reads as a guard and two steps instead of one
   line doing two things.
+
+### Iteration 52 — `pxenc info --json`
+- `info --json` prints one JSON array for the whole run (also for one file), so scripts parse
+  every run the same way. Keys are sorted and unknown values are an explicit `null`; files that
+  fail stay on standard error and the exit status is still 1.
+- The text line and the JSON object are built from one `InfoReport`, replacing the private
+  `describe` function, so the two outputs cannot disagree. What the header says about padding
+  moved into the engine as `EncryptedFileHeader.paddingFromHeader` (v1 no, v2 yes, v3 unknown
+  without the password), next to the rule that already enforced it, and is unit-tested.
+- `--json` is in the parser's option table, so `--help`, the zsh completion and the
+  "cannot be used with" errors pick it up without extra code.
+- Backlog refilled: iPhone verify and change password, iPad drag and drop, `list --json`.

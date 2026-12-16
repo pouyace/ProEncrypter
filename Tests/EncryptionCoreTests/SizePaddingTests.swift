@@ -25,6 +25,13 @@ final class SizePaddingTests: XCTestCase {
     func testHugeLengthsDoNotOverflow() {
         XCTAssertEqual(SizePadding.paddedLength(for: .max), .max)
     }
+
+    func testTheClearHeaderTellsPaddingOnlyForFormatsOneAndTwo() {
+        XCTAssertEqual(EncryptedFileHeader.makeNew(iterations: 1_000, chunkSize: 64).paddingFromHeader, false)
+        XCTAssertEqual(EncryptedFileHeader.makeNew(iterations: 1_000, chunkSize: 64, padded: true).paddingFromHeader, true)
+        let keyfile = EncryptedFileHeader.makeNew(iterations: 1_000, chunkSize: 64, algorithm: .pbkdf2SHA256Keyfile)
+        XCTAssertNil(keyfile.paddingFromHeader, "Format 3 keeps it in the encrypted metadata")
+    }
 }
 
 final class PaddedFileTests: XCTestCase {
