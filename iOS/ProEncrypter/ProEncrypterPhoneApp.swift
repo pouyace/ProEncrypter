@@ -35,7 +35,9 @@ struct ProEncrypterPhoneApp: App {
         // "Open in…" on the iPhone is the share sheet, fed by the same short-lived private copy.
         _previewModel = StateObject(wrappedValue: PreviewModel(
             previewer: FilePreviewService(passwords: passwords),
-            openFile: { url in Task { @MainActor in ShareSheet.present([url]) } }
+            openFile: { url in Task { @MainActor in ShareSheet.present([url]) } },
+            // Apps receiving a shared file copy it first, so the private copy can go with the preview.
+            removesCopiesOnClose: { true }
         ))
         _textModel = StateObject(wrappedValue: TextEncryptionModel(
             preferencesModel: preferences,

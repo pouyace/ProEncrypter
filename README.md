@@ -47,6 +47,8 @@ password to get the original back.
 - Optional "Move originals to Trash", only after the encrypted copy is verified with your password
 - Copied passwords and decrypted text are hidden from clipboard managers and cleared after a minute
 - Search decrypted text in the preview with ⌘F
+- Files opened in another app from a preview are private copies, deleted when the app quits —
+  or, with a setting, as soon as the preview closes
 - `pxenc`, a command-line tool for scripts and the Terminal (see below)
 - English and فارسی (Persian, right-to-left, with Persian digits in sizes and counts) — follows the system language or pick one in Settings
 

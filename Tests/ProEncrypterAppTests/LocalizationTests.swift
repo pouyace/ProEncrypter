@@ -66,6 +66,17 @@ final class LocalizationTests: XCTestCase {
         }
     }
 
+    /// iOS shows the Face ID prompt from Info.plist, so it is translated in `InfoPlist.strings`.
+    func testIPhoneFaceIDPromptIsTranslated() throws {
+        let folder = Self.localizationFolder.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("iOS/Localization")
+        for language in ["en", "fa"] {
+            let url = folder.appendingPathComponent("\(language).lproj/InfoPlist.strings")
+            let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String], "\(language) InfoPlist.strings must parse")
+            XCTAssertFalse(table["NSFaceIDUsageDescription", default: ""].isEmpty, language)
+        }
+    }
+
     func testTranslationsAreFoundOnlyWhereTheTablesWereCopied() throws {
         XCTAssertTrue(LanguageStore.hasTranslations(for: .persian, in: try makeBundle(languages: ["fa"])))
         XCTAssertFalse(LanguageStore.hasTranslations(for: .persian, in: try makeBundle(languages: [])), "Like a bare swift run binary")

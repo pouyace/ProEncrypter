@@ -7,7 +7,11 @@ final class PreviewModel: ObservableObject {
     /// The decrypted file currently shown in the preview sheet, if any. Closing the sheet
     /// (setting `nil`) also forgets what is needed to restore from the archive it showed.
     @Published var preview: FilePreview? {
-        didSet { if preview == nil { forgetArchive() } }
+        didSet {
+            guard preview == nil else { return }
+            forgetArchive()
+            if removesCopiesOnClose() { openedCopies.removeAll() }
+        }
     }
     /// Restoring chosen archive entries is under way.
     @Published private(set) var isExtracting = false
@@ -27,17 +31,21 @@ final class PreviewModel: ObservableObject {
     private let previewer: FilePreviewing
     private let openedCopies: OpenedCopyStore
     private let openFile: (URL) -> Void
+    /// Read when the preview closes, so a change in Settings applies at once.
+    private let removesCopiesOnClose: @MainActor () -> Bool
     /// What opened the archive on screen, kept only while it is shown.
     private var archiveSource: (url: URL, password: String, keyfile: Keyfile?)?
 
     init(
         previewer: FilePreviewing = FilePreviewService(),
         openedCopies: OpenedCopyStore = OpenedCopyStore(),
-        openFile: @escaping (URL) -> Void
+        openFile: @escaping (URL) -> Void,
+        removesCopiesOnClose: @escaping @MainActor () -> Bool = { false }
     ) {
         self.previewer = previewer
         self.openedCopies = openedCopies
         self.openFile = openFile
+        self.removesCopiesOnClose = removesCopiesOnClose
     }
 
     /// Only encrypted files can be previewed, one at a time, with a typed or saved password.

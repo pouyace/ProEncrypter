@@ -26,7 +26,8 @@ struct ProEncrypterApp: App {
         _viewModel = StateObject(wrappedValue: viewModel)
         let previewModel = PreviewModel(
             previewer: FilePreviewService(passwords: passwords),
-            openFile: { NSWorkspace.shared.open($0) }
+            openFile: { NSWorkspace.shared.open($0) },
+            removesCopiesOnClose: { [preferences] in preferences.preferences.removesOpenedCopiesOnClose }
         )
         previewModel.onPreviewed = { [weak viewModel] url in viewModel?.noteOpened(url) }
         _previewModel = StateObject(wrappedValue: previewModel)

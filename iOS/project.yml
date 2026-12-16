@@ -25,11 +25,14 @@ targets:
     sources:
       - path: ProEncrypter
       - path: Common
+      # Info.plist texts (the Face ID prompt) in English and Persian; iPhone only.
+      - path: Localization
+        buildPhase: resources
       - path: ../Sources/ProEncrypterApp/Shared
         group: Shared
       # The Mac app's string tables (English source text, Persian); the Mac-only Services menu is left out.
       - path: ../Resources/Localization
-        group: Localization
+        group: Strings
         buildPhase: resources
         excludes:
           - "**/ServicesMenu.strings"
@@ -91,7 +94,7 @@ targets:
         group: Shared
       # The Mac app's string tables (English source text, Persian); the Mac-only Services menu is left out.
       - path: ../Resources/Localization
-        group: Localization
+        group: Strings
         buildPhase: resources
         excludes:
           - "**/ServicesMenu.strings"

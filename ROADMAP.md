@@ -6,13 +6,14 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] iPhone: Persian Face ID prompt and app name (`InfoPlist.strings`), and a check of the RTL layout on a device
+- [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
-- [ ] App: Settings toggle to delete opened copies sooner (when the preview closes)
 - [ ] CLI: `pxenc info --json` for scripts (format, level, keyfile, padded)
 
 ## Done
 
+- [x] App: Settings toggle to delete opened copies as soon as the preview closes (always on for the iPhone)
+- [x] iPhone: Persian Face ID prompt (`iOS/Localization/*/InfoPlist.strings`)
 - [x] iPhone: English and Persian, from the Mac's string tables; a test fails if an iPhone label has no Persian entry
 - [x] iPhone: Face ID / Touch ID / passcode before a password saved in the Keychain is used
 - [x] iPad: file list and password panel side by side in wide windows
@@ -792,3 +793,16 @@ architecture review in the log at the bottom.
 - New guard: `LocalizationTests` scans every Swift file under `iOS/` for fixed labels (`Text`,
   `Button`, `Label`, `Section`, …) and fails on any without a Persian entry. CI also checks that
   the built app and its extension contain `fa.lproj/Localizable.strings`.
+
+### Iteration 51 — Persian Face ID prompt, opened copies go sooner
+- iOS reads the Face ID prompt from Info.plist, so it is translated in `InfoPlist.strings`, kept
+  under `iOS/Localization` (the Mac bundle has its own Info.plist). A test checks both languages
+  parse and carry the prompt; CI checks the Persian file is in the built app. The app name
+  stays "ProEncrypter" in both languages.
+- "Delete opened copies when the preview closes": a new preference, read by `PreviewModel`
+  through an injected closure each time the preview closes, so the view model stays unaware of
+  `PreferencesModel` and a change in Settings applies without rebuilding anything. Off on the
+  Mac (Preview or QuickTime may still be editing the copy); always on for the iPhone, where an
+  app that receives a shared file copies it first.
+- Review: `PreviewModel.preview`'s `didSet` now reads as a guard and two steps instead of one
+  line doing two things.

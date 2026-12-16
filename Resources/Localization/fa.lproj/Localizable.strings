@@ -266,3 +266,5 @@
 "Preparing…" = "در حال آماده‌سازی…";
 "Could not read: %@" = "خوانده نشد: %@";
 "Save the results before closing: nothing is kept after Done." = "پیش از بستن نتیجه‌ها را ذخیره کنید: پس از «تمام» چیزی نگه داشته نمی‌شود.";
+"Delete opened copies when the preview closes" = "حذف نسخه‌های بازشده هنگام بستن پیش‌نمایش";
+"Files opened in another app from a preview are decrypted copies. They are always deleted when ProEncrypter quits; with this on, also as soon as the preview closes, so save your changes in the other app first." = "فایل‌هایی که از پیش‌نمایش در برنامهٔ دیگری باز می‌شوند نسخه‌های رمزگشایی‌شده‌اند. این نسخه‌ها همیشه هنگام بستن ProEncrypter حذف می‌شوند؛ با روشن بودن این گزینه، بلافاصله پس از بستن پیش‌نمایش هم حذف می‌شوند، پس اول تغییراتتان را در آن برنامه ذخیره کنید.";

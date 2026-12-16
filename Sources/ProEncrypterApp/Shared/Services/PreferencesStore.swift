@@ -19,6 +19,9 @@ struct Preferences: Equatable {
     /// Keep a bookmark to the last keyfile so it can be chosen again with one click.
     /// Only its location is stored, never its contents or digest.
     var remembersKeyfileLocation = false
+    /// Delete the decrypted copies handed to other apps as soon as the preview closes, instead of
+    /// when the app quits or the Mac locks. Off by default: the other app may still be editing.
+    var removesOpenedCopiesOnClose = false
 }
 
 /// When the typed password is wiped from memory if it has not been used.
@@ -52,6 +55,7 @@ struct PreferencesStore {
         static let remembersPasswords = "remembersPasswords"
         static let passwordAutoClear = "passwordAutoClearMinutes"
         static let remembersKeyfileLocation = "remembersKeyfileLocation"
+        static let removesOpenedCopiesOnClose = "removesOpenedCopiesOnClose"
         static let keyfileBookmark = "lastKeyfileBookmark"
         static let keyfileName = "lastKeyfileName"
     }
@@ -74,7 +78,8 @@ struct PreferencesStore {
             // `integer(forKey:)` would read a missing value as 0 = never; the default is 5 minutes.
             passwordAutoClear: (defaults.object(forKey: Key.passwordAutoClear) as? Int)
                 .flatMap(PasswordAutoClear.init(rawValue:)) ?? .fiveMinutes,
-            remembersKeyfileLocation: defaults.bool(forKey: Key.remembersKeyfileLocation)
+            remembersKeyfileLocation: defaults.bool(forKey: Key.remembersKeyfileLocation),
+            removesOpenedCopiesOnClose: defaults.bool(forKey: Key.removesOpenedCopiesOnClose)
         )
     }
 
@@ -88,6 +93,7 @@ struct PreferencesStore {
         defaults.set(preferences.remembersPasswords, forKey: Key.remembersPasswords)
         defaults.set(preferences.passwordAutoClear.rawValue, forKey: Key.passwordAutoClear)
         defaults.set(preferences.remembersKeyfileLocation, forKey: Key.remembersKeyfileLocation)
+        defaults.set(preferences.removesOpenedCopiesOnClose, forKey: Key.removesOpenedCopiesOnClose)
         if !preferences.remembersKeyfileLocation { forgetKeyfileLocation() }
     }
 

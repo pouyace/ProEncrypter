@@ -63,6 +63,11 @@ struct SettingsView: View {
                 Text("After this much time unused, and whenever the Mac sleeps or the screen locks.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+
+                Toggle("Delete opened copies when the preview closes", isOn: $preferencesModel.preferences.removesOpenedCopiesOnClose)
+                Text("Files opened in another app from a preview are decrypted copies. They are always deleted when ProEncrypter quits; with this on, also as soon as the preview closes, so save your changes in the other app first.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             } header: {
                 Label("Passwords", systemImage: "key.horizontal")
             }

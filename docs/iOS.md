@@ -47,8 +47,9 @@ with as little new code as possible.
    the iPad the file list and the password panel sit side by side.
 6. **Done:** English and Persian (the Mac's string tables, bundled into the app and the
    extension). Choose the language in iOS Settings › ProEncrypter › Language.
-7. Next: Persian Face ID prompt and app name (`InfoPlist.strings`); a check of the RTL layout
-   on a device.
+7. **Done:** the Face ID prompt in Persian (`iOS/Localization/*/InfoPlist.strings`); shared
+   copies from a preview are deleted as soon as the preview closes.
+8. Next: a check of the RTL layout on a device (by hand).
 
 ## Run it
 

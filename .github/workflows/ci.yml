@@ -95,5 +95,6 @@ jobs:
           # The Persian strings ship in the app and in the Share extension.
           app=$(find ../build/ios/Build/Products -maxdepth 2 -name "ProEncrypter.app" | head -1)
           test -f "$app/fa.lproj/Localizable.strings"
+          test -f "$app/fa.lproj/InfoPlist.strings"
           test -f "$app/PlugIns/ShareExtension.appex/fa.lproj/Localizable.strings"
           echo "Persian strings found in $app and its Share extension"

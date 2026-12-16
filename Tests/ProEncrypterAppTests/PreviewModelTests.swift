@@ -160,6 +160,25 @@ final class PreviewModelTests: XCTestCase {
         XCTAssertEqual(opened.count, 1)
     }
 
+    func testOpenedCopiesGoWithThePreviewOnlyWhenChosen() async throws {
+        let store = OpenedCopyStore(
+            directory: FileManager.default.temporaryDirectory.appendingPathComponent("Opened-\(UUID().uuidString)", isDirectory: true)
+        )
+        defer { store.removeAll() }
+        var removesOnClose = false
+        model = PreviewModel(previewer: previewer, openedCopies: store, openFile: { _ in }, removesCopiesOnClose: { removesOnClose })
+
+        await model.show(encrypted, password: "pw")?.value
+        XCTAssertTrue(model.openInDefaultApp(try XCTUnwrap(model.preview)))
+        model.dismiss()
+        XCTAssertTrue(store.hasCopies, "Kept by default: the other app may still be editing")
+
+        removesOnClose = true
+        await model.show(encrypted, password: "pw")?.value
+        model.dismiss()
+        XCTAssertFalse(store.hasCopies, "The setting is read when the preview closes")
+    }
+
     func testDismissForgetsTheArchive() async {
         await showArchive()
         await model.previewEntry("a.jpg")?.value

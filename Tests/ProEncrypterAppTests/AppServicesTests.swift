@@ -194,7 +194,8 @@ final class PreferencesStoreTests: XCTestCase {
             securityLevel: .maximum,
             remembersPasswords: true,
             passwordAutoClear: .never,
-            remembersKeyfileLocation: true
+            remembersKeyfileLocation: true,
+            removesOpenedCopiesOnClose: true
         )
         store.save(saved)
 
@@ -206,6 +207,7 @@ final class PreferencesStoreTests: XCTestCase {
         XCTAssertEqual(loaded.securityLevel, .maximum)
         XCTAssertEqual(loaded.remembersPasswords, true)
         XCTAssertEqual(loaded.remembersKeyfileLocation, true)
+        XCTAssertEqual(loaded.removesOpenedCopiesOnClose, true)
         XCTAssertEqual(loaded.passwordAutoClear, .never, "'Never' (0) must not be mistaken for 'missing'")
         XCTAssertEqual(loaded.outputDirectory?.standardizedFileURL.path, folder.standardizedFileURL.path)
     }
