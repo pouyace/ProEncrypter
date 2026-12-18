@@ -14,6 +14,7 @@ architecture review in the log at the bottom.
 
 ## Done
 
+- [x] New app icon (file turning into cipher, locked), for the Mac and the iPhone
 - [x] iPhone: Home Screen quick actions (Encrypt Photos, Encrypt Text)
 - [x] CLI: `pxenc encrypt --json` / `decrypt --json` reporting inputs and output paths
 - [x] iPad and iPhone: drop files from other apps onto the Files screen
@@ -866,3 +867,8 @@ architecture review in the log at the bottom.
   each or one array (`inputs`, `output`) at the end, used by single files, archives and piped
   data alike; `--stdout --json` is a usage error since standard output holds the file. Only
   `verify` still rejects `--json` (added to the backlog).
+- New app icon: a file whose text turns into cipher cells above a lock, on an indigo-violet
+  field of faint cipher "rain". One full-bleed `AppIcon.svg` is the only source:
+  `render-icons.js` draws it on the macOS rounded tile for `AppIcon.png` (→ `.icns`) and
+  square and opaque into the iPhone asset catalog, so the two can never differ. CI checks the
+  iPhone app contains the compiled icon.

@@ -91,6 +91,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.proencrypter.ios
+        # Assets.xcassets/AppIcon: one 1024 px image (rendered by scripts/render-icons.js); Xcode makes the sizes.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
 
   ShareExtension:

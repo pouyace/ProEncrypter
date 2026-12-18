@@ -98,3 +98,7 @@ jobs:
           test -f "$app/fa.lproj/InfoPlist.strings"
           test -f "$app/PlugIns/ShareExtension.appex/fa.lproj/Localizable.strings"
           echo "Persian strings found in $app and its Share extension"
+          # The app icon was compiled from the asset catalog.
+          test -f "$app/Assets.car"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName" "$app/Info.plist" | grep -qx AppIcon
+          echo "App icon found"
