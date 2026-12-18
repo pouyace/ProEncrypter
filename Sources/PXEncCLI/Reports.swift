@@ -66,6 +66,42 @@ struct ListReport: Equatable, Encodable {
     }
 }
 
+/// What `pxenc encrypt --json` and `decrypt --json` report for each result written.
+struct OutputReport: Equatable, Encodable {
+    /// Absolute paths of what went in: one file, every root of an archive, or "-" for piped data.
+    let inputs: [String]
+    /// Absolute path of the file or folder written.
+    let output: String
+}
+
+/// Collects results: a line each as they finish, or with `--json` one array at the end, so a
+/// script reads a single document whatever failed (failures still go to standard error).
+final class OutputLog {
+    private let writesJSON: Bool
+    private let print: (String) -> Void
+    private var reports: [OutputReport] = []
+
+    init(writesJSON: Bool, print: @escaping (String) -> Void) {
+        self.writesJSON = writesJSON
+        self.print = print
+    }
+
+    /// `line` is the text form, such as "note.txt → /Users/me/note.txt.pxenc".
+    func record(inputs: [URL?], output: URL, line: String) {
+        if writesJSON {
+            reports.append(OutputReport(inputs: inputs.map { $0?.path ?? "-" }, output: output.path))
+        } else {
+            print(line)
+        }
+    }
+
+    /// Passes `status` through, after printing the array in JSON mode.
+    func finish(_ status: Int32) -> Int32 {
+        if writesJSON { print(JSONOutput.string(reports)) }
+        return status
+    }
+}
+
 /// The one JSON style of `pxenc`: pretty, sorted keys, slashes unescaped, so output is stable
 /// between runs and readable in a terminal. Always an array, one element per file.
 enum JSONOutput {

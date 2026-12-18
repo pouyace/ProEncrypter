@@ -1,2 +1,5 @@
 /* Persian texts that iOS reads from Info.plist (the Mac app has its own). */
 "NSFaceIDUsageDescription" = "Face ID رمزهای عبور فایل‌هایی را که در Keychain ذخیره کرده‌اید باز می‌کند.";
+/* Home Screen quick actions (UIApplicationShortcutItemTitle). */
+"Encrypt Photos" = "رمزگذاری عکس‌ها";
+"Encrypt Text" = "رمزگذاری متن";

@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct ProEncrypterPhoneApp: App {
+    @UIApplicationDelegateAdaptor(PhoneAppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var preferences: PreferencesModel
     @StateObject private var viewModel: EncryptionViewModel
@@ -63,7 +64,8 @@ struct ProEncrypterPhoneApp: App {
                 previewModel: previewModel,
                 textModel: textModel,
                 changePasswordModel: changePasswordModel,
-                imports: imports
+                imports: imports,
+                quickActions: .shared
             )
             .environmentObject(preferences)
             .onReceive(Timer.publish(every: 15, on: .main, in: .common).autoconnect()) { _ in

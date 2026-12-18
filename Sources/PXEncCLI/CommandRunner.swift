@@ -71,13 +71,14 @@ public struct CommandRunner {
         case .encrypt(let files, let settings):
             return withSecrets(settings, confirming: true) { password, deriver in
                 let encryptor = FileEncryptor(configuration: settings.securityLevel.configuration, keyDeriver: deriver)
+                let log = OutputLog(writesJSON: settings.writesJSON, print: print)
                 if let archiveName = settings.archiveName {
-                    return encryptArchive(files, named: archiveName, settings: settings, password: password, encryptor: encryptor)
+                    return log.finish(encryptArchive(files, named: archiveName, settings: settings, password: password, encryptor: encryptor, log: log))
                 }
                 if let inputName = settings.inputName {
-                    return encryptStandardInput(named: inputName, settings: settings, password: password, encryptor: encryptor)
+                    return log.finish(encryptStandardInput(named: inputName, settings: settings, password: password, encryptor: encryptor, log: log))
                 }
-                return forEach(files) { url in
+                return log.finish(forEach(files) { url in
                     guard !isDirectory(url) else { throw CLIError.folderNeedsArchive }
                     let output = try encryptor.encrypt(
                         fileAt: url,
@@ -87,13 +88,14 @@ public struct CommandRunner {
                         progress: progressHandler(for: url)
                     )
                     finishProgress()
-                    print(url.lastPathComponent + " → " + output.path)
-                }
+                    log.record(inputs: [url], output: output, line: url.lastPathComponent + " → " + output.path)
+                })
             }
         case .decrypt(let files, let settings):
             return withSecrets(settings, confirming: false) { password, deriver in
                 let decryptor = FileDecryptor(keyDeriver: deriver)
-                return forEachSource(files) { source, url, name in
+                let log = OutputLog(writesJSON: settings.writesJSON, print: print)
+                return log.finish(forEachSource(files) { source, url, name in
                     if settings.writesToStandardOutput {
                         // Each chunk is authenticated before it is written; a damaged tail still
                         // exits with 1, so `pxenc decrypt --stdout a | b && …` stays safe to chain.
@@ -112,8 +114,8 @@ public struct CommandRunner {
                         progress: progressHandler(label: name)
                     )
                     finishProgress()
-                    print(name + " → " + output.path)
-                }
+                    log.record(inputs: [files == ["-"] ? nil : url], output: output, line: name + " → " + output.path)
+                })
             }
         case .list(let files, let settings):
             return withSecrets(settings, confirming: false) { password, deriver in
@@ -180,7 +182,8 @@ public struct CommandRunner {
         named name: String,
         settings: Invocation.Settings,
         password: String,
-        encryptor: FileEncryptor
+        encryptor: FileEncryptor,
+        log: OutputLog
     ) -> Int32 {
         let roots = paths.map(resolve)
         let missing = roots.filter { !FileManager.default.fileExists(atPath: $0.path) }
@@ -204,7 +207,7 @@ public struct CommandRunner {
                 progress: progressHandler(label: name)
             )
             finishProgress()
-            print("\(files.count) files → " + output.path)
+            log.record(inputs: roots, output: output, line: "\(files.count) files → " + output.path)
             return 0
         } catch {
             finishProgress()
@@ -214,7 +217,13 @@ public struct CommandRunner {
     }
 
     /// The piped data is held in memory: the container stores the exact size before the bytes.
-    private func encryptStandardInput(named name: String, settings: Invocation.Settings, password: String, encryptor: FileEncryptor) -> Int32 {
+    private func encryptStandardInput(
+        named name: String,
+        settings: Invocation.Settings,
+        password: String,
+        encryptor: FileEncryptor,
+        log: OutputLog
+    ) -> Int32 {
         do {
             let output = try encryptor.encrypt(
                 data: try pipedInput().readToEnd() ?? Data(),
@@ -225,7 +234,7 @@ public struct CommandRunner {
                 progress: progressHandler(label: name)
             )
             finishProgress()
-            print("standard input → " + output.path)
+            log.record(inputs: [nil], output: output, line: "standard input → " + output.path)
             return 0
         } catch {
             finishProgress()

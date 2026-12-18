@@ -66,7 +66,8 @@ or find them in the Files app, and encrypt text blocks. Tapping a `.pxenc` file 
 in the app, and "ProEncrypter" in any app's share sheet encrypts photos, videos and files on
 the spot. Saved passwords are only used after Face ID, the iPad shows the files and the
 password side by side, and the app speaks English and Persian (choose in iOS Settings ›
-ProEncrypter › Language). Swipe an encrypted file to verify it or change its password. To run it, on a Mac with Xcode:
+ProEncrypter › Language). Swipe an encrypted file to verify it or change its password. Touch
+and hold the Home Screen icon for Encrypt Photos or Encrypt Text. To run it, on a Mac with Xcode:
 
 ```bash
 brew install xcodegen
@@ -141,7 +142,13 @@ pxenc info --json *.pxenc
 ```
 
 `list --json` does the same for archives: each object has the `file` and its `entries`, each
-with a `path` and a `byteCount`.
+with a `path` and a `byteCount`. `encrypt --json` and `decrypt --json` report what was written:
+each object has the `inputs` (absolute paths, every root of an archive, or `-` for piped data)
+and the `output` path. Failed files go to standard error, and the array is printed even when empty.
+
+```bash
+pxenc encrypt --json --password-stdin *.jpg < password.txt
+```
 
 ```bash
 pxenc list Trip.pxbundle.pxenc

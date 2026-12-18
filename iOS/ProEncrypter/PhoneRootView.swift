@@ -11,13 +11,22 @@ struct PhoneRootView: View {
     @ObservedObject var textModel: TextEncryptionModel
     @ObservedObject var changePasswordModel: ChangePasswordModel
     let imports: ImportedFileStore
+    /// Home Screen quick actions, delivered by the scene delegate.
+    @ObservedObject var quickActions: QuickActionInbox
 
     @State private var tab = Tab.files
+    @State private var isPhotoPickerPresented = false
     @State private var openProblem: String?
 
     var body: some View {
         TabView(selection: $tab) {
-            PhoneFilesView(viewModel: viewModel, previewModel: previewModel, changePasswordModel: changePasswordModel, imports: imports)
+            PhoneFilesView(
+                viewModel: viewModel,
+                previewModel: previewModel,
+                changePasswordModel: changePasswordModel,
+                imports: imports,
+                isPhotoPickerPresented: $isPhotoPickerPresented
+            )
                 .tabItem { Label("Files", systemImage: "lock.doc") }
                 .tag(Tab.files)
             PhoneTextView(model: textModel)
@@ -29,10 +38,25 @@ struct PhoneRootView: View {
         }
         .tint(.indigo)
         .onOpenURL(perform: receive)
+        // A cold launch delivers the action before this view exists; a running app, later.
+        .onAppear(perform: performQuickAction)
+        .onChange(of: quickActions.pending) { _ in performQuickAction() }
         .alert("Could Not Open", isPresented: Binding(get: { openProblem != nil }, set: { if !$0 { openProblem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(openProblem ?? "")
+        }
+    }
+
+    private func performQuickAction() {
+        guard let action = quickActions.take() else { return }
+        switch action {
+        case .encryptPhotos:
+            tab = .files
+            // Photos are added to the queue like picked files; a running batch keeps its queue.
+            isPhotoPickerPresented = !viewModel.isProcessing
+        case .encryptText:
+            tab = .text
         }
     }
 

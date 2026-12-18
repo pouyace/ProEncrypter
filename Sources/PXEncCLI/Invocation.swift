@@ -28,7 +28,7 @@ public enum Invocation: Equatable {
         public var writesToStandardOutput = false
         /// The name stored for data read from standard input (`encrypt - --name x`).
         public var inputName: String?
-        /// Print JSON for scripts (`info --json`, `list --json`).
+        /// Print JSON for scripts (`--json` on info, list, encrypt and decrypt).
         public var writesJSON = false
         public var options = EncryptionOptions()
 
@@ -134,6 +134,7 @@ public enum ArgumentParser {
     private static func validateStandardOutput(files: [String], settings: Invocation.Settings) throws {
         guard files.count == 1 else { throw UsageError("--stdout takes exactly one file.") }
         guard settings.outputDirectory == nil else { throw UsageError("--stdout and --output cannot be used together.") }
+        guard !settings.writesJSON else { throw UsageError("--stdout and --json cannot be used together.") }
         guard (settings.selection?.count ?? 0) <= 1 else {
             throw UsageError("--stdout writes one file: give at most one --only.")
         }
@@ -184,7 +185,8 @@ public enum ArgumentParser {
           --hide-name         Give the encrypted file a random name (encrypt)
           --hide-size         Pad so the exact size is hidden (encrypt)
           --remove-original   Move originals to the Trash once the result verifies (encrypt)
-          --json              Print a JSON array, one object per file, for scripts (info, list)
+          --json              Print a JSON array, one object per file, for scripts (info, list,
+                              encrypt, decrypt)
       -h, --help              Show this help
       -V, --version           Show the version
 
@@ -279,7 +281,7 @@ public enum ArgumentParser {
             case .keyfile, .passwordStdin: return command != .info
             case .level, .archive, .name, .hideName, .hideSize, .removeOriginal: return command == .encrypt
             case .only, .stdout: return command == .decrypt
-            case .json: return command == .info || command == .list
+            case .json: return command != .verify
             }
         }
     }

@@ -52,7 +52,10 @@ with as little new code as possible.
 8. **Done:** Verify Integrity and Change Password (swipe or long press on an encrypted file);
    the re-encrypted file is also kept in Documents.
 9. **Done:** drop files onto the Files screen (iPad multitasking, or inside the app).
-10. Next: Home Screen quick actions; a check of the RTL layout on a device (by hand).
+10. **Done:** Home Screen quick actions: Encrypt Photos (opens the photo picker on the Files
+    tab) and Encrypt Text (opens the Text tab), declared in `project.yml` and translated in
+    `InfoPlist.strings`; `QuickActionInbox` holds a cold-launch action until the views exist.
+11. Next: a check of the RTL layout on a device (by hand).
 
 ## Run it
 

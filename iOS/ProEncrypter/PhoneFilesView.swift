@@ -9,6 +9,8 @@ struct PhoneFilesView: View {
     @ObservedObject var previewModel: PreviewModel
     @ObservedObject var changePasswordModel: ChangePasswordModel
     let imports: ImportedFileStore
+    /// Also opened by the "Encrypt Photos" Home Screen quick action.
+    @Binding var isPhotoPickerPresented: Bool
 
     /// What the one file picker of this screen is choosing for.
     private enum PickerPurpose {
@@ -54,6 +56,7 @@ struct PhoneFilesView: View {
                         importProblem = error.localizedDescription
                     }
                 }
+                .photosPicker(isPresented: $isPhotoPickerPresented, selection: $photoSelection, matching: .any(of: [.images, .videos]))
                 .onChange(of: photoSelection) { selection in loadPhotos(selection) }
                 .sheet(item: $previewModel.preview) { preview in
                     PhonePreviewView(model: previewModel, preview: preview)

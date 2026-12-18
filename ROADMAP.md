@@ -8,12 +8,14 @@ architecture review in the log at the bottom.
 
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
-- [ ] iPhone: Home Screen quick actions (Encrypt Photos, Encrypt Text) for one-tap starts
 - [ ] App: "Copy as Text Block" for small files (armour a file into a pasteable block, like text)
-- [ ] CLI: `pxenc encrypt --json` / `decrypt --json` reporting each output path, for scripts
+- [ ] iPhone: remember the last tab between launches (a quick action still picks its own)
+- [ ] CLI: `pxenc verify --json` (file, original name and size, or the error), for scripts
 
 ## Done
 
+- [x] iPhone: Home Screen quick actions (Encrypt Photos, Encrypt Text)
+- [x] CLI: `pxenc encrypt --json` / `decrypt --json` reporting inputs and output paths
 - [x] iPad and iPhone: drop files from other apps onto the Files screen
 - [x] CLI: `pxenc list --json` (archive entries with path and byte count)
 - [x] iPhone: Verify Integrity and Change Password (swipe or long press on an encrypted file); the re-encrypted file is kept in Documents
@@ -848,3 +850,19 @@ architecture review in the log at the bottom.
   one `JSONOutput` helper used by `info` and `list`, so the two cannot drift; the report types
   live together in `Reports.swift`.
 - Backlog refilled with three new features.
+
+### Iteration 55 — Home Screen quick actions, `encrypt/decrypt --json`
+- Quick actions are declared statically in `project.yml` (`UIApplicationShortcutItems`, SF
+  Symbol icons) with titles translated in `InfoPlist.strings`. The `type` strings and titles
+  live in one platform-neutral `QuickAction` enum, and tests check that the project declares
+  exactly those and that every title has a Persian entry, so the plist cannot drift silently.
+- UIKit is limited to one small file: an app delegate that only assigns a scene delegate, which
+  forwards both cold-launch and running-app actions to `QuickActionInbox`. The inbox keeps the
+  action until the root view takes it (once), so SwiftUI owns all navigation; unknown types
+  from older builds are reported unhandled to iOS.
+- The photo picker gained a programmatic route (`.photosPicker(isPresented:)`) next to the
+  menu's `PhotosPicker`, both writing the same selection, so imports stay one code path.
+- `pxenc encrypt/decrypt --json`: an `OutputLog` collects results and prints either a line
+  each or one array (`inputs`, `output`) at the end, used by single files, archives and piped
+  data alike; `--stdout --json` is a usage error since standard output holds the file. Only
+  `verify` still rejects `--json` (added to the backlog).

@@ -52,6 +52,15 @@ targets:
         NSFaceIDUsageDescription: Face ID unlocks the file passwords you saved in the Keychain.
         # Results in Documents appear in the Files app under On My iPhone › ProEncrypter.
         UIFileSharingEnabled: true
+        # Home Screen quick actions (touch and hold the icon); types match QuickAction.swift and
+        # the titles are translated in Localization/*/InfoPlist.strings.
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: app.proencrypter.ios.encrypt-photos
+            UIApplicationShortcutItemTitle: Encrypt Photos
+            UIApplicationShortcutItemIconSymbolName: photo.on.rectangle
+          - UIApplicationShortcutItemType: app.proencrypter.ios.encrypt-text
+            UIApplicationShortcutItemTitle: Encrypt Text
+            UIApplicationShortcutItemIconSymbolName: text.bubble
         LSSupportsOpeningDocumentsInPlace: true
         # Tapping a .pxenc file in Files (or "Open in ProEncrypter" from another app) adds it to
         # the queue; any other file can be sent here too, to be encrypted.

@@ -46,7 +46,7 @@ final class ArgumentParserTests: XCTestCase {
             (["decrypt", "a.pxenc", "--level", "high"], "--level cannot be used with decrypt."),
             (["info", "a.pxenc", "-k", "x"], "-k cannot be used with info."),
             (["verify", "a.pxenc", "--json"], "--json cannot be used with verify."),
-            (["decrypt", "a.pxenc", "--json"], "--json cannot be used with decrypt."),
+            (["decrypt", "a.pxenc", "--stdout", "--json"], "--stdout and --json cannot be used together."),
             (["info", "a.pxenc", "--json=yes"], "--json does not take a value."),
             (["encrypt", "a", "--output"], "--output needs a value."),
             (["encrypt", "a", "--hide-name=yes"], "--hide-name does not take a value."),
@@ -178,6 +178,49 @@ final class CommandRunnerTests: XCTestCase {
         XCTAssertEqual(parsed[1]["requiresKeyfile"] as? Bool, false)
         XCTAssertEqual(parsed[1]["padded"] as? Bool, true)
         XCTAssertEqual(errors.count, 1)
+    }
+
+    func testEncryptAndDecryptReportOutputPathsAsJSON() throws {
+        try Data("x".utf8).write(to: workspace.appendingPathComponent("a.txt"))
+        try Data("y".utf8).write(to: workspace.appendingPathComponent("b.txt"))
+        func reports() throws -> [[String: Any]] {
+            XCTAssertEqual(out.count, 1, "One array for the whole run: \(out)")
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(out[0].utf8)) as? [[String: Any]])
+        }
+        func path(_ name: String) -> String { workspace.appendingPathComponent(name).path }
+
+        XCTAssertEqual(try run(["encrypt", "--json", "a.txt", "b.txt", "missing.txt", "--password-stdin"], standardInput: ["pw"]), 1)
+        var parsed = try reports()
+        XCTAssertEqual(parsed.count, 2, "The missing file is reported on standard error only")
+        XCTAssertEqual(parsed[0]["inputs"] as? [String], [path("a.txt")])
+        XCTAssertEqual(parsed[0]["output"] as? String, path("a.txt.pxenc"))
+        XCTAssertEqual(parsed[1]["output"] as? String, path("b.txt.pxenc"))
+        XCTAssertEqual(errors.count, 1)
+
+        out = []
+        try FileManager.default.createDirectory(at: workspace.appendingPathComponent("out"), withIntermediateDirectories: true)
+        XCTAssertEqual(try run(["decrypt", "--json", "a.txt.pxenc", "-o", "out", "--password-stdin"], standardInput: ["pw"]), 0)
+        parsed = try reports()
+        XCTAssertEqual(parsed.count, 1)
+        XCTAssertEqual(parsed[0]["inputs"] as? [String], [path("a.txt.pxenc")])
+        XCTAssertEqual(parsed[0]["output"] as? String, path("out/a.txt"))
+
+        out = []
+        XCTAssertEqual(try run(["encrypt", "--json", "a.txt", "b.txt", "--archive", "Both", "--password-stdin"], standardInput: ["pw"]), 0)
+        parsed = try reports()
+        XCTAssertEqual(parsed[0]["inputs"] as? [String], [path("a.txt"), path("b.txt")], "An archive lists every root")
+        XCTAssertEqual(parsed[0]["output"] as? String, path("Both.pxbundle.pxenc"))
+
+        out = []
+        piped = Data("from a pipe".utf8)
+        XCTAssertEqual(try run(["encrypt", "--json", "-", "--name", "log.txt"], passwords: ["pw", "pw"]), 0)
+        parsed = try reports()
+        XCTAssertEqual(parsed[0]["inputs"] as? [String], ["-"], "Piped data has no path")
+        XCTAssertEqual(parsed[0]["output"] as? String, path("log.txt.pxenc"))
+
+        out = []
+        XCTAssertEqual(try run(["encrypt", "--json", "missing.txt", "--password-stdin"], standardInput: ["pw"]), 1)
+        XCTAssertTrue(try reports().isEmpty, "Still one (empty) array, so a script's parser always gets a document")
     }
 
     func testOneBadFileFailsTheRunButNotTheOthers() throws {

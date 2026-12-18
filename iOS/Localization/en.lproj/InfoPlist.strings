@@ -1,2 +1,5 @@
 /* English texts that iOS reads from Info.plist; the same as project.yml, kept here so both languages are listed. */
 "NSFaceIDUsageDescription" = "Face ID unlocks the file passwords you saved in the Keychain.";
+/* Home Screen quick actions (UIApplicationShortcutItemTitle). */
+"Encrypt Photos" = "Encrypt Photos";
+"Encrypt Text" = "Encrypt Text";
