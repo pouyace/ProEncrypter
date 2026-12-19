@@ -22,8 +22,19 @@ struct FileMetadata: Codable, Equatable {
         return overflow ? nil : sum
     }
 
+    /// Padded metadata is rounded up to this many bytes.
+    static let paddedBlockLength = 128
+
+    /// JSON. When the content is padded, trailing spaces (valid JSON, ignored by every reader)
+    /// round it up to `paddedBlockLength`, so the record's length reveals neither the number of
+    /// digits in the sizes nor the length of the name.
     func encoded() throws -> Data {
-        try JSONEncoder().encode(self)
+        var json = try JSONEncoder().encode(self)
+        if paddingByteCount != nil {
+            let remainder = json.count % Self.paddedBlockLength
+            if remainder != 0 { json.append(Data(repeating: 0x20, count: Self.paddedBlockLength - remainder)) }
+        }
+        return json
     }
 
     static func decode(from data: Data) throws -> FileMetadata {

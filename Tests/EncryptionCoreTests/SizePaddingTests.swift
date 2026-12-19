@@ -73,6 +73,18 @@ final class PaddedFileTests: XCTestCase {
         XCTAssertEqual(try fileSize(a), try fileSize(b))
     }
 
+    func testPaddedFilesHideTheDigitsOfTheSizeAndTheNameLength() throws {
+        // Sizes 9 / 10 and names of different lengths used to change the metadata's JSON length.
+        let a = try encrypt(Data(repeating: 1, count: 9), name: "a")
+        let b = try encrypt(Data(repeating: 2, count: 10), name: "a much longer name.txt")
+        XCTAssertEqual(try fileSize(a), try fileSize(b))
+
+        let metadata = FileMetadata(originalFileName: "x", originalByteCount: 9, paddingByteCount: 1_015)
+        let encoded = try metadata.encoded()
+        XCTAssertEqual(encoded.count % FileMetadata.paddedBlockLength, 0)
+        XCTAssertEqual(try FileMetadata.decode(from: encoded).paddingByteCount, 1_015, "Trailing spaces are valid JSON")
+    }
+
     func testUnpaddedFilesStayVersionOne() throws {
         let plain = try encryptor.encrypt(
             fileAt: try write(Data(count: 10), name: "plain.txt"),

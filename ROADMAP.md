@@ -907,3 +907,7 @@ architecture review in the log at the bottom.
 - One detector (`BlockStyle.decoded`) serves mode detection, decryption and Save as File, so
   every path accepts the same inputs. The chosen style is a preference, shown in both text
   windows only while encrypting.
+- CI caught a real leak with the new equal-length test: the encrypted metadata is JSON, so its
+  length followed the number of digits in the original and padding sizes, and the length of the
+  original name — even with "Hide file names" on. Padded files now round the metadata up to 128
+  bytes with trailing spaces (valid JSON, so every earlier version still reads it).

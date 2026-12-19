@@ -22,6 +22,8 @@ attachment. This page states plainly what it protects, what it cannot, and why.
   With *Hide exact file sizes* on, content is padded with encrypted zeros to a Padmé size step
   (at least 1 KB, at most 12% extra), so only a coarse size range is visible; the exact size
   is then stored only inside the encrypted metadata.
+  That metadata is itself padded to a 128-byte step, so its length gives away neither the
+  digits of the size nor the length of the original name (names over ~70 characters aside).
 - **Text messages:** always padded, so every message up to 256 bytes gives a block of one
   length; longer ones show a coarse size range, like files. A *disguised* block (Words, Emoji,
   Persian Letters) is the same encrypted container written with other symbols: it hides *that*
