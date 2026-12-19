@@ -282,3 +282,13 @@
 "Save as File" = "ذخیره به‌صورت فایل";
 "Text Block" = "بلوک متنی";
 "Save the block as an encrypted file and add it to the list" = "بلوک را به‌صورت فایل رمزگذاری‌شده ذخیره و به فهرست اضافه کنید";
+
+/* Text block styles */
+"Style" = "سبک";
+"Words" = "کلمه‌ها";
+"Emoji" = "ایموجی";
+"Persian Letters" = "حروف فارسی";
+"Marked BEGIN…END, so anyone can see it is encrypted." = "با BEGIN…END مشخص می‌شود، پس همه می‌بینند که رمزگذاری شده است.";
+"Looks like ordinary English words." = "شبیه کلمه‌های معمولی انگلیسی است.";
+"Looks like a row of emoji." = "شبیه ردیفی از ایموجی است.";
+"Looks like Persian text." = "شبیه متن فارسی است.";

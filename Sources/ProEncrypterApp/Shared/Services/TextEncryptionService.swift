@@ -1,9 +1,9 @@
 import EncryptionCore
 import Foundation
 
-/// Encrypts and decrypts armored text blocks off the main actor (the KDF takes a moment).
+/// Encrypts and decrypts text blocks off the main actor (the KDF takes a moment).
 protocol TextSealing: Sendable {
-    func encrypt(_ text: String, password: String, securityLevel: SecurityLevel, keyfile: Keyfile?) async throws -> String
+    func encrypt(_ text: String, password: String, securityLevel: SecurityLevel, style: BlockStyle, keyfile: Keyfile?) async throws -> String
     func decrypt(_ armoredText: String, password: String, keyfile: Keyfile?) async throws -> String
 }
 
@@ -22,10 +22,10 @@ struct TextEncryptionService: TextSealing {
         self.makeEncryptor = makeEncryptor
     }
 
-    func encrypt(_ text: String, password: String, securityLevel: SecurityLevel, keyfile: Keyfile?) async throws -> String {
+    func encrypt(_ text: String, password: String, securityLevel: SecurityLevel, style: BlockStyle, keyfile: Keyfile?) async throws -> String {
         let encryptor = makeEncryptor(securityLevel, keyfile)
         return try await Task.detached(priority: .userInitiated) {
-            try encryptor.encrypt(text, password: password)
+            try encryptor.encrypt(text, password: password, style: style)
         }.value
     }
 

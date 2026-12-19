@@ -14,6 +14,7 @@ architecture review in the log at the bottom.
 
 ## Done
 
+- [x] Text block styles: disguise encrypted text as words, emoji or Persian letters
 - [x] App: "Copy as Text Block" for small encrypted files, and "Save as File" to turn a block back into one
 - [x] New app icon (file turning into cipher, locked), for the Mac and the iPhone
 - [x] iPhone: Home Screen quick actions (Encrypt Photos, Encrypt Text)
@@ -888,3 +889,21 @@ architecture review in the log at the bottom.
   the plain clipboard on both: a block is ciphertext and must survive until it is pasted.
 - Reverse-direction wiring is one `onBlockSaved` closure: the Mac composition root adds the file
   to the queue, the iPhone root view also switches to the Files tab.
+
+### Iteration 57 — disguised text blocks (asked for by the user)
+- The idea discussed first was a secret character substitution "only our app knows". It adds
+  no security (Kerckhoffs: the app is open source, and the ciphertext is already random), so
+  it was built as what it can honestly be: a *disguise*. `BlockStyle` writes the unchanged
+  container as a marked block, English words (1 byte per word from a 256-word list), emoji
+  (1 byte per emoji, U+1F400…, one stand-in for the single non-emoji code point) or Persian
+  letters (5 bits per letter, in word-like groups). SECURITY.md says plainly what it hides.
+- Recognition must never mistake ordinary text for a block: a disguise has to make up the
+  whole input (whitespace, emoji variation selectors, ZWNJ, Arabic yeh/kaf and punctuation
+  tolerated) and decode to a valid clear header. The constant "PXENC" magic is dropped when
+  writing and restored when reading, so disguised blocks do not all start alike.
+- Messages are now padded to 256 bytes instead of 1 KB (an internal `EncryptionOptions`
+  field, files unchanged), so a disguised "yes" is a few hundred words, not a page; lengths
+  below 256 bytes are still indistinguishable. Older blocks decrypt as before.
+- One detector (`BlockStyle.decoded`) serves mode detection, decryption and Save as File, so
+  every path accepts the same inputs. The chosen style is a preference, shown in both text
+  windows only while encrypting.

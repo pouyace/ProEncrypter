@@ -89,7 +89,7 @@ public struct FileEncryptor: Sendable {
     ) throws -> URL {
         defer { source.close() }
 
-        let content: ByteSource = options.hidesFileSize ? PaddedByteSource(padding: source) : source
+        let content: ByteSource = options.hidesFileSize ? PaddedByteSource(padding: source, minimumLength: options.minimumPaddedLength) : source
         let header = EncryptedFileHeader.makeNew(
             iterations: configuration.iterations,
             chunkSize: UInt32(configuration.chunkSize),

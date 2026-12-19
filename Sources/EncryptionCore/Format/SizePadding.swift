@@ -8,8 +8,8 @@ import Foundation
 enum SizePadding {
     static let minimumLength: UInt64 = 1024
 
-    static func paddedLength(for length: UInt64) -> UInt64 {
-        let length = max(length, minimumLength)
+    static func paddedLength(for length: UInt64, minimum: UInt64 = minimumLength) -> UInt64 {
+        let length = max(length, minimum)
         let exponent = UInt64(63 - length.leadingZeroBitCount)                 // ⌊log₂ L⌋
         let exponentBits = UInt64(64 - exponent.leadingZeroBitCount)           // ⌊log₂ E⌋ + 1
         let mask = (UInt64(1) << (exponent - exponentBits)) - 1
@@ -26,9 +26,9 @@ final class PaddedByteSource: ByteSource {
     private var remainingPadding: UInt64
     private var contentFinished = false
 
-    init(padding content: ByteSource) {
+    init(padding content: ByteSource, minimumLength: UInt64 = SizePadding.minimumLength) {
         self.content = content
-        totalByteCount = SizePadding.paddedLength(for: content.totalByteCount)
+        totalByteCount = SizePadding.paddedLength(for: content.totalByteCount, minimum: minimumLength)
         remainingPadding = totalByteCount - content.totalByteCount
     }
 

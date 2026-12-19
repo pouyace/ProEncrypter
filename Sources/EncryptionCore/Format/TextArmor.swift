@@ -66,11 +66,11 @@ extension TextArmor {
         return wrap(try Data(contentsOf: url))
     }
 
-    /// Writes the first block in `text` as a `.pxenc` file in `directory`, under `preferredName`
+    /// Writes the block in `text`, in any `BlockStyle`, as a `.pxenc` file in `directory`, under `preferredName`
     /// or a numbered variant if taken. The original name is encrypted, so it cannot be used here.
     @discardableResult
     public static func saveBlock(_ text: String, into directory: URL, preferredName: String = "Text Block.pxenc") throws -> URL {
-        let data = try unwrap(text)
+        guard let data = BlockStyle.container(in: text) else { throw EncryptionError.noEncryptedText }
         let url = UniqueFileNamer.availableURL(in: directory, preferredName: preferredName)
         try data.write(to: url, options: .withoutOverwriting)
         guard EncryptedFileInspector.header(at: url) != nil else {

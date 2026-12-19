@@ -54,6 +54,26 @@ final class TextEncryptionModelTests: XCTestCase {
         XCTAssertNil(model.errorMessage)
     }
 
+    func testTheChosenStyleIsUsedRememberedAndRecognised() async throws {
+        XCTAssertEqual(model.style, .block)
+        model.input = "see you at nine"
+        model.password = "pw"
+        await model.run()?.value
+        XCTAssertNotNil(model.result)
+
+        model.style = .emoji
+        XCTAssertNil(model.result, "The old result was written in the other style")
+        XCTAssertEqual(preferences.preferences.blockStyle, .emoji, "Remembered for next time")
+        await model.run()?.value
+        let disguised = try XCTUnwrap(model.result)
+        XCTAssertEqual(BlockStyle.style(of: disguised), .emoji)
+
+        model.input = disguised
+        XCTAssertEqual(model.mode, .decrypt, "A disguised block is recognised on paste")
+        await model.run()?.value
+        XCTAssertEqual(model.result, "see you at nine")
+    }
+
     func testWrongPasswordShowsAnError() async throws {
         model.input = "secret"
         model.password = "right"

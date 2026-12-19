@@ -32,7 +32,10 @@ password to get the original back.
 - The typed password is cleared after a few idle minutes and whenever the Mac sleeps or locks
 - Drag finished files straight out of the list into Finder or Mail
 - Right-click → Services in Finder (files) or in any app (selected text) to hand them to ProEncrypter
-- Encrypt a message as a text block to paste into any chat or email, and decrypt pasted blocks (⌘T)
+- Encrypt a message as a text block to paste into any chat or email, and decrypt pasted blocks (⌘T).
+  Choose how the block looks: marked BEGIN…END, or disguised as ordinary English words, a row of
+  emoji, or Persian letters. All styles are the same AES-256 encryption — a disguise only makes
+  the message not *look* encrypted — and any of them is recognised when pasted on its own
 - Copy as Text Block: an encrypted file up to 1 MB (right-click it) becomes a pasteable block; the
   recipient pastes it into the text window and chooses Save as File to get the same `.pxenc` back
 - Verify an encrypted file: checks the password and that every byte is authentic, without decrypting to disk

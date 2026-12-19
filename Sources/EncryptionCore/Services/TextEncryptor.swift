@@ -5,10 +5,14 @@ import Foundation
 /// The block is an ordinary `.pxenc` container — same KDF, AES-GCM records and tamper
 /// detection as files — so it can also be saved as a file and decrypted by the main window.
 /// Messages are always size-padded: otherwise the block's length would reveal the text's length,
-/// which for short messages ("yes" / "no") can be the whole secret.
+/// which for short messages ("yes" / "no") can be the whole secret. Every message up to
+/// `minimumPaddedLength` bytes gives a block of one length; longer ones are rounded like files.
+/// The block can be written in any `BlockStyle`; decrypting recognises them all.
 public struct TextEncryptor: Sendable {
     /// The name stored inside, used if the block is ever decrypted as a file.
     public static let containerFileName = "message.txt"
+    /// 256 bytes: a few sentences, while a disguised "yes" stays a few hundred words or emoji.
+    public static let minimumPaddedLength: UInt64 = 256
 
     private let encryptor: FileEncryptor
     private let decryptor: FileDecryptor
@@ -18,24 +22,27 @@ public struct TextEncryptor: Sendable {
         self.decryptor = decryptor
     }
 
-    public func encrypt(_ text: String, password: String) throws -> String {
+    public func encrypt(_ text: String, password: String, style: BlockStyle = .block) throws -> String {
         guard !password.isEmpty else { throw EncryptionError.emptyPassword }
+        var options = EncryptionOptions(hidesFileSize: true)
+        options.minimumPaddedLength = Self.minimumPaddedLength
         return try withScratchDirectory { directory in
             let container = try encryptor.encrypt(
                 source: DataByteSource(Data(text.utf8)),
                 originalName: Self.containerFileName,
                 into: directory,
                 password: password,
-                options: EncryptionOptions(hidesFileSize: true),
+                options: options,
                 progress: nil
             )
-            return TextArmor.wrap(try Data(contentsOf: container))
+            return style.encode(try Data(contentsOf: container))
         }
     }
 
-    /// Decrypts the first block found in `armoredText`; surrounding text is ignored.
+    /// Decrypts the block in `armoredText`, in any style. Text around a `block`-style block is
+    /// ignored; a disguised block must be pasted on its own.
     public func decrypt(_ armoredText: String, password: String) throws -> String {
-        let container = try TextArmor.unwrap(armoredText)
+        guard let container = BlockStyle.container(in: armoredText) else { throw EncryptionError.noEncryptedText }
         return try withScratchDirectory { directory in
             let url = directory.appendingPathComponent("message.pxenc")
             try container.write(to: url)

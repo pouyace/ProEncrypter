@@ -2,7 +2,7 @@ import EncryptionCore
 import Foundation
 
 /// State of the "Encrypt or Decrypt Text" sheet. Whether it encrypts or decrypts follows from
-/// the input: a pasted ProEncrypter block is decrypted, anything else is encrypted.
+/// the input: a pasted ProEncrypter block, in any style, is decrypted; anything else is encrypted.
 @MainActor
 final class TextEncryptionModel: ObservableObject {
     enum Mode: Equatable {
@@ -37,7 +37,19 @@ final class TextEncryptionModel: ObservableObject {
     /// Used for both directions: an encrypted block then needs it too, so the recipient must have it.
     var keyfile: SelectedKeyfile? { keyfileProvider() }
 
-    var mode: Mode { TextArmor.containsBlock(input) ? .decrypt : .encrypt }
+    var mode: Mode { BlockStyle.style(of: input) == nil ? .encrypt : .decrypt }
+
+    /// How new blocks are written; remembered between launches. Changing it clears the result,
+    /// which was written in the previous style.
+    var style: BlockStyle {
+        get { preferencesModel.preferences.blockStyle }
+        set {
+            guard newValue != style else { return }
+            objectWillChange.send()
+            preferencesModel.preferences.blockStyle = newValue
+            if mode == .encrypt { clearResult() }
+        }
+    }
     var canRun: Bool { !isWorking && !input.isEmpty && !password.isEmpty }
 
     func present() {
@@ -59,6 +71,7 @@ final class TextEncryptionModel: ObservableObject {
         let password = password
         let mode = mode
         let level = preferencesModel.preferences.securityLevel
+        let style = style
         let keyfile = keyfile?.keyfile
         isWorking = true
         clearResult()
@@ -68,7 +81,7 @@ final class TextEncryptionModel: ObservableObject {
             do {
                 switch mode {
                 case .encrypt:
-                    result = try await sealer.encrypt(input, password: password, securityLevel: level, keyfile: keyfile)
+                    result = try await sealer.encrypt(input, password: password, securityLevel: level, style: style, keyfile: keyfile)
                 case .decrypt:
                     result = try await sealer.decrypt(input, password: password, keyfile: keyfile)
                 }

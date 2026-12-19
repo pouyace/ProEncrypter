@@ -22,6 +22,13 @@ attachment. This page states plainly what it protects, what it cannot, and why.
   With *Hide exact file sizes* on, content is padded with encrypted zeros to a Padmé size step
   (at least 1 KB, at most 12% extra), so only a coarse size range is visible; the exact size
   is then stored only inside the encrypted metadata.
+- **Text messages:** always padded, so every message up to 256 bytes gives a block of one
+  length; longer ones show a coarse size range, like files. A *disguised* block (Words, Emoji,
+  Persian Letters) is the same encrypted container written with other symbols: it hides *that*
+  a message is encrypted from a casual look, not its content any better. Anyone with
+  ProEncrypter, or its open source code, can tell a disguised block is one — only the password
+  (and keyfile) protect what it says. Its clear header (version, security level) is still
+  inside, just not readable at a glance.
 - File-system metadata: creation and modification dates, the folder it sits in, and — unless
   "Hide file names" is on — the original name in the `.pxenc` file name.
 

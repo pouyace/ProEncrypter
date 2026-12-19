@@ -1,3 +1,4 @@
+import EncryptionCore
 import UIKit
 import SwiftUI
 
@@ -22,6 +23,18 @@ struct PhoneTextView: View {
                     model.mode == .decrypt ? Text("Encrypted Block") : Text("Message")
                 } footer: {
                     Text("Paste a ProEncrypter block to decrypt it; anything else is encrypted.")
+                }
+                if model.mode == .encrypt {
+                    Section {
+                        Picker("Style", selection: $model.style) {
+                            ForEach(BlockStyle.allCases) { style in
+                                Text(style.title).tag(style)
+                            }
+                        }
+                    } footer: {
+                        // Every style is equally strong; the disguised ones just do not look encrypted.
+                        Text(model.style.explanation)
+                    }
                 }
                 Section("Password") {
                     SecureField("Password", text: $model.password)
@@ -53,7 +66,7 @@ struct PhoneTextView: View {
                 if let result = model.result {
                     Section("Result") {
                         Text(result)
-                            .font(.system(.footnote, design: .monospaced))
+                            .font(model.mode == .encrypt && model.style == .block ? .system(.footnote, design: .monospaced) : .body)
                             .textSelection(.enabled)
                         Button { copyPrivately(result) } label: { Label("Copy", systemImage: "doc.on.doc") }
                         if model.mode == .encrypt {

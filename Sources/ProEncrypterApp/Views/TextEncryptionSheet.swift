@@ -1,3 +1,4 @@
+import EncryptionCore
 import AppKit
 import SwiftUI
 
@@ -19,6 +20,10 @@ struct TextEncryptionSheet: View {
                 .accessibilityLabel("Message")
 
             PasswordField(title: "Password", text: $model.password, isRevealed: $isRevealed)
+
+            if model.mode == .encrypt {
+                stylePicker
+            }
 
             if let keyfile = model.keyfile {
                 // The name is appended, not interpolated, so it carries no invisible bidi marks.
@@ -64,11 +69,26 @@ struct TextEncryptionSheet: View {
         }
     }
 
+    /// Every style is equally strong; the disguised ones just do not look encrypted.
+    private var stylePicker: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Picker("Style", selection: $model.style) {
+                ForEach(BlockStyle.allCases) { style in
+                    Text(style.title).tag(style)
+                }
+            }
+            .pickerStyle(.segmented)
+            Text(model.style.explanation)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
     private func resultView(_ result: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             ScrollView {
                 Text(result)
-                    .font(model.mode == .encrypt ? .system(.caption, design: .monospaced) : .body)
+                    .font(model.mode == .encrypt && model.style == .block ? .system(.caption, design: .monospaced) : .body)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(8)

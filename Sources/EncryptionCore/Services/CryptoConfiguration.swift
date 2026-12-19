@@ -34,6 +34,9 @@ public struct EncryptionOptions: Equatable, Sendable {
     /// Pad the content up to a size bucket so the encrypted file's length does not reveal the
     /// exact original size (at most ~12% larger, at least 1 KB).
     public var hidesFileSize: Bool
+    /// The size every shorter content is padded up to. Text messages use less than files, so
+    /// a disguised block stays short; their lengths are still hidden below it.
+    var minimumPaddedLength = SizePadding.minimumLength
 
     public init(hidesFileName: Bool = false, removesOriginal: Bool = false, hidesFileSize: Bool = false) {
         self.hidesFileName = hidesFileName

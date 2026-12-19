@@ -22,6 +22,8 @@ struct Preferences: Equatable {
     /// Delete the decrypted copies handed to other apps as soon as the preview closes, instead of
     /// when the app quits or the Mac locks. Off by default: the other app may still be editing.
     var removesOpenedCopiesOnClose = false
+    /// How encrypted text is written: a marked block, or disguised as words, emoji or Persian letters.
+    var blockStyle: BlockStyle = .block
 }
 
 /// When the typed password is wiped from memory if it has not been used.
@@ -56,6 +58,7 @@ struct PreferencesStore {
         static let passwordAutoClear = "passwordAutoClearMinutes"
         static let remembersKeyfileLocation = "remembersKeyfileLocation"
         static let removesOpenedCopiesOnClose = "removesOpenedCopiesOnClose"
+        static let blockStyle = "textBlockStyle"
         static let keyfileBookmark = "lastKeyfileBookmark"
         static let keyfileName = "lastKeyfileName"
     }
@@ -79,7 +82,8 @@ struct PreferencesStore {
             passwordAutoClear: (defaults.object(forKey: Key.passwordAutoClear) as? Int)
                 .flatMap(PasswordAutoClear.init(rawValue:)) ?? .fiveMinutes,
             remembersKeyfileLocation: defaults.bool(forKey: Key.remembersKeyfileLocation),
-            removesOpenedCopiesOnClose: defaults.bool(forKey: Key.removesOpenedCopiesOnClose)
+            removesOpenedCopiesOnClose: defaults.bool(forKey: Key.removesOpenedCopiesOnClose),
+            blockStyle: defaults.string(forKey: Key.blockStyle).flatMap(BlockStyle.init(rawValue:)) ?? .block
         )
     }
 
@@ -94,6 +98,7 @@ struct PreferencesStore {
         defaults.set(preferences.passwordAutoClear.rawValue, forKey: Key.passwordAutoClear)
         defaults.set(preferences.remembersKeyfileLocation, forKey: Key.remembersKeyfileLocation)
         defaults.set(preferences.removesOpenedCopiesOnClose, forKey: Key.removesOpenedCopiesOnClose)
+        defaults.set(preferences.blockStyle.rawValue, forKey: Key.blockStyle)
         if !preferences.remembersKeyfileLocation { forgetKeyfileLocation() }
     }
 
