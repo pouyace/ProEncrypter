@@ -16,6 +16,8 @@ final class TextEncryptionModel: ObservableObject {
     @Published private(set) var result: String?
     @Published private(set) var errorMessage: String?
     @Published private(set) var isWorking = false
+    /// Receives a block saved as a file (`saveBlockAsFile`), e.g. to add it to the queue.
+    var onBlockSaved: (URL) -> Void = { _ in }
 
     private let sealer: TextSealing
     private let preferencesModel: PreferencesModel
@@ -73,6 +75,26 @@ final class TextEncryptionModel: ObservableObject {
             } catch {
                 errorMessage = error.localizedDescription
             }
+        }
+    }
+
+    /// Saves the pasted block as a `.pxenc` file — the way back for a file copied as a text block,
+    /// which is decrypted like any other file. No password is needed: the bytes are stored as they
+    /// are, in the results folder (Downloads when results go next to the originals).
+    @discardableResult
+    func saveBlockAsFile() -> URL? {
+        guard mode == .decrypt, !isWorking else { return nil }
+        let folder = preferencesModel.preferences.outputDirectory
+            ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+        do {
+            let url = try TextArmor.saveBlock(input, into: folder, preferredName: String(localized: "Text Block") + ".pxenc")
+            onBlockSaved(url)
+            dismiss()
+            return url
+        } catch {
+            clearResult()
+            errorMessage = error.localizedDescription
+            return nil
         }
     }
 

@@ -33,6 +33,8 @@ password to get the original back.
 - Drag finished files straight out of the list into Finder or Mail
 - Right-click → Services in Finder (files) or in any app (selected text) to hand them to ProEncrypter
 - Encrypt a message as a text block to paste into any chat or email, and decrypt pasted blocks (⌘T)
+- Copy as Text Block: an encrypted file up to 1 MB (right-click it) becomes a pasteable block; the
+  recipient pastes it into the text window and chooses Save as File to get the same `.pxenc` back
 - Verify an encrypted file: checks the password and that every byte is authentic, without decrypting to disk
 - Change the password of an encrypted file in place — re-encrypted stream to stream, never decrypted to disk
 - Keyboard-first: ⌘O add files, ⌘↩ start, ⌘. cancel, ⌘K clear finished, ⌘Y preview the selected file, ⌘T encrypt text
@@ -62,7 +64,8 @@ password to get the original back.
 The iPhone (and iPad) app in `iOS/` opens and creates the same `.pxenc` files. It shares the
 engine and the view models with the Mac app; only its screens are new. Pick files or photos,
 encrypt or decrypt them (with an optional keyfile), preview them from memory, share the results
-or find them in the Files app, and encrypt text blocks. Tapping a `.pxenc` file in Files opens it
+or find them in the Files app, and encrypt text blocks (small encrypted files too: long press,
+Copy as Text Block). Tapping a `.pxenc` file in Files opens it
 in the app, and "ProEncrypter" in any app's share sheet encrypts photos, videos and files on
 the spot. Saved passwords are only used after Face ID, the iPad shows the files and the
 password side by side, and the app speaks English and Persian (choose in iOS Settings ›

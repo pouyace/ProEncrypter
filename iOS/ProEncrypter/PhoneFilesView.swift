@@ -127,6 +127,12 @@ struct PhoneFilesView: View {
                         }
                     }
                     .contextMenu {
+                        if viewModel.canCopyAsTextBlock(item) {
+                            // Ciphertext: an ordinary copy, not the expiring private one.
+                            Button { if let block = viewModel.textBlock(for: item) { UIPasteboard.general.string = block } } label: {
+                                Label("Copy as Text Block", systemImage: "doc.on.clipboard")
+                            }
+                        }
                         if viewModel.canVerify(item) {
                             Button { viewModel.verify(item) } label: { Label("Verify Integrity", systemImage: "checkmark.shield") }
                         }

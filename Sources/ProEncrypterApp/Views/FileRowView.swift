@@ -18,6 +18,7 @@ struct FileRowView: View {
         let changePassword: (() -> Void)?
         let upgradeSecurity: (() -> Void)?
         let verify: (() -> Void)?
+        let copyAsTextBlock: (() -> Void)?
     }
 
     let item: FileItem
@@ -101,6 +102,9 @@ struct FileRowView: View {
         }
         if let verify = actions.verify {
             Button("Verify Integrity", action: verify)
+        }
+        if let copyAsTextBlock = actions.copyAsTextBlock {
+            Button("Copy as Text Block", action: copyAsTextBlock)
         }
         if let changePassword = actions.changePassword {
             Button("Change Password…", action: changePassword)

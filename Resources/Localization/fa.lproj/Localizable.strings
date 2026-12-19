@@ -274,3 +274,11 @@
 "The new file is also saved in Files › On My iPhone › ProEncrypter." = "فایل جدید در Files › On My iPhone › ProEncrypter هم ذخیره می‌شود.";
 "These files need a keyfile. Add it on the Files screen first." = "این فایل‌ها به فایل کلید نیاز دارند. ابتدا آن را در صفحهٔ فایل‌ها اضافه کنید.";
 "Verify" = "بررسی";
+
+/* Files as text blocks */
+"This file is too large for a text block (limit %@). Share the .pxenc file instead." = "این فایل برای بلوک متنی بیش از حد بزرگ است (حداکثر %@). به‌جای آن، خود فایل ‎.pxenc‎ را بفرستید.";
+"This block holds a file, “%@”, not a message. Save it as a file, then decrypt it." = "این بلوک یک فایل است، «%@»، نه یک پیام. آن را به‌صورت فایل ذخیره و سپس رمزگشایی کنید.";
+"Copy as Text Block" = "کپی به‌صورت بلوک متنی";
+"Save as File" = "ذخیره به‌صورت فایل";
+"Text Block" = "بلوک متنی";
+"Save the block as an encrypted file and add it to the list" = "بلوک را به‌صورت فایل رمزگذاری‌شده ذخیره و به فهرست اضافه کنید";

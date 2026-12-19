@@ -41,10 +41,12 @@ struct ProEncrypterApp: App {
             viewModel?.noteOpened(url)
         }
         _changePasswordModel = StateObject(wrappedValue: changePasswordModel)
-        _textModel = StateObject(wrappedValue: TextEncryptionModel(
+        let textModel = TextEncryptionModel(
             preferencesModel: preferences,
             keyfileProvider: { [weak viewModel] in viewModel?.keyfile }
-        ))
+        )
+        textModel.onBlockSaved = { [weak viewModel] url in viewModel?.add([url]) }
+        _textModel = StateObject(wrappedValue: textModel)
     }
 
     var body: some Scene {

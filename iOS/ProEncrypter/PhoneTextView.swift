@@ -37,6 +37,13 @@ struct PhoneTextView: View {
                         }
                     }
                     .disabled(!model.canRun)
+                    if model.mode == .decrypt {
+                        // A file copied as a block goes back to the Files tab as a .pxenc file.
+                        Button { model.saveBlockAsFile() } label: {
+                            Label("Save as File", systemImage: "doc.badge.plus")
+                        }
+                        .disabled(model.isWorking)
+                    }
                 }
                 if let message = model.errorMessage {
                     Section {

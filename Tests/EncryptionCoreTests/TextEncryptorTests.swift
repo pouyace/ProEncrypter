@@ -83,3 +83,74 @@ final class TextEncryptorTests: XCTestCase {
         XCTAssertEqual(try scratch(), before)
     }
 }
+
+/// Small encrypted files travel as text blocks and come back as the same `.pxenc` file.
+final class FileTextBlockTests: XCTestCase {
+    private let encryptor = FileEncryptor(configuration: CryptoConfiguration(chunkSize: 64, iterations: 1_000))
+    private var folder: URL!
+
+    override func setUpWithError() throws {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("FileTextBlockTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    private func encryptedPhoto() throws -> URL {
+        let photo = folder.appendingPathComponent("beach.jpg")
+        try Data((0..<3_000).map { UInt8($0 % 251) }).write(to: photo)
+        return try encryptor.encrypt(fileAt: photo, into: folder, password: "pw")
+    }
+
+    func testAFileBecomesABlockAndTheSameFileAgain() throws {
+        let encrypted = try encryptedPhoto()
+        let block = try TextArmor.block(forEncryptedFileAt: encrypted)
+        XCTAssertTrue(TextArmor.containsBlock(block))
+        XCTAssertFalse(block.contains("beach"), "The name stays encrypted")
+
+        let received = folder.appendingPathComponent("received", isDirectory: true)
+        try FileManager.default.createDirectory(at: received, withIntermediateDirectories: true)
+        let saved = try TextArmor.saveBlock("Here you go:\n" + block + "\nbye", into: received)
+        XCTAssertEqual(saved.lastPathComponent, "Text Block.pxenc")
+        XCTAssertEqual(try Data(contentsOf: saved), try Data(contentsOf: encrypted), "Byte for byte the same file")
+        XCTAssertEqual(try TextArmor.saveBlock(block, into: received).lastPathComponent, "Text Block 2.pxenc", "Never overwrites")
+
+        let restored = try FileDecryptor().decryptInMemory(fileAt: saved, password: "pw")
+        XCTAssertEqual(restored.fileName, "beach.jpg")
+    }
+
+    func testOnlySmallEncryptedFilesBecomeBlocks() throws {
+        let plain = folder.appendingPathComponent("note.txt")
+        try Data("not encrypted".utf8).write(to: plain)
+        XCTAssertThrowsError(try TextArmor.block(forEncryptedFileAt: plain)) {
+            XCTAssertEqual($0 as? EncryptionError, .notAnEncryptedFile)
+        }
+
+        let large = folder.appendingPathComponent("large.pxenc")
+        XCTAssertTrue(FileManager.default.createFile(atPath: large.path, contents: nil))
+        let handle = try FileHandle(forWritingTo: large)
+        try handle.truncate(atOffset: TextArmor.maximumFileByteCount + 1)
+        try handle.close()
+        XCTAssertFalse(TextArmor.fitsInBlock(fileAt: large))
+        XCTAssertThrowsError(try TextArmor.block(forEncryptedFileAt: large)) {
+            XCTAssertEqual($0 as? EncryptionError, .tooLargeForTextBlock(limit: TextArmor.maximumFileByteCount))
+        }
+        XCTAssertFalse(TextArmor.fitsInBlock(fileAt: folder.appendingPathComponent("missing.pxenc")))
+    }
+
+    func testABlockThatIsNotAnEncryptedFileIsNotSaved() throws {
+        XCTAssertThrowsError(try TextArmor.saveBlock(TextArmor.wrap(Data("hello".utf8)), into: folder)) {
+            XCTAssertEqual($0 as? EncryptionError, .notAnEncryptedFile)
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [], "Nothing left behind")
+    }
+
+    func testTheTextWindowPointsAFileBlockToSaveAsFile() throws {
+        let block = try TextArmor.block(forEncryptedFileAt: try encryptedPhoto())
+        XCTAssertThrowsError(try TextEncryptor().decrypt(block, password: "pw")) {
+            XCTAssertEqual($0 as? EncryptionError, .textBlockHoldsFile(name: "beach.jpg"))
+        }
+    }
+}

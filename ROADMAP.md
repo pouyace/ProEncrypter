@@ -8,12 +8,13 @@ architecture review in the log at the bottom.
 
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
-- [ ] App: "Copy as Text Block" for small files (armour a file into a pasteable block, like text)
 - [ ] iPhone: remember the last tab between launches (a quick action still picks its own)
 - [ ] CLI: `pxenc verify --json` (file, original name and size, or the error), for scripts
+- [ ] CLI: `pxenc armor` / `pxenc unarmor` to turn a small `.pxenc` into a text block and back
 
 ## Done
 
+- [x] App: "Copy as Text Block" for small encrypted files, and "Save as File" to turn a block back into one
 - [x] New app icon (file turning into cipher, locked), for the Mac and the iPhone
 - [x] iPhone: Home Screen quick actions (Encrypt Photos, Encrypt Text)
 - [x] CLI: `pxenc encrypt --json` / `decrypt --json` reporting inputs and output paths
@@ -872,3 +873,18 @@ architecture review in the log at the bottom.
   `render-icons.js` draws it on the macOS rounded tile for `AppIcon.png` (→ `.icns`) and
   square and opaque into the iPhone asset catalog, so the two can never differ. CI checks the
   iPhone app contains the compiled icon.
+
+### Iteration 56 — files as text blocks
+- A text block was already a whole `.pxenc` container in base64, so a small encrypted file
+  needs no new format: `TextArmor.block(forEncryptedFileAt:)` wraps its bytes unchanged
+  (password, keyfile and hidden name all kept) and `saveBlock` writes them back, refusing
+  anything without a valid header and never overwriting. 1 MB is the limit, checked from the
+  file size before reading.
+- The text window tells the two kinds of block apart after decryption: a block whose stored
+  name is not `message.txt` raises `textBlockHoldsFile(name:)` instead of showing binary as
+  text, and points to "Save as File", which needs no password and puts the file in the queue.
+- Rows ask the view model for `encryptedFile(of:)` (an encrypted file waiting, or a finished
+  encryption's result), so the Mac menu and the iPhone context menu share one rule. Copying uses
+  the plain clipboard on both: a block is ciphertext and must survive until it is pasted.
+- Reverse-direction wiring is one `onBlockSaved` closure: the Mac composition root adds the file
+  to the queue, the iPhone root view also switches to the Files tab.

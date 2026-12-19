@@ -93,6 +93,12 @@ struct TextEncryptionSheet: View {
                     .controlSize(.small)
             }
             Spacer()
+            if model.mode == .decrypt {
+                // A file copied as a block becomes a .pxenc file in the queue again.
+                Button("Save as File") { model.saveBlockAsFile() }
+                    .disabled(model.isWorking)
+                    .help("Save the block as an encrypted file and add it to the list")
+            }
             Button("Done") { model.dismiss() }
                 .keyboardShortcut(.cancelAction)
                 .disabled(model.isWorking)

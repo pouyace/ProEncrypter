@@ -101,3 +101,78 @@ final class TextEncryptionModelTests: XCTestCase {
         XCTAssertNil(model.result)
     }
 }
+
+/// "Copy as Text Block" on a row, and "Save as File" in the text window, which undoes it.
+@MainActor
+final class FileTextBlockFlowTests: XCTestCase {
+    private var folder: URL!
+    private var preferences: PreferencesModel!
+
+    override func setUp() async throws {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("FileTextBlockFlowTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        preferences = PreferencesModel(store: PreferencesStore(defaults: .ephemeral()))
+    }
+
+    override func tearDown() async throws {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    private func encryptedNote() throws -> URL {
+        let note = folder.appendingPathComponent("note.txt")
+        try Data("meet at nine".utf8).write(to: note)
+        return try FileEncryptor(configuration: CryptoConfiguration(chunkSize: 64, iterations: 1_000))
+            .encrypt(fileAt: note, into: folder, password: "pw")
+    }
+
+    func testOnlyEncryptedFilesOfARowAreCopiedAsBlocks() throws {
+        let encrypted = try encryptedNote()
+        let plain = folder.appendingPathComponent("note.txt")
+        let viewModel = EncryptionViewModel(
+            processor: FakeFileProcessor(encryptedFiles: [encrypted]),
+            preferencesModel: preferences,
+            notifier: RecordingNotifier()
+        )
+        viewModel.add([encrypted, plain])
+        let (waiting, toEncrypt) = (viewModel.items[0], viewModel.items[1])
+
+        XCTAssertEqual(viewModel.encryptedFile(of: waiting), encrypted)
+        XCTAssertTrue(viewModel.canCopyAsTextBlock(waiting))
+        XCTAssertEqual(try TextArmor.unwrap(try XCTUnwrap(viewModel.textBlock(for: waiting))), try Data(contentsOf: encrypted))
+
+        XCTAssertNil(viewModel.encryptedFile(of: toEncrypt), "Not encrypted yet")
+        XCTAssertFalse(viewModel.canCopyAsTextBlock(toEncrypt))
+        XCTAssertNil(viewModel.textBlock(for: toEncrypt))
+    }
+
+    func testSaveAsFileWritesTheBlockToTheResultsFolderAndHandsItOn() throws {
+        let block = try TextArmor.block(forEncryptedFileAt: try encryptedNote())
+        let results = folder.appendingPathComponent("results", isDirectory: true)
+        try FileManager.default.createDirectory(at: results, withIntermediateDirectories: true)
+        preferences.preferences.outputDirectory = results
+        let model = TextEncryptionModel(preferencesModel: preferences)
+        var saved: [URL] = []
+        model.onBlockSaved = { saved.append($0) }
+
+        model.input = "plain words"
+        XCTAssertNil(model.saveBlockAsFile(), "Only a pasted block can be saved")
+
+        model.input = "From Sara:\n" + block
+        model.password = "typed"
+        let url = try XCTUnwrap(model.saveBlockAsFile())
+        XCTAssertEqual(url.deletingLastPathComponent().standardizedFileURL, results.standardizedFileURL)
+        XCTAssertEqual(url.pathExtension, "pxenc")
+        XCTAssertEqual(saved, [url])
+        XCTAssertEqual(model.input, "", "The window is cleared, like Done")
+        XCTAssertEqual(model.password, "")
+    }
+
+    func testABrokenBlockReportsAnErrorAndSavesNothing() throws {
+        preferences.preferences.outputDirectory = folder
+        let model = TextEncryptionModel(preferencesModel: preferences)
+        model.input = TextArmor.wrap(Data("not a container".utf8))
+        XCTAssertNil(model.saveBlockAsFile())
+        XCTAssertEqual(model.errorMessage, EncryptionError.notAnEncryptedFile.localizedDescription)
+        XCTAssertFalse(model.input.isEmpty, "Kept, so it can be fixed")
+    }
+}

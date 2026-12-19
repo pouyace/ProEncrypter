@@ -22,6 +22,10 @@ public enum EncryptionError: LocalizedError, Equatable, Sendable {
     case noMatchingEntries
     /// Only one file can be streamed out of an archive at a time, and none was named.
     case archiveEntryRequired
+    /// Only small encrypted files are turned into text blocks.
+    case tooLargeForTextBlock(limit: UInt64)
+    /// The pasted block is an encrypted file, not a message: it is saved as a file instead.
+    case textBlockHoldsFile(name: String)
 
     /// Messages are looked up in the host app's `Localizable.strings` (English is the key).
     public var errorDescription: String? {
@@ -52,6 +56,11 @@ public enum EncryptionError: LocalizedError, Equatable, Sendable {
             return String(localized: "This encrypted file is an archive. Choose one file inside it.")
         case .noEncryptedText:
             return String(localized: "No complete encrypted text block was found. Paste everything from BEGIN to END.")
+        case .tooLargeForTextBlock(let limit):
+            let size = ByteSize.format(Int64(clamping: limit))
+            return String(localized: "This file is too large for a text block (limit \(size)). Share the .pxenc file instead.")
+        case .textBlockHoldsFile(let name):
+            return String(localized: "This block holds a file, “\(name)”, not a message. Save it as a file, then decrypt it.")
         case .tooLargeForPreview(let limit):
             let size = ByteSize.format(Int64(clamping: limit))
             return String(localized: "This file is too large to preview (limit \(size)). Decrypt it instead.")

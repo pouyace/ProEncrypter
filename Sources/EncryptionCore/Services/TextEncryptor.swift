@@ -40,6 +40,10 @@ public struct TextEncryptor: Sendable {
             let url = directory.appendingPathComponent("message.pxenc")
             try container.write(to: url)
             let content = try decryptor.decryptInMemory(fileAt: url, password: password)
+            // A file copied as a text block (photo, PDF…) is not shown as text.
+            guard content.fileName == Self.containerFileName else {
+                throw EncryptionError.textBlockHoldsFile(name: content.fileName)
+            }
             guard let text = String(data: content.data, encoding: .utf8) else {
                 throw EncryptionError.corruptedFile
             }

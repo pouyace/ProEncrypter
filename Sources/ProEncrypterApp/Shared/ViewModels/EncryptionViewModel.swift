@@ -397,6 +397,28 @@ final class EncryptionViewModel: ObservableObject {
         return task
     }
 
+    // MARK: - Text blocks
+
+    /// The encrypted file behind a row: one waiting to be decrypted, or a finished encryption's result.
+    func encryptedFile(of item: FileItem) -> URL? {
+        switch (item.operation, item.status) {
+        case (.decrypt, .pending): return item.url
+        case (.encrypt, .completed(let output)): return output
+        default: return nil
+        }
+    }
+
+    /// Small encrypted files can be copied as a text block, to paste into a chat or an email.
+    func canCopyAsTextBlock(_ item: FileItem) -> Bool {
+        encryptedFile(of: item).map(TextArmor.fitsInBlock(fileAt:)) ?? false
+    }
+
+    /// The row's encrypted file as a text block; it stays encrypted, so it is no secret.
+    func textBlock(for item: FileItem) -> String? {
+        guard canCopyAsTextBlock(item), let url = encryptedFile(of: item) else { return nil }
+        return try? TextArmor.block(forEncryptedFileAt: url)
+    }
+
     // MARK: - Verify
 
     /// A ready encrypted file can be checked with the typed or its saved password.

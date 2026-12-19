@@ -79,7 +79,11 @@ struct FileListView: View {
             upgradeSecurity: canChangePassword && item.isWeaker(than: preferencesModel.preferences.securityLevel)
                 ? { onChangePassword([item], true) }
                 : nil,
-            verify: viewModel.canVerify(item) ? { viewModel.verify(item) } : nil
+            verify: viewModel.canVerify(item) ? { viewModel.verify(item) } : nil,
+            // The block is ciphertext, so it stays on the clipboard until pasted.
+            copyAsTextBlock: viewModel.canCopyAsTextBlock(item)
+                ? { viewModel.textBlock(for: item).map { SensitiveClipboard.shared.copy($0, sensitive: false) } }
+                : nil
         )
     }
 

@@ -38,6 +38,13 @@ struct PhoneRootView: View {
         }
         .tint(.indigo)
         .onOpenURL(perform: receive)
+        .onAppear {
+            // A file copied as a text block, saved again from the Text tab, joins the queue.
+            textModel.onBlockSaved = { url in
+                viewModel.add([url])
+                tab = .files
+            }
+        }
         // A cold launch delivers the action before this view exists; a running app, later.
         .onAppear(perform: performQuickAction)
         .onChange(of: quickActions.pending) { _ in performQuickAction() }
