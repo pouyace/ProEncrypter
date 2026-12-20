@@ -8,11 +8,12 @@ architecture review in the log at the bottom.
 
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
-- [ ] Share with a person (2/3): contacts — paste or scan someone's key, name it, check its fingerprint
+- [ ] Contacts: scan a key as a QR code (show My Key as a QR code too)
 - [ ] Share with a person (3/3): encrypt files and text *for* a contact (no password); files sent to me open with my private key
 
 ## Done
 
+- [x] Share with a person (2/3): contacts — paste someone's key, name it, check its fingerprint
 - [x] Share with a person (1/3): your own key pair, "My Key" in Settings (fingerprint, copy, share)
 - [x] CLI: `pxenc armor` / `unarmor` (any style, files or pipes)
 - [x] App: switching the style re-writes the encrypted result without encrypting again
@@ -951,3 +952,9 @@ architecture review in the log at the bottom.
   never replaced: replacing it would silently lock out every file sent to the old key.
 - Step 2 (contacts) will reuse `PublicKeyCard(text:)` for pasting; step 3 will add a
   recipient record to the container format with a new format version.
+- Step 2, contacts: a `Contact` keeps the name and the exact `pxkey1:` line; `ContactStore`
+  keeps them in `UserDefaults` (public keys are not secret; the fingerprint shown when adding
+  and in every row is what guards against a swapped key). `ContactsModel` refuses blank names,
+  a key saved twice (naming the existing contact) and the user's own key, and keeps the list
+  sorted. Mac: a Contacts section in Settings with an add form; iPhone: Settings › Contacts with
+  a paste-first add sheet. QR scanning moved to its own backlog item.

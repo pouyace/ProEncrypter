@@ -5,6 +5,7 @@ import SwiftUI
 struct PhoneSettingsView: View {
     @EnvironmentObject private var preferences: PreferencesModel
     @EnvironmentObject private var identity: IdentityModel
+    @EnvironmentObject private var contacts: ContactsModel
 
     var body: some View {
         NavigationStack {
@@ -32,6 +33,17 @@ struct PhoneSettingsView: View {
                     Text("A saved password is only used after Face ID, Touch ID or your passcode. With clearing on, passwords and previews are also wiped when you leave the app.")
                 }
                 myKeySection
+                Section {
+                    NavigationLink {
+                        PhoneContactsView(contacts: contacts)
+                    } label: {
+                        LabeledContent {
+                            Text("\(contacts.contacts.count)")
+                        } label: {
+                            Label("Contacts", systemImage: "person.2")
+                        }
+                    }
+                }
             }
             .navigationTitle("Settings")
             .onAppear { identity.load() }

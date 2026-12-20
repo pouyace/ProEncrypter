@@ -5,6 +5,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var preferencesModel: PreferencesModel
     @EnvironmentObject private var identity: IdentityModel
+    @EnvironmentObject private var contacts: ContactsModel
     @State private var didCopyKey = false
     @State private var language = Self.languageAtLaunch
 
@@ -106,6 +107,8 @@ struct SettingsView: View {
                 Label("My Key", systemImage: "person.badge.key")
             }
             .onAppear { identity.load() }
+
+            ContactsSection(contacts: contacts)
 
             Section {
                 Picker("Language", selection: $language) {

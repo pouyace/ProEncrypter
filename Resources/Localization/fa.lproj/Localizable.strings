@@ -302,3 +302,16 @@
 "This is not a ProEncrypter key. Ask for the line that starts with pxkey1:" = "این یک کلید ProEncrypter نیست. خطی را بخواهید که با pxkey1: شروع می‌شود";
 "Give this key to people so they can encrypt files for you without a password. It is public; the private half never leaves this Mac." = "این کلید را به دیگران بدهید تا بدون رمز عبور برایتان فایل رمزگذاری کنند. این کلید عمومی است؛ نیمهٔ خصوصی هرگز از این مک خارج نمی‌شود.";
 "Give this key to people so they can encrypt files for you without a password. It is public; the private half never leaves this iPhone." = "این کلید را به دیگران بدهید تا بدون رمز عبور برایتان فایل رمزگذاری کنند. این کلید عمومی است؛ نیمهٔ خصوصی هرگز از این آیفون خارج نمی‌شود.";
+
+/* Contacts */
+"Contacts" = "مخاطبان";
+"Add Contact" = "افزودن مخاطب";
+"Remove Contact" = "حذف مخاطب";
+"Name" = "نام";
+"Key (pxkey1:…)" = "کلید (pxkey1:…)";
+"Ask the person for their key and compare the fingerprint with theirs." = "کلید را از خود شخص بگیرید و اثر انگشت آن را با اثر انگشت او مقایسه کنید.";
+"No contacts yet. Ask someone for their ProEncrypter key and add it here." = "هنوز مخاطبی ندارید. کلید ProEncrypter کسی را بگیرید و اینجا اضافه کنید.";
+"Give the contact a name." = "برای مخاطب نامی بنویسید.";
+"This key is already saved as “%@”." = "این کلید قبلاً با نام «%@» ذخیره شده است.";
+"This is your own key." = "این کلید خودتان است.";
+"Add" = "افزودن";

@@ -10,7 +10,8 @@ struct ProEncrypterApp: App {
     @StateObject private var previewModel: PreviewModel
     @StateObject private var changePasswordModel: ChangePasswordModel
     @StateObject private var textModel: TextEncryptionModel
-    @StateObject private var identity = IdentityModel()
+    @StateObject private var identity: IdentityModel
+    @StateObject private var contacts: ContactsModel
 
     /// Composition root: the one place where shared objects are created and wired together.
     init() {
@@ -48,6 +49,9 @@ struct ProEncrypterApp: App {
         )
         textModel.onBlockSaved = { [weak viewModel] url in viewModel?.add([url]) }
         _textModel = StateObject(wrappedValue: textModel)
+        let identity = IdentityModel()
+        _identity = StateObject(wrappedValue: identity)
+        _contacts = StateObject(wrappedValue: ContactsModel { [weak identity] in identity?.card })
     }
 
     var body: some Scene {
@@ -89,6 +93,7 @@ struct ProEncrypterApp: App {
             SettingsView()
                 .environmentObject(preferences)
                 .environmentObject(identity)
+                .environmentObject(contacts)
         }
     }
 }
