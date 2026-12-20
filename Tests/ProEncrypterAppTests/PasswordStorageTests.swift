@@ -139,6 +139,8 @@ final class FileProcessingServicePasswordTests: XCTestCase {
         let inspection = service(for: friend).inspect(encrypted)
         XCTAssertTrue(inspection.isForRecipient)
         XCTAssertFalse(inspection.hasRememberedPassword, "nothing secret to remember")
+        XCTAssertEqual(service(for: friend).sender(ofEncryptedFileAt: encrypted), stranger.publicCard, "signed with the sender's My Key")
+        XCTAssertNil(service(for: IdentityKey.generate()).sender(ofEncryptedFileAt: encrypted))
 
         do {
             _ = try await service(for: stranger).verify(encrypted, password: "", keyfile: nil, progress: { _ in })

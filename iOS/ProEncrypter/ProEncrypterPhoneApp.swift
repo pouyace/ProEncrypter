@@ -55,11 +55,16 @@ struct ProEncrypterPhoneApp: App {
         ))
         let identity = IdentityModel()
         _identity = StateObject(wrappedValue: identity)
-        _contacts = StateObject(wrappedValue: ContactsModel { [weak identity] in identity?.card })
-        _textModel = StateObject(wrappedValue: TextEncryptionModel(
+        let contacts = ContactsModel { [weak identity] in identity?.card }
+        _contacts = StateObject(wrappedValue: contacts)
+        let textModel = TextEncryptionModel(
             preferencesModel: preferences,
             keyfileProvider: { [weak viewModel] in viewModel?.keyfile }
-        ))
+        )
+        // Senders of files and messages sent to My Key are named from Contacts.
+        viewModel.contactName = { [weak contacts] in contacts?.name(of: $0) }
+        textModel.contactName = { [weak contacts] in contacts?.name(of: $0) }
+        _textModel = StateObject(wrappedValue: textModel)
     }
 
     var body: some Scene {

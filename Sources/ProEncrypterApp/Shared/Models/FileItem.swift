@@ -43,6 +43,8 @@ struct FileItem: Identifiable, Equatable {
     var requiresKeyfile = false
     /// Sealed for a person's key: opens with "My Key", no password.
     var isForRecipient = false
+    /// Set once a file sent to My Key has opened: who sent it.
+    var sender: MessageSender?
     /// The keyfile that opened it in this session (verify, preview, password change).
     /// Only the name, only in memory, and forgotten by the password auto-clear.
     var openingKeyfileName: String?

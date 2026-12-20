@@ -50,6 +50,8 @@ protocol FileProcessing: Sendable {
         keyfile: Keyfile?,
         progress: @escaping ProgressHandler
     ) async throws -> VerifiedFileInfo
+    /// Who sent a file encrypted for My Key (nil for others). Trust it only once it has opened.
+    func sender(ofEncryptedFileAt url: URL) -> PublicKeyCard?
     /// Encrypts several files into one archive; decrypting it recreates them in a folder.
     func encryptArchive(
         _ urls: [URL],
@@ -57,6 +59,10 @@ protocol FileProcessing: Sendable {
         settings: ProcessingSettings,
         progress: @escaping ProgressHandler
     ) async throws -> URL
+}
+
+extension FileProcessing {
+    func sender(ofEncryptedFileAt url: URL) -> PublicKeyCard? { nil }
 }
 
 struct FileProcessingService: FileProcessing {
@@ -91,8 +97,10 @@ struct FileProcessingService: FileProcessing {
     /// Recipient files ignore the password: a fixed placeholder goes in, the key does the work.
     private func encryptingWorkflow(_ settings: ProcessingSettings) throws -> (EncryptionWorkflow, password: String) {
         if let recipient = settings.recipient {
-            // A new deriver per output: each file gets its own one-off sender key.
-            return (makeWorkflow(settings.securityLevel, try RecipientKeyDeriver(recipient: recipient)),
+            // Signed with My Key so the person sees who sent it. A new deriver per output: each
+            // file gets its own one-off key.
+            let deriver = try RecipientKeyDeriver(recipient: recipient, sender: identity())
+            return (makeWorkflow(settings.securityLevel, deriver),
                     RecipientKeyDeriver.placeholderPassword)
         }
         return (makeWorkflow(settings.securityLevel, keyDeriver(keyfile: settings.keyfile)), settings.password)
@@ -124,6 +132,11 @@ struct FileProcessingService: FileProcessing {
             requiresKeyfile: EncryptedFileInspector.requiresKeyfile(at: url),
             isForRecipient: EncryptedFileInspector.header(at: url)?.isForRecipient == true
         )
+    }
+
+    func sender(ofEncryptedFileAt url: URL) -> PublicKeyCard? {
+        guard let header = EncryptedFileInspector.header(at: url), header.isForRecipient else { return nil }
+        return (try? identity())?.sender(of: header)
     }
 
     func forgetPassword(for url: URL) {

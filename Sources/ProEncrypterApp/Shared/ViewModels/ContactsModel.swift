@@ -31,6 +31,11 @@ final class ContactsModel: ObservableObject {
 
     /// Adds `name` with the key found in `keyText` (a whole pasted message works).
     @discardableResult
+    /// The contact's name for a sender's key, if it is in Contacts.
+    func name(of card: PublicKeyCard) -> String? {
+        contacts.first { $0.card == card }?.name
+    }
+
     func add(name: String, keyText: String) throws -> Contact {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw AddError.emptyName }

@@ -6,13 +6,13 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Sender check: files and messages for a person can say who sent them (signed with the sender's My Key, shown as a contact's name or "unknown sender")
 - [ ] Contacts: rename from the list, and back up / restore the contacts list as a file
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
 ## Done
 
+- [x] Sender check: files and messages for a person are signed with My Key (format v5); opened ones say "From Sara" or "From an unknown sender" with the key's fingerprint
 - [x] Contacts: QR codes — My Key shown as a code; add a contact by scanning it (iPhone camera) or from a photo/screenshot (Mac and iPhone)
 - [x] Share with a person (3b): encrypt text messages for a contact (any block style); blocks sent to me open without a password
 - [x] Share with a person (3a): encrypt files *for* a contact ("Encrypt for" picker, no password); files sent to me open with My Key
@@ -1000,3 +1000,22 @@ architecture review in the log at the bottom.
   device supports it; camera usage text in English and Persian) and "QR Code from Photo".
 - Review: the scanner stops at the first key and hands back the same text a paste would, so
   the fingerprint check and every `ContactsModel.add` rule apply unchanged.
+
+### Iteration 64 — sender check (format v5)
+- Encrypting for a person now also proves who sent it, as in HPKE's Auth mode: the file key is
+  HKDF over two X25519 agreements, one-off key × recipient and sender's My Key × recipient.
+  Only the sender (or the recipient) can compute the second, so a file that opens was made
+  by the holder of that key. The recipient cannot prove it to anyone else (deniable), which
+  suits private messages.
+- The sender's public key is sealed in the header (AES-GCM under a key from the one-off
+  agreement, 60 bytes), so only the recipient learns who sent the file. New version 5, so
+  older apps say "unsupported" instead of "damaged"; v4 files still open, without a sender.
+- `IdentityKey.sender(of:)` reads the sealed sender; the apps read it before decrypting (the
+  original may be removed) but show it only once the file or message has opened. A test forges
+  a file that names someone else as sender: the claim reads, the file does not open.
+- App: a shared `MessageSender` and `SenderLabel` ("From Sara" in green; "From an unknown
+  sender" plus the fingerprint in orange) on Mac and iPhone file rows and text results.
+- Review / bug found: the Mac main window used Contacts through the environment but only the
+  Settings scene was given it — the "Encrypt for" picker would have crashed at runtime. The
+  window and the text sheet now get it explicitly. CI compiles views but does not render them;
+  noted for the manual Mac check.

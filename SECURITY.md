@@ -14,11 +14,12 @@ attachment. This page states plainly what it protects, what it cannot, and why.
 | The password | Never stored, unless you turn on Keychain storage; only a PBKDF2-SHA256 key is derived from it |
 | Brute force | PBKDF2 with 600 000 / 1.5 M / 4 M iterations (Standard / High / Maximum) and a random 16-byte salt per file |
 | Encrypt for a person | X25519: a new one-off key per file is combined with the contact's public key, and HKDF-SHA256 with the file's salt makes the AES-256 key. Only the matching private key (My Key, in the Keychain) opens it; no password is involved. Compare the fingerprint when adding a contact |
+| Who sent it | Since format v5 the sender's own key is part of the agreement too (as in HPKE Auth mode), so a file that opens shows "From <contact>" truthfully; a key not in Contacts shows as an unknown sender with its fingerprint. The sender's key is sealed in the header, so only the recipient sees it. The proof convinces only the recipient: they could have made the file themselves, so it cannot be shown to others as evidence |
 | Keyfile (optional) | A second secret: the PBKDF2 key is combined with the keyfile's SHA-256 via HKDF, so a guessed password alone opens nothing. Lose the keyfile and the file is lost too — keep a backup. Adding or removing it re-encrypts the file with a fresh salt, so the old copy's key is useless for the new one |
 
 ## What is visible without the password
 
-- That a file is a ProEncrypter file (the `PXENC` header), its format version and security level, whether it needs a keyfile (not which one), and for files sent to a person, the one-off public key (not who it is for).
+- That a file is a ProEncrypter file (the `PXENC` header), its format version and security level, whether it needs a keyfile (not which one), and for files sent to a person, the one-off public key (not who it is for or who sent it).
 - **Its approximate size.** The encrypted file is the original plus a few dozen bytes per MiB.
   With *Hide exact file sizes* on, content is padded with encrypted zeros to a Padmé size step
   (at least 1 KB, at most 12% extra), so only a coarse size range is visible; the exact size

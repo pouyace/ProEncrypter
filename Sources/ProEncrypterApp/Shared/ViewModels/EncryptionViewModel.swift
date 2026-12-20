@@ -22,6 +22,8 @@ final class EncryptionViewModel: ObservableObject {
     @Published var keyfileError: String?
     /// "Encrypt for": a person to seal new files for instead of the password; `nil` uses the password.
     @Published var recipient: Contact?
+    /// Names a sender's key from Contacts; set by the app (`ContactsModel.name(of:)`).
+    var contactName: (PublicKeyCard) -> String? = { _ in nil }
     /// The outcome of the last successful "Verify Integrity", shown until dismissed.
     @Published var verification: VerificationReport?
 
@@ -492,8 +494,13 @@ final class EncryptionViewModel: ObservableObject {
                 updateStatus(of: item.id, to: .cancelled)
                 continue
             }
-            await run([item.id]) { [processor] progress in
+            // Read before decrypting (the original may be removed), shown only if it opens.
+            let sender = item.operation == .decrypt ? processor.sender(ofEncryptedFileAt: item.url) : nil
+            let outcome = await run([item.id]) { [processor] progress in
                 try await processor.process(item.url, operation: item.operation, settings: settings, progress: progress)
+            }
+            if outcome == .succeeded, let sender, let index = items.firstIndex(where: { $0.id == item.id }) {
+                items[index].sender = MessageSender(card: sender, contactName: contactName(sender))
             }
         }
 

@@ -67,6 +67,9 @@ struct FileRowView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                if let sender = item.sender {
+                    SenderLabel(sender: sender)
+                }
             }
             // One spoken summary instead of a trail of badges and icons.
             .accessibilityElement(children: .ignore)

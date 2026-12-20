@@ -6,6 +6,7 @@ struct ContentView: View {
     @ObservedObject var previewModel: PreviewModel
     @ObservedObject var changePasswordModel: ChangePasswordModel
     @ObservedObject var textModel: TextEncryptionModel
+    @EnvironmentObject private var contacts: ContactsModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -34,6 +35,7 @@ struct ContentView: View {
                     // Each sheet hangs off a different view so they never compete.
                     .sheet(isPresented: $textModel.isPresented, onDismiss: textModel.dismiss) {
                         TextEncryptionSheet(model: textModel)
+                            .environmentObject(contacts)
                     }
                 ActionBar(viewModel: viewModel)
             }

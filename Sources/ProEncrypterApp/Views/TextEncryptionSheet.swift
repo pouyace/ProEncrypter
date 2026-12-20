@@ -52,6 +52,9 @@ struct TextEncryptionSheet: View {
                     .font(.caption)
                     .foregroundStyle(.red)
             }
+            if let sender = model.sender {
+                SenderLabel(sender: sender)
+            }
             if let result = model.result {
                 resultView(result)
             }

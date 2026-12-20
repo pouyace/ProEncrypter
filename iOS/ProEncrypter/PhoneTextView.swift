@@ -74,6 +74,9 @@ struct PhoneTextView: View {
                 }
                 if let result = model.result {
                     Section("Result") {
+                        if let sender = model.sender {
+                            SenderLabel(sender: sender)
+                        }
                         Text(result)
                             .font(model.mode == .encrypt && model.style == .block ? .system(.footnote, design: .monospaced) : .body)
                             .textSelection(.enabled)

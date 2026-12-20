@@ -17,6 +17,10 @@ final class TextEncryptionModel: ObservableObject {
     /// Changing it invalidates an encrypted result, which was sealed for someone else.
     @Published var recipient: Contact? { didSet { if recipient != oldValue, mode == .encrypt { clearResult() } } }
     @Published private(set) var result: String?
+    /// Who sent the decrypted message, when it was sent to My Key.
+    @Published private(set) var sender: MessageSender?
+    /// Names a sender's key from Contacts; set by the app.
+    var contactName: (PublicKeyCard) -> String? = { _ in nil }
     @Published private(set) var errorMessage: String?
     @Published private(set) var isWorking = false
     /// Receives a block saved as a file (`saveBlockAsFile`), e.g. to add it to the queue.
@@ -99,6 +103,8 @@ final class TextEncryptionModel: ObservableObject {
                     result = try await sealer.encrypt(input, password: password, securityLevel: level, style: style, keyfile: keyfile, recipient: recipient)
                 case .decrypt:
                     result = try await sealer.decrypt(input, password: password, keyfile: keyfile)
+                    // Only now, after it opened, is the sender proven.
+                    sender = sealer.sender(of: input).map { MessageSender(card: $0, contactName: contactName($0)) }
                 }
             } catch {
                 errorMessage = error.localizedDescription
@@ -136,6 +142,7 @@ final class TextEncryptionModel: ObservableObject {
 
     private func clearResult() {
         result = nil
+        sender = nil
         errorMessage = nil
     }
 }

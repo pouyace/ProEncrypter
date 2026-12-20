@@ -46,6 +46,14 @@ public struct TextEncryptor: Sendable {
         return (try? EncryptedFileHeader(parsing: container))?.isForRecipient == true
     }
 
+    /// Who sent a block encrypted for `identity`; see `IdentityKey.sender(of:)` — trust it only
+    /// once the block has decrypted.
+    public static func sender(of armoredText: String, for identity: IdentityKey) -> PublicKeyCard? {
+        guard let container = BlockStyle.container(in: armoredText),
+              let header = try? EncryptedFileHeader(parsing: container) else { return nil }
+        return identity.sender(of: header)
+    }
+
     /// Decrypts the block in `armoredText`, in any style. Text around a `block`-style block is
     /// ignored; a disguised block must be pasted on its own.
     public func decrypt(_ armoredText: String, password: String) throws -> String {

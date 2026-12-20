@@ -33,11 +33,16 @@ final class TextEncryptionModelTests: XCTestCase {
         XCTAssertTrue(TextEncryptor.isForRecipient(block))
 
         model.recipient = nil
+        model.contactName = { [identity] in $0 == identity.publicCard ? "Me" : nil }
         model.input = block
         XCTAssertEqual(model.mode, .decrypt)
         XCTAssertFalse(model.needsPassword, "a block sent to My Key opens without a password")
+        XCTAssertNil(model.sender)
         await model.run()?.value
         XCTAssertEqual(model.result, "lunch at one?")
+        XCTAssertEqual(model.sender, MessageSender(card: identity.publicCard, contactName: "Me"))
+        model.input = "something else"
+        XCTAssertNil(model.sender, "editing clears it with the result")
     }
 
     func testABlockForSomeoneElseSaysSo() async throws {

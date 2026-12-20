@@ -63,6 +63,34 @@ final class EncryptionViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.canStart)
     }
 
+    func testAFileSentToMyKeyNamesItsSenderOnceItOpens() async {
+        let sara = IdentityKey.generate().publicCard
+        let stranger = IdentityKey.generate().publicCard
+        let other = URL(fileURLWithPath: "/tmp/other.pxenc")
+        processor = FakeFileProcessor(encryptedFiles: [locked, other])
+        processor.senders = [locked: sara, other: stranger]
+        viewModel = EncryptionViewModel(processor: processor, preferencesModel: preferences, notifier: notifier)
+        viewModel.contactName = { $0 == sara ? "Sara" : nil }
+        viewModel.add([locked, other])
+        XCTAssertNil(viewModel.items[0].sender, "not before it has opened")
+
+        viewModel.password = "x"
+        await viewModel.start()?.value
+
+        XCTAssertEqual(viewModel.items[0].sender, MessageSender(card: sara, contactName: "Sara"))
+        XCTAssertEqual(viewModel.items[1].sender?.isKnown, false)
+        XCTAssertEqual(viewModel.items[1].sender?.fingerprint, stranger.fingerprint)
+    }
+
+    func testAFileThatFailsToOpenShowsNoSender() async {
+        processor.senders = [locked: IdentityKey.generate().publicCard]
+        processor.failingFiles = [locked]
+        viewModel.add([locked])
+        viewModel.password = "x"
+        await viewModel.start()?.value
+        XCTAssertNil(viewModel.items[0].sender)
+    }
+
     func testGeneratedPasswordFillsBothFields() {
         let generated = viewModel.generatePassword()
         XCTAssertEqual(viewModel.password, generated)
@@ -324,6 +352,9 @@ final class FakeFileProcessor: FileProcessing, @unchecked Sendable {
     var securityLevels: [URL: SecurityLevel] = [:]
 
     var keyfileFiles: Set<URL> = []
+
+    var senders: [URL: PublicKeyCard] = [:]
+    func sender(ofEncryptedFileAt url: URL) -> PublicKeyCard? { senders[url] }
 
     func inspect(_ url: URL) -> FileInspection {
         FileInspection(

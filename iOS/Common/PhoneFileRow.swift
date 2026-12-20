@@ -41,6 +41,9 @@ struct PhoneFileRow: View {
             Label(output.lastPathComponent, systemImage: "checkmark.circle.fill")
                 .font(.caption)
                 .foregroundStyle(.green)
+            if let sender = item.sender {
+                SenderLabel(sender: sender)
+            }
         case .failed(let message):
             Label(message, systemImage: "exclamationmark.triangle.fill")
                 .font(.caption)

@@ -51,7 +51,11 @@ struct ProEncrypterApp: App {
         _textModel = StateObject(wrappedValue: textModel)
         let identity = IdentityModel()
         _identity = StateObject(wrappedValue: identity)
-        _contacts = StateObject(wrappedValue: ContactsModel { [weak identity] in identity?.card })
+        let contacts = ContactsModel { [weak identity] in identity?.card }
+        _contacts = StateObject(wrappedValue: contacts)
+        // Senders of files and messages sent to My Key are named from Contacts.
+        viewModel.contactName = { [weak contacts] in contacts?.name(of: $0) }
+        textModel.contactName = { [weak contacts] in contacts?.name(of: $0) }
     }
 
     var body: some Scene {
@@ -63,6 +67,9 @@ struct ProEncrypterApp: App {
                 textModel: textModel
             )
                 .environmentObject(preferences)
+                // The "Encrypt for" pickers in the main window and the text sheet read Contacts.
+                .environmentObject(identity)
+                .environmentObject(contacts)
                 .frame(minWidth: 580, minHeight: 680)
                 .onAppear {
                     // Files opened from Finder / the Dock join the queue, even those that

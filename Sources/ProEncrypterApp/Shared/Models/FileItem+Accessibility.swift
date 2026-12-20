@@ -12,6 +12,9 @@ extension FileItem {
         if let securityLevel {
             parts.append(String(localized: "\(securityLevel.title) security"))
         }
+        if let sender {
+            parts.append(sender.title)
+        }
         if hasRememberedPassword {
             parts.append(String(localized: "password saved in Keychain"))
         }

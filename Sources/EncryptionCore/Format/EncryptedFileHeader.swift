@@ -11,7 +11,8 @@ import Foundation
 /// 11     16    KDF salt
 /// 27      4    nonce prefix
 /// 31      4    plaintext chunk size (UInt32, big-endian)
-/// 35     32    v4 only: the sender's one-off X25519 public key
+/// 35     32    v4, v5: a one-off X25519 public key
+/// 67     60    v5 only: the sender's My Key, sealed (AES-GCM) for the recipient
 /// ```
 public struct EncryptedFileHeader: Equatable, Sendable {
     public static let magic = Data("PXENC".utf8)
@@ -25,8 +26,11 @@ public struct EncryptedFileHeader: Equatable, Sendable {
     /// Encrypted for a person: no password, the key comes from X25519 (see `RecipientKeyDeriver`).
     /// The header grows by the sender's public key; padding is optional, as in v3.
     public static let recipientVersion: UInt8 = 4
-    public static let supportedVersions: ClosedRange<UInt8> = 1...4
+    /// As v4, plus the sealed sender key: the file proves who sent it (`IdentityKey.sender(of:)`).
+    public static let signedRecipientVersion: UInt8 = 5
+    public static let supportedVersions: ClosedRange<UInt8> = 1...5
     public static let ephemeralKeyLength = 32
+    public static let sealedSenderLength = RecipientKeyAgreement.sealedSenderLength
     public static let noncePrefixLength = 4
     public static let maximumChunkSize: UInt32 = 64 << 20
     public static let serializedLength =
@@ -65,6 +69,7 @@ public struct EncryptedFileHeader: Equatable, Sendable {
         switch parameters.algorithm {
         case .pbkdf2SHA256Keyfile: version = keyfileVersion
         case .x25519Recipient: version = recipientVersion
+        case .x25519SignedRecipient: version = signedRecipientVersion
         case .pbkdf2SHA256: version = padded ? paddedVersion : currentVersion
         }
         return EncryptedFileHeader(
@@ -79,16 +84,26 @@ public struct EncryptedFileHeader: Equatable, Sendable {
     public var requiresKeyfile: Bool { keyDerivation.algorithm == .pbkdf2SHA256Keyfile }
 
     /// Encrypted for a person: opens with their private key, not with a password.
-    public var isForRecipient: Bool { keyDerivation.algorithm == .x25519Recipient }
+    public var isForRecipient: Bool { keyDerivation.algorithm.isRecipient }
 
-    /// Bytes in the serialized header (v4 adds the sender key).
-    public var length: Int { Self.serializedLength + (isForRecipient ? Self.ephemeralKeyLength : 0) }
+    /// Bytes in the serialized header (v4 adds the one-off key, v5 the sealed sender too).
+    public var length: Int { Self.serializedLength + Self.extraLength(forVersion: version) }
+
+    /// Bytes after the fixed part, by version.
+    static func extraLength(forVersion version: UInt8) -> Int {
+        switch version {
+        case recipientVersion: return ephemeralKeyLength
+        case signedRecipientVersion: return ephemeralKeyLength + sealedSenderLength
+        default: return 0
+        }
+    }
 
     /// Reads a whole header from `handle`, front to back (so pipes work).
     static func read(from handle: FileHandle) throws -> EncryptedFileHeader {
         var bytes = try handle.readExactly(serializedLength)
-        if bytes.count == serializedLength, bytes[bytes.startIndex + magic.count] == recipientVersion {
-            bytes += try handle.readExactly(ephemeralKeyLength)
+        if bytes.count == serializedLength {
+            let extra = extraLength(forVersion: bytes[bytes.startIndex + magic.count])
+            if extra > 0 { bytes += try handle.readExactly(extra) }
         }
         return try EncryptedFileHeader(parsing: bytes)
     }
@@ -123,6 +138,7 @@ public struct EncryptedFileHeader: Equatable, Sendable {
         writer.write(noncePrefix)
         writer.write(chunkSize)
         if let ephemeral = keyDerivation.ephemeralPublicKey { writer.write(ephemeral) }
+        if let sealedSender = keyDerivation.sealedSender { writer.write(sealedSender) }
         return writer.data
     }
 
@@ -146,14 +162,19 @@ public struct EncryptedFileHeader: Equatable, Sendable {
         guard (1...KeyDerivationParameters.maximumIterations).contains(iterations),
               (1...Self.maximumChunkSize).contains(chunkSize),
               (version == Self.keyfileVersion) == (algorithm == .pbkdf2SHA256Keyfile),
-              (version == Self.recipientVersion) == (algorithm == .x25519Recipient) else {
+              (version == Self.recipientVersion) == (algorithm == .x25519Recipient),
+              (version == Self.signedRecipientVersion) == (algorithm == .x25519SignedRecipient) else {
             throw EncryptionError.corruptedFile
         }
-        let ephemeral = version == Self.recipientVersion ? try reader.readBytes(Self.ephemeralKeyLength) : nil
+        let ephemeral = algorithm.isRecipient ? try reader.readBytes(Self.ephemeralKeyLength) : nil
+        let sealedSender = version == Self.signedRecipientVersion ? try reader.readBytes(Self.sealedSenderLength) : nil
 
         self.init(
             version: version,
-            keyDerivation: KeyDerivationParameters(algorithm: algorithm, iterations: iterations, salt: salt, ephemeralPublicKey: ephemeral),
+            keyDerivation: KeyDerivationParameters(
+                algorithm: algorithm, iterations: iterations, salt: salt,
+                ephemeralPublicKey: ephemeral, sealedSender: sealedSender
+            ),
             noncePrefix: noncePrefix,
             chunkSize: chunkSize
         )

@@ -332,3 +332,7 @@
 "QR Code from Photo" = "کد QR از عکس";
 "Give this key to people so they can encrypt files for you without a password: copy it, or let them scan the code. It is public; the private half never leaves this Mac." = "این کلید را به دیگران بدهید تا بدون رمز عبور برایتان فایل رمزگذاری کنند: آن را کپی کنید یا بگذارید کد را اسکن کنند. این کلید عمومی است؛ نیمهٔ خصوصی هرگز از این مک خارج نمی‌شود.";
 "Give this key to people so they can encrypt files for you without a password: share it, or let them scan the code. It is public; the private half never leaves this iPhone." = "این کلید را به دیگران بدهید تا بدون رمز عبور برایتان فایل رمزگذاری کنند: آن را بفرستید یا بگذارید کد را اسکن کنند. این کلید عمومی است؛ نیمهٔ خصوصی هرگز از این آیفون خارج نمی‌شود.";
+
+/* Sender check */
+"From" = "از طرف";
+"From an unknown sender" = "از فرستندهٔ ناشناس";

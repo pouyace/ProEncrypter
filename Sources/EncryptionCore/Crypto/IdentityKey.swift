@@ -46,7 +46,7 @@ public struct PublicKeyCard: Equatable, Hashable, Sendable {
     /// The raw X25519 public key.
     public let rawKey: Data
 
-    fileprivate init(validatedKey: Data) {
+    init(validatedKey: Data) {
         rawKey = validatedKey
     }
 

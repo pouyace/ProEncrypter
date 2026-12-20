@@ -10,6 +10,12 @@ protocol TextSealing: Sendable {
     ) async throws -> String
     /// A block sent to "My Key" opens with it; `password` is then ignored.
     func decrypt(_ armoredText: String, password: String, keyfile: Keyfile?) async throws -> String
+    /// Who sent a block encrypted for My Key; trust it only once the block has decrypted.
+    func sender(of armoredText: String) -> PublicKeyCard?
+}
+
+extension TextSealing {
+    func sender(of armoredText: String) -> PublicKeyCard? { nil }
 }
 
 struct TextEncryptionService: TextSealing {
@@ -39,7 +45,7 @@ struct TextEncryptionService: TextSealing {
         let encryptor: TextEncryptor
         let key: String
         if let recipient {
-            encryptor = makeEncryptor(securityLevel, try RecipientKeyDeriver(recipient: recipient))
+            encryptor = makeEncryptor(securityLevel, try RecipientKeyDeriver(recipient: recipient, sender: identity()))
             key = RecipientKeyDeriver.placeholderPassword
         } else {
             encryptor = makeEncryptor(securityLevel, keyDeriver(keyfile: keyfile))
@@ -48,6 +54,11 @@ struct TextEncryptionService: TextSealing {
         return try await Task.detached(priority: .userInitiated) {
             try encryptor.encrypt(text, password: key, style: style)
         }.value
+    }
+
+    func sender(of armoredText: String) -> PublicKeyCard? {
+        guard TextEncryptor.isForRecipient(armoredText), let identity = try? identity() else { return nil }
+        return TextEncryptor.sender(of: armoredText, for: identity)
     }
 
     func decrypt(_ armoredText: String, password: String, keyfile: Keyfile?) async throws -> String {
