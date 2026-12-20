@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Three tabs: the file queue, text blocks, and settings.
 struct PhoneRootView: View {
-    private enum Tab {
+    /// Raw values are stored, so renaming a case would forget the saved tab once.
+    private enum Tab: String {
         case files, text, settings
     }
 
@@ -14,7 +15,8 @@ struct PhoneRootView: View {
     /// Home Screen quick actions, delivered by the scene delegate.
     @ObservedObject var quickActions: QuickActionInbox
 
-    @State private var tab = Tab.files
+    /// Reopens where the user left off; a quick action or an opened file still picks its own tab.
+    @AppStorage("selectedTab") private var tab = Tab.files
     @State private var isPhotoPickerPresented = false
     @State private var openProblem: String?
 

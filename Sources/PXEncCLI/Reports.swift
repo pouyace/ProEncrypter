@@ -66,6 +66,14 @@ struct ListReport: Equatable, Encodable {
     }
 }
 
+/// What `pxenc verify --json` reports for each file that opened and proved intact.
+struct VerifyReport: Equatable, Encodable {
+    let file: String
+    /// The name restored on decryption, from the authenticated metadata.
+    let originalName: String
+    let byteCount: UInt64
+}
+
 /// What `pxenc encrypt --json` and `decrypt --json` report for each result written.
 struct OutputReport: Equatable, Encodable {
     /// Absolute paths of what went in: one file, every root of an archive, or "-" for piped data.

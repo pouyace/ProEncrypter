@@ -45,7 +45,6 @@ final class ArgumentParserTests: XCTestCase {
             (["encrypt", "a", "--colour"], "Unknown option '--colour'."),
             (["decrypt", "a.pxenc", "--level", "high"], "--level cannot be used with decrypt."),
             (["info", "a.pxenc", "-k", "x"], "-k cannot be used with info."),
-            (["verify", "a.pxenc", "--json"], "--json cannot be used with verify."),
             (["decrypt", "a.pxenc", "--stdout", "--json"], "--stdout and --json cannot be used together."),
             (["info", "a.pxenc", "--json=yes"], "--json does not take a value."),
             (["encrypt", "a", "--output"], "--output needs a value."),
@@ -177,6 +176,22 @@ final class CommandRunnerTests: XCTestCase {
         XCTAssertEqual(parsed[1]["securityLevel"] as? String, "standard")
         XCTAssertEqual(parsed[1]["requiresKeyfile"] as? Bool, false)
         XCTAssertEqual(parsed[1]["padded"] as? Bool, true)
+        XCTAssertEqual(errors.count, 1)
+    }
+
+    func testVerifyAsJSONForScripts() throws {
+        try Data("meet at nine".utf8).write(to: workspace.appendingPathComponent("note.txt"))
+        XCTAssertEqual(try run(["encrypt", "note.txt", "--password-stdin"], standardInput: ["pw"]), 0)
+        out = []
+
+        XCTAssertEqual(try run(["verify", "--json", "note.txt.pxenc", "missing.pxenc", "--password-stdin"], standardInput: ["pw"]), 1)
+
+        XCTAssertEqual(out.count, 1, "One array for the whole run")
+        let parsed = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(out[0].utf8)) as? [[String: Any]])
+        XCTAssertEqual(parsed.count, 1, "The missing file is reported on standard error only")
+        XCTAssertEqual(parsed[0]["file"] as? String, "note.txt.pxenc")
+        XCTAssertEqual(parsed[0]["originalName"] as? String, "note.txt")
+        XCTAssertEqual(parsed[0]["byteCount"] as? Int, 12)
         XCTAssertEqual(errors.count, 1)
     }
 

@@ -28,7 +28,7 @@ public enum Invocation: Equatable {
         public var writesToStandardOutput = false
         /// The name stored for data read from standard input (`encrypt - --name x`).
         public var inputName: String?
-        /// Print JSON for scripts (`--json` on info, list, encrypt and decrypt).
+        /// Print JSON for scripts (`--json` on every command).
         public var writesJSON = false
         public var options = EncryptionOptions()
 
@@ -185,8 +185,7 @@ public enum ArgumentParser {
           --hide-name         Give the encrypted file a random name (encrypt)
           --hide-size         Pad so the exact size is hidden (encrypt)
           --remove-original   Move originals to the Trash once the result verifies (encrypt)
-          --json              Print a JSON array, one object per file, for scripts (info, list,
-                              encrypt, decrypt)
+          --json              Print a JSON array, one object per file, for scripts
       -h, --help              Show this help
       -V, --version           Show the version
 
@@ -281,7 +280,7 @@ public enum ArgumentParser {
             case .keyfile, .passwordStdin: return command != .info
             case .level, .archive, .name, .hideName, .hideSize, .removeOriginal: return command == .encrypt
             case .only, .stdout: return command == .decrypt
-            case .json: return command != .verify
+            case .json: return true
             }
         }
     }

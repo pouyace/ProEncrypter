@@ -137,12 +137,19 @@ public struct CommandRunner {
         case .verify(let files, let settings):
             return withSecrets(settings, confirming: false) { password, deriver in
                 let decryptor = FileDecryptor(keyDeriver: deriver)
-                return forEachSource(files) { source, _, name in
+                var reports: [VerifyReport] = []
+                let status = forEachSource(files) { source, _, name in
                     let info = try decryptor.verify(source, password: password, progress: progressHandler(label: name))
                     finishProgress()
-                    print(name + ": OK (" + info.originalFileName + ", "
-                        + ByteCountFormatter.string(fromByteCount: Int64(info.originalByteCount), countStyle: .file) + ")")
+                    if settings.writesJSON {
+                        reports.append(VerifyReport(file: name, originalName: info.originalFileName, byteCount: info.originalByteCount))
+                    } else {
+                        print(name + ": OK (" + info.originalFileName + ", "
+                            + ByteCountFormatter.string(fromByteCount: Int64(info.originalByteCount), countStyle: .file) + ")")
+                    }
                 }
+                if settings.writesJSON { print(JSONOutput.string(reports)) }
+                return status
             }
         }
     }

@@ -8,12 +8,14 @@ architecture review in the log at the bottom.
 
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
-- [ ] iPhone: remember the last tab between launches (a quick action still picks its own)
-- [ ] CLI: `pxenc verify --json` (file, original name and size, or the error), for scripts
+- [ ] iPhone: a Home Screen widget showing how many encrypted files are in Documents
+- [ ] App: choose the disguise style per message from a context menu on the result (copy in another style)
 - [ ] CLI: `pxenc armor` / `pxenc unarmor` to turn a small `.pxenc` into a text block and back
 
 ## Done
 
+- [x] iPhone: reopen on the last used tab
+- [x] CLI: `pxenc verify --json`; `--json` now works with every command
 - [x] Text block styles: disguise encrypted text as words, emoji or Persian letters
 - [x] App: "Copy as Text Block" for small encrypted files, and "Save as File" to turn a block back into one
 - [x] New app icon (file turning into cipher, locked), for the Mac and the iPhone
@@ -911,3 +913,14 @@ architecture review in the log at the bottom.
   length followed the number of digits in the original and padding sizes, and the length of the
   original name — even with "Hide file names" on. Padded files now round the metadata up to 128
   bytes with trailing spaces (valid JSON, so every earlier version still reads it).
+
+### Iteration 58 — last tab, `verify --json`
+- The iPhone tab is `@AppStorage` instead of `@State` (a `String` raw value, so it survives the
+  app being closed from the switcher, unlike `@SceneStorage`). Quick actions and opened files
+  still set the tab after launch, so they win over the remembered one.
+- `pxenc verify --json`: `VerifyReport` (`file`, `originalName`, `byteCount`) joins the other
+  reports and the shared `JSONOutput`; with it every command accepts `--json`, so the option's
+  allow-list collapsed to `true` and the usage text lost its command list.
+- Review: `list`, `info` and `verify` each collect reports and print one array, while
+  `encrypt`/`decrypt` use `OutputLog`. The three are small and differ in their text form, so
+  they stay separate for now; if a fourth appears, generalise `OutputLog` over the report type.
