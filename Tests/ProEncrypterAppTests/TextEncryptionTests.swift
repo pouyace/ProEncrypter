@@ -10,17 +10,49 @@ final class TextEncryptionModelTests: XCTestCase {
 
     override func setUp() async throws {
         preferences = PreferencesModel(store: PreferencesStore(defaults: .ephemeral()))
-        let service = TextEncryptionService { _, keyfile in
-            let deriver = keyDeriver(keyfile: keyfile)
-            return TextEncryptor(
+        let service = TextEncryptionService(makeEncryptor: { _, deriver in
+            TextEncryptor(
                 encryptor: FileEncryptor(configuration: CryptoConfiguration(chunkSize: 4096, iterations: 1_000), keyDeriver: deriver),
                 decryptor: FileDecryptor(keyDeriver: deriver)
             )
-        }
+        }, identity: { [identity] in identity })
         model = TextEncryptionModel(sealer: service, preferencesModel: preferences) { [unowned self] in self.keyfile }
     }
 
     private var keyfile: SelectedKeyfile?
+    private let identity = IdentityKey.generate()
+
+    func testAMessageForAPersonNeedsNoPasswordAndOpensWithTheirKey() async throws {
+        model.input = "lunch at one?"
+        XCTAssertFalse(model.canRun)
+        model.recipient = Contact(id: UUID(), name: "Me", keyText: identity.publicCard.text)
+        XCTAssertFalse(model.needsPassword)
+        XCTAssertTrue(model.canRun)
+        await model.run()?.value
+        let block = try XCTUnwrap(model.result)
+        XCTAssertTrue(TextEncryptor.isForRecipient(block))
+
+        model.recipient = nil
+        model.input = block
+        XCTAssertEqual(model.mode, .decrypt)
+        XCTAssertFalse(model.needsPassword, "a block sent to My Key opens without a password")
+        await model.run()?.value
+        XCTAssertEqual(model.result, "lunch at one?")
+    }
+
+    func testABlockForSomeoneElseSaysSo() async throws {
+        let stranger = TextEncryptionService(identity: { IdentityKey.generate() })
+        let block = try await stranger.encrypt(
+            "not yours", password: "", securityLevel: .standard, style: .words,
+            keyfile: nil, recipient: IdentityKey.generate().publicCard
+        )
+        do {
+            _ = try await stranger.decrypt(block, password: "", keyfile: nil)
+            XCTFail("another key must not open it")
+        } catch {
+            XCTAssertEqual(error as? EncryptionError, .notEncryptedForYou)
+        }
+    }
 
     func testModeFollowsTheInput() {
         model.input = "see you at nine"

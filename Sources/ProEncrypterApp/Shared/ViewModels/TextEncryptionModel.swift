@@ -13,6 +13,9 @@ final class TextEncryptionModel: ObservableObject {
     /// Editing the input invalidates the previous result.
     @Published var input = "" { didSet { if input != oldValue { clearResult() } } }
     @Published var password = ""
+    /// "Encrypt for": seal new messages for this person instead of the password.
+    /// Changing it invalidates an encrypted result, which was sealed for someone else.
+    @Published var recipient: Contact? { didSet { if recipient != oldValue, mode == .encrypt { clearResult() } } }
     @Published private(set) var result: String?
     @Published private(set) var errorMessage: String?
     @Published private(set) var isWorking = false
@@ -53,7 +56,15 @@ final class TextEncryptionModel: ObservableObject {
             }
         }
     }
-    var canRun: Bool { !isWorking && !input.isEmpty && !password.isEmpty }
+    /// A password is needed unless the message is for a person, or the block was sent to My Key.
+    var needsPassword: Bool {
+        switch mode {
+        case .encrypt: return recipient == nil
+        case .decrypt: return !TextEncryptor.isForRecipient(input)
+        }
+    }
+
+    var canRun: Bool { !isWorking && !input.isEmpty && (!password.isEmpty || !needsPassword) }
 
     func present() {
         isPresented = true
@@ -76,6 +87,7 @@ final class TextEncryptionModel: ObservableObject {
         let level = preferencesModel.preferences.securityLevel
         let style = style
         let keyfile = keyfile?.keyfile
+        let recipient = recipient?.card
         isWorking = true
         clearResult()
 
@@ -84,7 +96,7 @@ final class TextEncryptionModel: ObservableObject {
             do {
                 switch mode {
                 case .encrypt:
-                    result = try await sealer.encrypt(input, password: password, securityLevel: level, style: style, keyfile: keyfile)
+                    result = try await sealer.encrypt(input, password: password, securityLevel: level, style: style, keyfile: keyfile, recipient: recipient)
                 case .decrypt:
                     result = try await sealer.decrypt(input, password: password, keyfile: keyfile)
                 }

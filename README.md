@@ -39,7 +39,7 @@ password to get the original back.
   the message not *look* encrypted — and any of them is recognised when pasted on its own
 - My Key and Contacts (Settings): your own public key to give to people, and the keys people give
   you, each with a fingerprint to compare so a swapped key is noticed. Choose a contact under
-  *Encrypt for* to seal files only they can open, with no password; files sent to you open
+  *Encrypt for* to seal files or text messages only they can open, with no password; files sent to you open
   with your key
 - Copy as Text Block: an encrypted file up to 1 MB (right-click it) becomes a pasteable block; the
   recipient pastes it into the text window and chooses Save as File to get the same `.pxenc` back

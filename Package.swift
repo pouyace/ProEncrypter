@@ -17,7 +17,7 @@ let coreTargets: [Target] = [
     )
 ]
 
-/// `Sources/ProEncrypterApp/Shared` (view models, models, services) is compiled into the Mac
+/// `Sources/ProEncrypterApp/Shared` (view models, models, services, a few small views) is compiled into the Mac
 /// app as part of its target and into the iPhone app by its Xcode project. Only in core-only
 /// mode, where the Mac target does not exist, is it a target of its own, so CI proves it builds
 /// for iOS without making every type `public`.

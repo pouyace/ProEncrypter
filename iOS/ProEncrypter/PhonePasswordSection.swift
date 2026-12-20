@@ -9,12 +9,7 @@ struct PhonePasswordSection: View {
     var body: some View {
         Section {
             if !contacts.contacts.isEmpty {
-                Picker("Encrypt for", selection: $viewModel.recipient) {
-                    Text("Password").tag(Contact?.none)
-                    ForEach(contacts.contacts) { contact in
-                        Text(contact.name).tag(Contact?.some(contact))
-                    }
-                }
+                RecipientPicker(selection: $viewModel.recipient, contacts: contacts.contacts)
             }
             PhonePasswordFields(viewModel: viewModel)
             PhoneKeyfileRow(viewModel: viewModel, chooseKeyfile: chooseKeyfile)

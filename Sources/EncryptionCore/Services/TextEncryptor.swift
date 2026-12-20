@@ -39,6 +39,13 @@ public struct TextEncryptor: Sendable {
         }
     }
 
+    /// The pasted block was encrypted for a person's key (opened with My Key, not a password).
+    /// Read from the clear header only; `false` for anything that is not a block.
+    public static func isForRecipient(_ armoredText: String) -> Bool {
+        guard let container = BlockStyle.container(in: armoredText) else { return false }
+        return (try? EncryptedFileHeader(parsing: container))?.isForRecipient == true
+    }
+
     /// Decrypts the block in `armoredText`, in any style. Text around a `block`-style block is
     /// ignored; a disguised block must be pasted on its own.
     public func decrypt(_ armoredText: String, password: String) throws -> String {

@@ -6,6 +6,7 @@ import SwiftUI
 /// a pasted block is decrypted back to the message.
 struct TextEncryptionSheet: View {
     @ObservedObject var model: TextEncryptionModel
+    @EnvironmentObject private var contacts: ContactsModel
     @State private var isRevealed = false
     @State private var didCopy = false
 
@@ -19,7 +20,17 @@ struct TextEncryptionSheet: View {
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
                 .accessibilityLabel("Message")
 
-            PasswordField(title: "Password", text: $model.password, isRevealed: $isRevealed)
+            if model.mode == .encrypt && !contacts.contacts.isEmpty {
+                RecipientPicker(selection: $model.recipient, contacts: contacts.contacts)
+            }
+
+            if model.needsPassword {
+                PasswordField(title: "Password", text: $model.password, isRevealed: $isRevealed)
+            } else if model.mode == .decrypt {
+                Label("Sent to your key — no password needed.", systemImage: "person.crop.circle.badge.checkmark")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
 
             if model.mode == .encrypt {
                 stylePicker

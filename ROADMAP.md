@@ -9,10 +9,10 @@ architecture review in the log at the bottom.
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 - [ ] Contacts: scan a key as a QR code (show My Key as a QR code too)
-- [ ] Share with a person (3b): encrypt text messages for a contact (text blocks in every style); open ones sent to me
 
 ## Done
 
+- [x] Share with a person (3b): encrypt text messages for a contact (any block style); blocks sent to me open without a password
 - [x] Share with a person (3a): encrypt files *for* a contact ("Encrypt for" picker, no password); files sent to me open with My Key
 - [x] Share with a person (2/3): contacts — paste someone's key, name it, check its fingerprint
 - [x] Share with a person (1/3): your own key pair, "My Key" in Settings (fingerprint, copy, share)
@@ -975,3 +975,15 @@ architecture review in the log at the bottom.
   else's key" instead of "wrong password".
 - Review: `IdentityModel.loadOrCreate` became `nonisolated` (it touches only the vault), so the
   background service can use it without hopping to the main actor.
+
+### Iteration 62 — sharing with a person, step 3b: messages for a contact
+- The text sheet (Mac) and Text tab (iPhone) get the same "Encrypt for" picker as files. A
+  message for a contact needs no password and can use any block style. A pasted block sent to
+  My Key hides the password field ("Sent to your key"); `TextEncryptor.isForRecipient` reads
+  only the block's clear header to decide.
+- `TextEncryptionService` now mirrors `FileProcessingService`: its factory takes the
+  `KeyDeriving` and the service picks recipient, identity, keyfile or password. Both share one
+  `keychainIdentity` provider instead of two copies of the Keychain lookup.
+- Review: the picker was written twice (files, Mac and iPhone); it is now one `RecipientPicker`
+  in `Shared/Views`, used in four places. Changing the recipient clears an encrypted result,
+  which was sealed for the previous choice.

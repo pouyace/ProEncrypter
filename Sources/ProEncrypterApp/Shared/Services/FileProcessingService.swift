@@ -64,6 +64,11 @@ struct FileProcessingService: FileProcessing {
     /// The user's own private key, read when a file sent to them is opened.
     typealias IdentityProvider = @Sendable () throws -> IdentityKey
 
+    /// My Key from the Keychain (made the first time it is needed).
+    static let keychainIdentity: IdentityProvider = {
+        try IdentityModel.loadOrCreate(in: KeychainPasswordVault(service: IdentityModel.defaultService))
+    }
+
     private let makeWorkflow: WorkflowFactory
     private let passwords: RememberedPasswords
     private let identity: IdentityProvider
@@ -76,9 +81,7 @@ struct FileProcessingService: FileProcessing {
             )
         },
         passwords: RememberedPasswords = RememberedPasswords(vault: KeychainPasswordVault()),
-        identity: @escaping IdentityProvider = {
-            try IdentityModel.loadOrCreate(in: KeychainPasswordVault(service: IdentityModel.defaultService))
-        }
+        identity: @escaping IdentityProvider = FileProcessingService.keychainIdentity
     ) {
         self.makeWorkflow = makeWorkflow
         self.passwords = passwords

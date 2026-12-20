@@ -35,13 +35,8 @@ struct PasswordPanel: View {
             }
 
             if !contacts.contacts.isEmpty {
-                Picker("Encrypt for", selection: $viewModel.recipient) {
-                    Text("Password").tag(Contact?.none)
-                    ForEach(contacts.contacts) { contact in
-                        Text(contact.name).tag(Contact?.some(contact))
-                    }
-                }
-                .help("Encrypt new files for a contact's key: only they can open them, no password needed")
+                RecipientPicker(selection: $viewModel.recipient, contacts: contacts.contacts)
+                    .help("Encrypt new files for a contact's key: only they can open them, no password needed")
                 if viewModel.recipient != nil {
                     Label("New files open only on this person's device, with their key.", systemImage: "person.crop.circle.badge.checkmark")
                         .font(.caption)

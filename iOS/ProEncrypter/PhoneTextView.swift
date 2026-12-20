@@ -5,6 +5,7 @@ import SwiftUI
 /// Encrypts a message into a text block to paste anywhere, or decrypts a pasted block.
 struct PhoneTextView: View {
     @ObservedObject var model: TextEncryptionModel
+    @EnvironmentObject private var contacts: ContactsModel
 
     var body: some View {
         NavigationStack {
@@ -26,6 +27,9 @@ struct PhoneTextView: View {
                 }
                 if model.mode == .encrypt {
                     Section {
+                        if !contacts.contacts.isEmpty {
+                            RecipientPicker(selection: $model.recipient, contacts: contacts.contacts)
+                        }
                         Picker("Style", selection: $model.style) {
                             ForEach(BlockStyle.allCases) { style in
                                 Text(style.title).tag(style)
@@ -37,8 +41,13 @@ struct PhoneTextView: View {
                     }
                 }
                 Section("Password") {
-                    SecureField("Password", text: $model.password)
-                        .textContentType(.password)
+                    if model.needsPassword {
+                        SecureField("Password", text: $model.password)
+                            .textContentType(.password)
+                    } else if model.mode == .decrypt {
+                        Label("Sent to your key — no password needed.", systemImage: "person.crop.circle.badge.checkmark")
+                            .foregroundStyle(.secondary)
+                    }
                     Button {
                         model.run()
                     } label: {

@@ -322,3 +322,4 @@
 "Encrypt new files for a contact's key: only they can open them, no password needed" = "فایل‌های جدید را برای کلید یک مخاطب رمزگذاری کنید: فقط او می‌تواند بازشان کند، بدون نیاز به رمز";
 "This file was encrypted for a person’s key, not with a password. It opens in ProEncrypter on their device." = "این فایل برای کلید یک شخص رمزگذاری شده است، نه با رمز. در ProEncrypter روی دستگاه او باز می‌شود.";
 "This file was encrypted for someone else’s key, so it cannot be opened here." = "این فایل برای کلید شخص دیگری رمزگذاری شده است و اینجا باز نمی‌شود.";
+"Sent to your key — no password needed." = "برای کلید شما فرستاده شده — رمز لازم نیست.";
