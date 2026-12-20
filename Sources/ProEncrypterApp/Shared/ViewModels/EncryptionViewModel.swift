@@ -20,6 +20,8 @@ final class EncryptionViewModel: ObservableObject {
     @Published private(set) var keyfile: SelectedKeyfile?
     /// Why the last keyfile could not be used (empty, unreadable, not written).
     @Published var keyfileError: String?
+    /// "Encrypt for": a person to seal new files for instead of the password; `nil` uses the password.
+    @Published var recipient: Contact?
     /// The outcome of the last successful "Verify Integrity", shown until dismissed.
     @Published var verification: VerificationReport?
 
@@ -61,7 +63,8 @@ final class EncryptionViewModel: ObservableObject {
     var passwordStrength: PasswordStrength { PasswordStrength.evaluate(password) }
 
     /// Confirmation is only required when something will be encrypted — a typo there would lock the file forever.
-    var requiresConfirmation: Bool { pendingItems.contains { $0.operation == .encrypt } }
+    /// Not when encrypting for a person: their key replaces the password.
+    var requiresConfirmation: Bool { recipient == nil && pendingItems.contains { $0.operation == .encrypt } }
     var passwordsMatch: Bool { password == confirmation }
     var showsMismatchWarning: Bool { requiresConfirmation && !confirmation.isEmpty && !passwordsMatch }
 
@@ -71,9 +74,15 @@ final class EncryptionViewModel: ObservableObject {
             && (password.isEmpty ? canRunWithRememberedPasswords : (!requiresConfirmation || passwordsMatch))
     }
 
-    /// Every pending file is an encrypted one whose password is saved, so none needs typing.
+    /// No pending file needs a typed password: saved passwords, files sent to "My Key", or new
+    /// files sealed for the chosen person.
     var canRunWithRememberedPasswords: Bool {
-        pendingItems.allSatisfy { $0.operation == .decrypt && $0.hasRememberedPassword }
+        pendingItems.allSatisfy { item in
+            switch item.operation {
+            case .encrypt: return recipient != nil
+            case .decrypt: return item.hasRememberedPassword || item.isForRecipient
+            }
+        }
     }
 
     var actionTitle: String {
@@ -557,7 +566,8 @@ final class EncryptionViewModel: ObservableObject {
             ),
             securityLevel: preferences.securityLevel,
             remembersPassword: preferences.remembersPasswords,
-            keyfile: keyfile?.keyfile
+            keyfile: keyfile?.keyfile,
+            recipient: recipient?.card
         )
     }
 

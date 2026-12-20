@@ -13,6 +13,8 @@ struct ProcessingSettings: Sendable {
     var remembersPassword = false
     /// A second secret next to the password; never saved anywhere.
     var keyfile: Keyfile?
+    /// Encrypt for this person's public key instead of the password.
+    var recipient: PublicKeyCard?
 }
 
 /// What can be learned about a file before processing it, without a password.
@@ -24,6 +26,8 @@ struct FileInspection: Equatable, Sendable {
     var hasRememberedPassword = false
     /// For encrypted files: whether it also needs a keyfile.
     var requiresKeyfile = false
+    /// For encrypted files: sealed for a person's key, so it opens with "My Key", not a password.
+    var isForRecipient = false
 }
 
 /// The boundary between UI and the encryption engine. Abstracted so the view model
@@ -56,23 +60,50 @@ protocol FileProcessing: Sendable {
 }
 
 struct FileProcessingService: FileProcessing {
-    typealias WorkflowFactory = @Sendable (SecurityLevel, Keyfile?) -> EncryptionWorkflow
+    typealias WorkflowFactory = @Sendable (SecurityLevel, KeyDeriving) -> EncryptionWorkflow
+    /// The user's own private key, read when a file sent to them is opened.
+    typealias IdentityProvider = @Sendable () throws -> IdentityKey
 
     private let makeWorkflow: WorkflowFactory
     private let passwords: RememberedPasswords
+    private let identity: IdentityProvider
 
     init(
-        makeWorkflow: @escaping WorkflowFactory = { level, keyfile in
-            let deriver = keyDeriver(keyfile: keyfile)
-            return EncryptionWorkflow(
+        makeWorkflow: @escaping WorkflowFactory = { level, deriver in
+            EncryptionWorkflow(
                 encryptor: FileEncryptor(configuration: level.configuration, keyDeriver: deriver),
                 decryptor: FileDecryptor(keyDeriver: deriver)
             )
         },
-        passwords: RememberedPasswords = RememberedPasswords(vault: KeychainPasswordVault())
+        passwords: RememberedPasswords = RememberedPasswords(vault: KeychainPasswordVault()),
+        identity: @escaping IdentityProvider = {
+            try IdentityModel.loadOrCreate(in: KeychainPasswordVault(service: IdentityModel.defaultService))
+        }
     ) {
         self.makeWorkflow = makeWorkflow
         self.passwords = passwords
+        self.identity = identity
+    }
+
+    /// Recipient files ignore the password: a fixed placeholder goes in, the key does the work.
+    private func encryptingWorkflow(_ settings: ProcessingSettings) throws -> (EncryptionWorkflow, password: String) {
+        if let recipient = settings.recipient {
+            // A new deriver per output: each file gets its own one-off sender key.
+            return (makeWorkflow(settings.securityLevel, try RecipientKeyDeriver(recipient: recipient)),
+                    RecipientKeyDeriver.placeholderPassword)
+        }
+        return (makeWorkflow(settings.securityLevel, keyDeriver(keyfile: settings.keyfile)), settings.password)
+    }
+
+    /// The workflow and the passwords to try for an encrypted file.
+    private func openingWorkflow(for url: URL, typed: String, keyfile: Keyfile?) throws -> (EncryptionWorkflow, [String]) {
+        let base = keyDeriver(keyfile: keyfile)
+        // The level only matters when encrypting; any one builds the right decryptor.
+        if EncryptedFileInspector.header(at: url)?.isForRecipient == true {
+            let deriver = IdentityKeyDeriver(identity: try identity(), base: base)
+            return (makeWorkflow(.standard, deriver), [RecipientKeyDeriver.placeholderPassword])
+        }
+        return (makeWorkflow(.standard, base), passwords.candidates(typed: typed, forEncryptedFileAt: url))
     }
 
     func expandSelection(_ urls: [URL]) -> [URL] {
@@ -87,7 +118,8 @@ struct FileProcessingService: FileProcessing {
             operation: .decrypt,
             securityLevel: EncryptedFileInspector.securityLevel(at: url),
             hasRememberedPassword: passwords.hasPassword(forEncryptedFileAt: url),
-            requiresKeyfile: EncryptedFileInspector.requiresKeyfile(at: url)
+            requiresKeyfile: EncryptedFileInspector.requiresKeyfile(at: url),
+            isForRecipient: EncryptedFileInspector.header(at: url)?.isForRecipient == true
         )
     }
 
@@ -102,8 +134,18 @@ struct FileProcessingService: FileProcessing {
         progress: @escaping ProgressHandler
     ) async throws -> URL {
         let directory = settings.outputDirectory ?? url.deletingLastPathComponent()
-        let workflow = makeWorkflow(settings.securityLevel, settings.keyfile)
         let passwords = passwords
+        let workflow: EncryptionWorkflow
+        let password: String
+        var candidates: [String] = []
+        switch operation {
+        case .encrypt:
+            (workflow, password) = try encryptingWorkflow(settings)
+        case .decrypt:
+            // A saved password is tried first; the typed one still works if it differs.
+            (workflow, candidates) = try openingWorkflow(for: url, typed: settings.password, keyfile: settings.keyfile)
+            password = settings.password
+        }
 
         return try await Self.runInBackground {
             switch operation {
@@ -111,15 +153,13 @@ struct FileProcessingService: FileProcessing {
                 let output = try workflow.encrypt(
                     fileAt: url,
                     into: directory,
-                    password: settings.password,
+                    password: password,
                     options: settings.encryptionOptions,
                     progress: progress
                 )
                 Self.rememberPassword(of: output, settings: settings, in: passwords)
                 return output
             case .decrypt:
-                // A saved password is tried first; the typed one still works if it differs.
-                let candidates = passwords.candidates(typed: settings.password, forEncryptedFileAt: url)
                 return try PasswordCandidates.attempt(candidates) { password in
                     try workflow.decrypt(fileAt: url, into: directory, password: password, progress: progress)
                 }
@@ -133,9 +173,7 @@ struct FileProcessingService: FileProcessing {
         keyfile: Keyfile?,
         progress: @escaping ProgressHandler
     ) async throws -> VerifiedFileInfo {
-        let candidates = passwords.candidates(typed: password, forEncryptedFileAt: url)
-        // The level only matters when encrypting; any one builds the right decryptor.
-        let workflow = makeWorkflow(.standard, keyfile)
+        let (workflow, candidates) = try openingWorkflow(for: url, typed: password, keyfile: keyfile)
         return try await Self.runInBackground {
             try PasswordCandidates.attempt(candidates) { password in
                 try workflow.verify(fileAt: url, password: password, progress: progress)
@@ -151,7 +189,7 @@ struct FileProcessingService: FileProcessing {
     ) async throws -> URL {
         guard let first = urls.first else { throw CocoaError(.fileNoSuchFile) }
         let directory = settings.outputDirectory ?? first.deletingLastPathComponent()
-        let workflow = makeWorkflow(settings.securityLevel, settings.keyfile)
+        let (workflow, password) = try encryptingWorkflow(settings)
         let passwords = passwords
 
         return try await Self.runInBackground {
@@ -159,7 +197,7 @@ struct FileProcessingService: FileProcessing {
                 files: urls,
                 named: name,
                 into: directory,
-                password: settings.password,
+                password: password,
                 options: settings.encryptionOptions,
                 progress: progress
             )
@@ -171,7 +209,8 @@ struct FileProcessingService: FileProcessing {
     /// Best effort: the file is already safely encrypted, so a Keychain failure must not undo
     /// that — the user still knows the password they typed.
     private static func rememberPassword(of output: URL, settings: ProcessingSettings, in passwords: RememberedPasswords) {
-        guard settings.remembersPassword else { return }
+        // Nothing to remember for a person's key: the placeholder is not a secret.
+        guard settings.remembersPassword, settings.recipient == nil else { return }
         try? passwords.remember(settings.password, forEncryptedFileAt: output)
     }
 

@@ -41,6 +41,8 @@ struct FileItem: Identifiable, Equatable {
     var securityLevel: SecurityLevel?
     /// Opening it needs a keyfile besides the password.
     var requiresKeyfile = false
+    /// Sealed for a person's key: opens with "My Key", no password.
+    var isForRecipient = false
     /// The keyfile that opened it in this session (verify, preview, password change).
     /// Only the name, only in memory, and forgotten by the password auto-clear.
     var openingKeyfileName: String?
@@ -66,6 +68,7 @@ struct FileItem: Identifiable, Equatable {
         hasRememberedPassword = isEncrypted && inspection.hasRememberedPassword
         securityLevel = isEncrypted ? inspection.securityLevel : nil
         requiresKeyfile = isEncrypted && inspection.requiresKeyfile
+        isForRecipient = isEncrypted && inspection.isForRecipient
         if !requiresKeyfile { openingKeyfileName = nil }
     }
 }

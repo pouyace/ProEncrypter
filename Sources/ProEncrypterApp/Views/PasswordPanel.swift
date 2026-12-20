@@ -5,6 +5,7 @@ import SwiftUI
 /// Password entry with reveal toggle, strength meter and confirmation.
 struct PasswordPanel: View {
     @ObservedObject var viewModel: EncryptionViewModel
+    @EnvironmentObject private var contacts: ContactsModel
     @State private var isRevealed = false
     @State private var showsCopiedNotice = false
     @State private var isCapsLockOn = false
@@ -30,6 +31,21 @@ struct PasswordPanel: View {
                 Spacer()
                 if !viewModel.password.isEmpty {
                     StrengthMeter(strength: viewModel.passwordStrength)
+                }
+            }
+
+            if !contacts.contacts.isEmpty {
+                Picker("Encrypt for", selection: $viewModel.recipient) {
+                    Text("Password").tag(Contact?.none)
+                    ForEach(contacts.contacts) { contact in
+                        Text(contact.name).tag(Contact?.some(contact))
+                    }
+                }
+                .help("Encrypt new files for a contact's key: only they can open them, no password needed")
+                if viewModel.recipient != nil {
+                    Label("New files open only on this person's device, with their key.", systemImage: "person.crop.circle.badge.checkmark")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
 

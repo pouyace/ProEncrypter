@@ -6,8 +6,8 @@ import Foundation
 @MainActor
 final class IdentityModel: ObservableObject {
     /// The Keychain entry holding the private key, as base64.
-    static let account = "identity-key"
-    static let defaultService = "com.proencrypter.identity"
+    nonisolated static let account = "identity-key"
+    nonisolated static let defaultService = "com.proencrypter.identity"
 
     @Published private(set) var card: PublicKeyCard?
     @Published private(set) var errorMessage: String?
@@ -30,7 +30,7 @@ final class IdentityModel: ObservableObject {
         }
     }
 
-    static func loadOrCreate(in vault: PasswordVault) throws -> IdentityKey {
+    nonisolated static func loadOrCreate(in vault: PasswordVault) throws -> IdentityKey {
         if let saved = vault.password(for: account) {
             guard let raw = Data(base64Encoded: saved) else { throw EncryptionError.invalidPublicKey }
             return try IdentityKey(rawRepresentation: raw)

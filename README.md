@@ -38,8 +38,9 @@ password to get the original back.
   All styles are the same AES-256 encryption — a disguise only makes
   the message not *look* encrypted — and any of them is recognised when pasted on its own
 - My Key and Contacts (Settings): your own public key to give to people, and the keys people give
-  you, each with a fingerprint to compare so a swapped key is noticed. Encrypting files for a
-  contact without a password is the next step
+  you, each with a fingerprint to compare so a swapped key is noticed. Choose a contact under
+  *Encrypt for* to seal files only they can open, with no password; files sent to you open
+  with your key
 - Copy as Text Block: an encrypted file up to 1 MB (right-click it) becomes a pasteable block; the
   recipient pastes it into the text window and chooses Save as File to get the same `.pxenc` back
 - Verify an encrypted file: checks the password and that every byte is authentic, without decrypting to disk

@@ -14,9 +14,8 @@ final class FileProcessingServicePasswordTests: XCTestCase {
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
         passwords = RememberedPasswords(vault: InMemoryPasswordVault())
         service = FileProcessingService(
-            makeWorkflow: { _, keyfile in
-                let deriver = keyDeriver(keyfile: keyfile)
-                return EncryptionWorkflow(
+            makeWorkflow: { _, deriver in
+                EncryptionWorkflow(
                     encryptor: FileEncryptor(configuration: CryptoConfiguration(chunkSize: 64, iterations: 1_000), keyDeriver: deriver),
                     decryptor: FileDecryptor(keyDeriver: deriver)
                 )
@@ -123,6 +122,37 @@ final class FileProcessingServicePasswordTests: XCTestCase {
 
         service.forgetPassword(for: archive)
         XCTAssertFalse(service.inspect(archive).hasRememberedPassword)
+    }
+
+    func testFilesForAPersonNeedNoPasswordAndOpenOnlyWithTheirKey() async throws {
+        let friend = IdentityKey.generate()
+        let stranger = IdentityKey.generate()
+        func service(for identity: IdentityKey) -> FileProcessingService {
+            FileProcessingService(passwords: passwords, identity: { identity })
+        }
+        let source = workspace.appendingPathComponent("letter.txt")
+        try Data("for you".utf8).write(to: source)
+
+        var sealing = settings(password: "", remember: true)
+        sealing.recipient = friend.publicCard
+        let encrypted = try await service(for: stranger).process(source, operation: .encrypt, settings: sealing, progress: { _ in })
+        let inspection = service(for: friend).inspect(encrypted)
+        XCTAssertTrue(inspection.isForRecipient)
+        XCTAssertFalse(inspection.hasRememberedPassword, "nothing secret to remember")
+
+        do {
+            _ = try await service(for: stranger).verify(encrypted, password: "", keyfile: nil, progress: { _ in })
+            XCTFail("someone else's key must not open it")
+        } catch {
+            XCTAssertEqual(error as? EncryptionError, .notEncryptedForYou)
+        }
+
+        let output = workspace.appendingPathComponent("opened", isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        var opening = settings(password: "", remember: false)
+        opening.outputDirectory = output
+        let decrypted = try await service(for: friend).process(encrypted, operation: .decrypt, settings: opening, progress: { _ in })
+        XCTAssertEqual(try String(contentsOf: decrypted, encoding: .utf8), "for you")
     }
 
     private func settings(password: String, remember: Bool) -> ProcessingSettings {

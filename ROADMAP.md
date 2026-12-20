@@ -9,10 +9,11 @@ architecture review in the log at the bottom.
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 - [ ] Contacts: scan a key as a QR code (show My Key as a QR code too)
-- [ ] Share with a person (3/3): encrypt files and text *for* a contact (no password); files sent to me open with my private key
+- [ ] Share with a person (3b): encrypt text messages for a contact (text blocks in every style); open ones sent to me
 
 ## Done
 
+- [x] Share with a person (3a): encrypt files *for* a contact ("Encrypt for" picker, no password); files sent to me open with My Key
 - [x] Share with a person (2/3): contacts — paste someone's key, name it, check its fingerprint
 - [x] Share with a person (1/3): your own key pair, "My Key" in Settings (fingerprint, copy, share)
 - [x] CLI: `pxenc armor` / `unarmor` (any style, files or pipes)
@@ -958,3 +959,19 @@ architecture review in the log at the bottom.
   a key saved twice (naming the existing contact) and the user's own key, and keeps the list
   sorted. Mac: a Contacts section in Settings with an add form; iPhone: Settings › Contacts with
   a paste-first add sheet. QR scanning moved to its own backlog item.
+
+### Iteration 61 — sharing with a person, step 3a: files for a contact
+- Format v4 (`x25519Recipient`): the header carries a one-off sender public key; the file key is
+  HKDF-SHA256(X25519(sender, recipient), file salt, info + both public keys). Everything after
+  the key (AES-GCM records, padding, metadata, archives) is unchanged, so no new code path reads
+  the content. `RecipientKeyDeriver` makes one sender key per file; `IdentityKeyDeriver` opens
+  v4 files with My Key and hands every older file to the password deriver underneath.
+- `FileProcessingService.WorkflowFactory` now takes the `KeyDeriving` instead of a keyfile: the
+  service decides which deriver a file needs (recipient, identity, keyfile, password) in two
+  small helpers, and the factory only builds the workflow. My Key is read through an injected
+  `IdentityProvider`, so tests use throw-away keys instead of the Keychain.
+- Recipient files never need a typed password, never save one, and the "Start" gating treats
+  them like files with a remembered password. A stranger's copy reports "encrypted for someone
+  else's key" instead of "wrong password".
+- Review: `IdentityModel.loadOrCreate` became `nonisolated` (it touches only the vault), so the
+  background service can use it without hopping to the main actor.

@@ -315,3 +315,10 @@
 "This key is already saved as “%@”." = "این کلید قبلاً با نام «%@» ذخیره شده است.";
 "This is your own key." = "این کلید خودتان است.";
 "Add" = "افزودن";
+
+/* Encrypting for a person */
+"Encrypt for" = "رمزگذاری برای";
+"New files open only on this person's device, with their key." = "فایل‌های جدید فقط روی دستگاه این شخص و با کلید او باز می‌شوند.";
+"Encrypt new files for a contact's key: only they can open them, no password needed" = "فایل‌های جدید را برای کلید یک مخاطب رمزگذاری کنید: فقط او می‌تواند بازشان کند، بدون نیاز به رمز";
+"This file was encrypted for a person’s key, not with a password. It opens in ProEncrypter on their device." = "این فایل برای کلید یک شخص رمزگذاری شده است، نه با رمز. در ProEncrypter روی دستگاه او باز می‌شود.";
+"This file was encrypted for someone else’s key, so it cannot be opened here." = "این فایل برای کلید شخص دیگری رمزگذاری شده است و اینجا باز نمی‌شود.";
