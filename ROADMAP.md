@@ -8,8 +8,9 @@ architecture review in the log at the bottom.
 
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
-- [ ] iPhone: a Home Screen widget showing how many encrypted files are in Documents
-- [ ] App: drop a text file holding a block onto the window to save it as a `.pxenc` (like Save as File)
+- [ ] Share with a person (1/3): each user gets a key pair (Curve25519, private key in the Keychain); show and copy "My Key" as a short text block
+- [ ] Share with a person (2/3): contacts — paste or scan someone's key, name it, check its fingerprint
+- [ ] Share with a person (3/3): encrypt files and text *for* a contact (no password); files sent to me open with my private key
 
 ## Done
 
