@@ -29,6 +29,10 @@ public struct IdentityKey: Sendable {
     /// The 32 secret bytes, for the Keychain only.
     public var rawRepresentation: Data { privateKey.rawRepresentation }
 
+    func sharedSecret(with other: Curve25519.KeyAgreement.PublicKey) throws -> SharedSecret {
+        try privateKey.sharedSecretFromKeyAgreement(with: other)
+    }
+
     public var publicCard: PublicKeyCard {
         PublicKeyCard(validatedKey: privateKey.publicKey.rawRepresentation)
     }

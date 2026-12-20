@@ -28,6 +28,10 @@ public enum EncryptionError: LocalizedError, Equatable, Sendable {
     case textBlockHoldsFile(name: String)
     /// Pasted text holds no valid `pxkey1:` public key (or a stored private key is damaged).
     case invalidPublicKey
+    /// The file was encrypted for a person's key, and no key (only a password) was tried.
+    case encryptedForAPerson
+    /// The file was encrypted for a person, but not for this device's key.
+    case notEncryptedForYou
 
     /// Messages are looked up in the host app's `Localizable.strings` (English is the key).
     public var errorDescription: String? {
@@ -58,6 +62,10 @@ public enum EncryptionError: LocalizedError, Equatable, Sendable {
             return String(localized: "This encrypted file is an archive. Choose one file inside it.")
         case .noEncryptedText:
             return String(localized: "No complete encrypted text block was found. Paste everything from BEGIN to END.")
+        case .encryptedForAPerson:
+            return String(localized: "This file was encrypted for a person’s key, not with a password. It opens in ProEncrypter on their device.")
+        case .notEncryptedForYou:
+            return String(localized: "This file was encrypted for someone else’s key, so it cannot be opened here.")
         case .invalidPublicKey:
             return String(localized: "This is not a ProEncrypter key. Ask for the line that starts with pxkey1:")
         case .tooLargeForTextBlock(let limit):

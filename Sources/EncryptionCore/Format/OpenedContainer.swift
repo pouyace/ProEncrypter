@@ -30,7 +30,7 @@ final class OpenedContainer {
             throw EncryptionError.emptyPassword
         }
         do {
-            let header = try EncryptedFileHeader(parsing: try input.readExactly(EncryptedFileHeader.serializedLength))
+            let header = try EncryptedFileHeader.read(from: input)
             let key = try keyDeriver.deriveKey(from: password, parameters: header.keyDerivation)
             let cipher = RecordCipher(key: key, header: header)
 
@@ -38,7 +38,14 @@ final class OpenedContainer {
                   record.kind == .metadata else {
                 throw EncryptionError.corruptedFile
             }
-            let metadata = try FileMetadata.decode(from: try cipher.open(record.sealed, kind: .metadata, index: 0))
+            let metadataBytes: Data
+            do {
+                metadataBytes = try cipher.open(record.sealed, kind: .metadata, index: 0)
+            } catch EncryptionError.wrongPassword where header.isForRecipient {
+                // No password was involved: the file was encrypted for someone else's key.
+                throw EncryptionError.notEncryptedForYou
+            }
+            let metadata = try FileMetadata.decode(from: metadataBytes)
             // The (authenticated) header version and the metadata must agree about padding.
             let isPadded = metadata.paddingByteCount != nil
             guard header.permitsPadding(isPadded), metadata.storedByteCount != nil else {

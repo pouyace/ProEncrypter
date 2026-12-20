@@ -11,6 +11,7 @@ import Foundation
 /// 11     16    KDF salt
 /// 27      4    nonce prefix
 /// 31      4    plaintext chunk size (UInt32, big-endian)
+/// 35     32    v4 only: the sender's one-off X25519 public key
 /// ```
 public struct EncryptedFileHeader: Equatable, Sendable {
     public static let magic = Data("PXENC".utf8)
@@ -21,7 +22,11 @@ public struct EncryptedFileHeader: Equatable, Sendable {
     /// Same layout again; the key needs a keyfile too, and padding is optional (see the metadata).
     /// Older apps report "unsupported" instead of "wrong password".
     public static let keyfileVersion: UInt8 = 3
-    public static let supportedVersions: ClosedRange<UInt8> = 1...3
+    /// Encrypted for a person: no password, the key comes from X25519 (see `RecipientKeyDeriver`).
+    /// The header grows by the sender's public key; padding is optional, as in v3.
+    public static let recipientVersion: UInt8 = 4
+    public static let supportedVersions: ClosedRange<UInt8> = 1...4
+    public static let ephemeralKeyLength = 32
     public static let noncePrefixLength = 4
     public static let maximumChunkSize: UInt32 = 64 << 20
     public static let serializedLength =
@@ -51,10 +56,20 @@ public struct EncryptedFileHeader: Equatable, Sendable {
         padded: Bool = false,
         algorithm: KDFAlgorithm = .pbkdf2SHA256
     ) -> EncryptedFileHeader {
-        let version = algorithm == .pbkdf2SHA256Keyfile ? keyfileVersion : (padded ? paddedVersion : currentVersion)
+        makeNew(parameters: .random(iterations: iterations, algorithm: algorithm), chunkSize: chunkSize, padded: padded)
+    }
+
+    /// A header for new `parameters` (from `KeyDeriving.newParameters`).
+    static func makeNew(parameters: KeyDerivationParameters, chunkSize: UInt32, padded: Bool) -> EncryptedFileHeader {
+        let version: UInt8
+        switch parameters.algorithm {
+        case .pbkdf2SHA256Keyfile: version = keyfileVersion
+        case .x25519Recipient: version = recipientVersion
+        case .pbkdf2SHA256: version = padded ? paddedVersion : currentVersion
+        }
         return EncryptedFileHeader(
             version: version,
-            keyDerivation: .random(iterations: iterations, algorithm: algorithm),
+            keyDerivation: parameters,
             noncePrefix: SecureRandom.bytes(count: noncePrefixLength),
             chunkSize: chunkSize
         )
@@ -62,6 +77,21 @@ public struct EncryptedFileHeader: Equatable, Sendable {
 
     /// Opening the file needs a keyfile as well as the password.
     public var requiresKeyfile: Bool { keyDerivation.algorithm == .pbkdf2SHA256Keyfile }
+
+    /// Encrypted for a person: opens with their private key, not with a password.
+    public var isForRecipient: Bool { keyDerivation.algorithm == .x25519Recipient }
+
+    /// Bytes in the serialized header (v4 adds the sender key).
+    public var length: Int { Self.serializedLength + (isForRecipient ? Self.ephemeralKeyLength : 0) }
+
+    /// Reads a whole header from `handle`, front to back (so pipes work).
+    static func read(from handle: FileHandle) throws -> EncryptedFileHeader {
+        var bytes = try handle.readExactly(serializedLength)
+        if bytes.count == serializedLength, bytes[bytes.startIndex + magic.count] == recipientVersion {
+            bytes += try handle.readExactly(ephemeralKeyLength)
+        }
+        return try EncryptedFileHeader(parsing: bytes)
+    }
 
     /// What the clear header alone says about size padding: never for v1, always for v2; `nil`
     /// for v3, which records it in the encrypted metadata (known only with the password).
@@ -92,6 +122,7 @@ public struct EncryptedFileHeader: Equatable, Sendable {
         writer.write(keyDerivation.salt)
         writer.write(noncePrefix)
         writer.write(chunkSize)
+        if let ephemeral = keyDerivation.ephemeralPublicKey { writer.write(ephemeral) }
         return writer.data
     }
 
@@ -114,13 +145,15 @@ public struct EncryptedFileHeader: Equatable, Sendable {
 
         guard (1...KeyDerivationParameters.maximumIterations).contains(iterations),
               (1...Self.maximumChunkSize).contains(chunkSize),
-              (version == Self.keyfileVersion) == (algorithm == .pbkdf2SHA256Keyfile) else {
+              (version == Self.keyfileVersion) == (algorithm == .pbkdf2SHA256Keyfile),
+              (version == Self.recipientVersion) == (algorithm == .x25519Recipient) else {
             throw EncryptionError.corruptedFile
         }
+        let ephemeral = version == Self.recipientVersion ? try reader.readBytes(Self.ephemeralKeyLength) : nil
 
         self.init(
             version: version,
-            keyDerivation: KeyDerivationParameters(algorithm: algorithm, iterations: iterations, salt: salt),
+            keyDerivation: KeyDerivationParameters(algorithm: algorithm, iterations: iterations, salt: salt, ephemeralPublicKey: ephemeral),
             noncePrefix: noncePrefix,
             chunkSize: chunkSize
         )

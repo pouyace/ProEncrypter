@@ -27,8 +27,7 @@ public enum EncryptedFileInspector {
             handle = input
         }
         defer { try? handle.close() }
-        guard let bytes = try? handle.readExactly(EncryptedFileHeader.serializedLength) else { return nil }
-        return try? EncryptedFileHeader(parsing: bytes)
+        return try? EncryptedFileHeader.read(from: handle)
     }
 
     /// The security level a file was encrypted with, read from its header without the password.
