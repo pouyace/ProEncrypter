@@ -50,6 +50,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         NSFaceIDUsageDescription: Face ID unlocks the file passwords you saved in the Keychain.
+        NSCameraUsageDescription: The camera scans the QR code of a contact's key.
         # Results in Documents appear in the Files app under On My iPhone › ProEncrypter.
         UIFileSharingEnabled: true
         # Home Screen quick actions (touch and hold the icon); types match QuickAction.swift and

@@ -82,6 +82,15 @@ struct SettingsView: View {
                             .font(.system(.body, design: .monospaced))
                             .textSelection(.enabled)
                     }
+                    if let code = KeyQRCode.image(for: card, scale: 4) {
+                        HStack {
+                            Spacer()
+                            Image(decorative: code, scale: 2)
+                                .interpolation(.none)
+                                .accessibilityLabel("QR code of My Key")
+                            Spacer()
+                        }
+                    }
                     HStack {
                         Text(card.text)
                             .font(.system(.caption, design: .monospaced))
@@ -100,7 +109,7 @@ struct SettingsView: View {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red)
                 }
-                Text("Give this key to people so they can encrypt files for you without a password. It is public; the private half never leaves this Mac.")
+                Text("Give this key to people so they can encrypt files for you without a password: copy it, or let them scan the code. It is public; the private half never leaves this Mac.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } header: {

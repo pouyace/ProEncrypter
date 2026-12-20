@@ -1,4 +1,5 @@
 import EncryptionCore
+import PhotosUI
 import SwiftUI
 
 /// Settings › Contacts: people to encrypt files for. Swipe to remove, + to add from a pasted key.
@@ -44,6 +45,8 @@ private struct PhoneAddContactView: View {
     @State private var name = ""
     @State private var keyText = ""
     @State private var problem: String?
+    @State private var isScanning = false
+    @State private var photo: PhotosPickerItem?
 
     var body: some View {
         NavigationStack {
@@ -60,6 +63,14 @@ private struct PhoneAddContactView: View {
                         keyText = UIPasteboard.general.string ?? keyText
                     } label: {
                         Label("Paste", systemImage: "doc.on.clipboard")
+                    }
+                    if PhoneKeyScanner.isAvailable {
+                        Button { isScanning = true } label: {
+                            Label("Scan QR Code", systemImage: "qrcode.viewfinder")
+                        }
+                    }
+                    PhotosPicker(selection: $photo, matching: .images) {
+                        Label("QR Code from Photo", systemImage: "photo")
                     }
                     if let fingerprint = ContactsModel.fingerprint(of: keyText) {
                         LabeledContent("Fingerprint", value: fingerprint)
@@ -86,6 +97,37 @@ private struct PhoneAddContactView: View {
                 }
             }
             .onChange(of: keyText) { _ in problem = nil }
+            .onChange(of: photo) { item in readKey(from: item) }
+            .sheet(isPresented: $isScanning) {
+                NavigationStack {
+                    PhoneKeyScanner { key in
+                        keyText = key
+                        isScanning = false
+                    }
+                    .ignoresSafeArea()
+                    .navigationTitle("Scan QR Code")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { isScanning = false }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// A screenshot or photo of someone's My Key code.
+    private func readKey(from item: PhotosPickerItem?) {
+        guard let item else { return }
+        photo = nil
+        Task {
+            let data = try? await item.loadTransferable(type: Data.self)
+            if let key = data.flatMap(KeyQRCode.keyText(inImageData:)) {
+                keyText = key
+            } else {
+                problem = String(localized: "No ProEncrypter key code was found in this image.")
+            }
         }
     }
 

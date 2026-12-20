@@ -6,12 +6,14 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
+- [ ] Sender check: files and messages for a person can say who sent them (signed with the sender's My Key, shown as a contact's name or "unknown sender")
+- [ ] Contacts: rename from the list, and back up / restore the contacts list as a file
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
-- [ ] Contacts: scan a key as a QR code (show My Key as a QR code too)
 
 ## Done
 
+- [x] Contacts: QR codes — My Key shown as a code; add a contact by scanning it (iPhone camera) or from a photo/screenshot (Mac and iPhone)
 - [x] Share with a person (3b): encrypt text messages for a contact (any block style); blocks sent to me open without a password
 - [x] Share with a person (3a): encrypt files *for* a contact ("Encrypt for" picker, no password); files sent to me open with My Key
 - [x] Share with a person (2/3): contacts — paste someone's key, name it, check its fingerprint
@@ -987,3 +989,14 @@ architecture review in the log at the bottom.
 - Review: the picker was written twice (files, Mac and iPhone); it is now one `RecipientPicker`
   in `Shared/Views`, used in four places. Changing the recipient clears an encrypted result,
   which was sealed for the previous choice.
+
+### Iteration 63 — key QR codes
+- `KeyQRCode` (shared) makes a code from a `PublicKeyCard` with Core Image and reads one back
+  from a `CIImage`, image data or a file; codes that are not ProEncrypter keys are skipped, so a
+  photo with a menu or Wi-Fi code beside the key still works. Only public keys ever go into a
+  code. Tested on the Mac by a round trip through a PNG.
+- My Key shows its code on both platforms. Adding a contact: Mac "Read QR Code…" (an image
+  file); iPhone "Scan QR Code" (VisionKit `DataScannerViewController`, offered only where the
+  device supports it; camera usage text in English and Persian) and "QR Code from Photo".
+- Review: the scanner stops at the first key and hands back the same text a paste would, so
+  the fingerprint check and every `ContactsModel.add` rule apply unchanged.

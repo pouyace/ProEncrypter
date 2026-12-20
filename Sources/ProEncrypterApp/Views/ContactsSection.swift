@@ -1,5 +1,7 @@
+import AppKit
 import EncryptionCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Settings › Contacts: people to encrypt files for, and a form to add one from a pasted key.
 struct ContactsSection: View {
@@ -28,8 +30,12 @@ struct ContactsSection: View {
             }
 
             TextField("Name", text: $name)
-            TextField("Key (pxkey1:…)", text: $keyText)
-                .font(.system(.body, design: .monospaced))
+            HStack {
+                TextField("Key (pxkey1:…)", text: $keyText)
+                    .font(.system(.body, design: .monospaced))
+                Button("Read QR Code…", action: readQRCode)
+                    .help("Choose a photo or screenshot of the person's key code")
+            }
             if let fingerprint = ContactsModel.fingerprint(of: keyText) {
                 // Compared with the other person (on a call, in person) before trusting the key.
                 LabeledContent("Fingerprint", value: fingerprint)
@@ -52,6 +58,18 @@ struct ContactsSection: View {
             Label("Contacts", systemImage: "person.2")
         }
         .onChange(of: keyText) { _ in problem = nil }
+    }
+
+    private func readQRCode() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.prompt = String(localized: "Read QR Code")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        if let key = KeyQRCode.keyText(inImageAt: url) {
+            keyText = key
+        } else {
+            problem = String(localized: "No ProEncrypter key code was found in this image.")
+        }
     }
 
     private func add() {

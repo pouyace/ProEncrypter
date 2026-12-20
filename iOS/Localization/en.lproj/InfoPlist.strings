@@ -1,4 +1,5 @@
 /* English texts that iOS reads from Info.plist; the same as project.yml, kept here so both languages are listed. */
+"NSCameraUsageDescription" = "The camera scans the QR code of a contact's key.";
 "NSFaceIDUsageDescription" = "Face ID unlocks the file passwords you saved in the Keychain.";
 /* Home Screen quick actions (UIApplicationShortcutItemTitle). */
 "Encrypt Photos" = "Encrypt Photos";

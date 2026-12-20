@@ -54,6 +54,13 @@ struct PhoneSettingsView: View {
     private var myKeySection: some View {
         Section {
             if let card = identity.card {
+                if let code = KeyQRCode.image(for: card, scale: 8) {
+                    // Big enough for another phone to scan straight off this screen.
+                    Image(decorative: code, scale: 3)
+                        .interpolation(.none)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel("QR code of My Key")
+                }
                 LabeledContent("Fingerprint") {
                     Text(card.fingerprint)
                         .font(.system(.footnote, design: .monospaced))
@@ -75,7 +82,7 @@ struct PhoneSettingsView: View {
         } header: {
             Text("My Key")
         } footer: {
-            Text("Give this key to people so they can encrypt files for you without a password. It is public; the private half never leaves this iPhone.")
+            Text("Give this key to people so they can encrypt files for you without a password: share it, or let them scan the code. It is public; the private half never leaves this iPhone.")
         }
     }
 }

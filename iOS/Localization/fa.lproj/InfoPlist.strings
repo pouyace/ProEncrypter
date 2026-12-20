@@ -1,4 +1,5 @@
 /* Persian texts that iOS reads from Info.plist (the Mac app has its own). */
+"NSCameraUsageDescription" = "دوربین کد QR کلید یک مخاطب را اسکن می‌کند.";
 "NSFaceIDUsageDescription" = "Face ID رمزهای عبور فایل‌هایی را که در Keychain ذخیره کرده‌اید باز می‌کند.";
 /* Home Screen quick actions (UIApplicationShortcutItemTitle). */
 "Encrypt Photos" = "رمزگذاری عکس‌ها";
