@@ -8,12 +8,12 @@ architecture review in the log at the bottom.
 
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
-- [ ] Share with a person (1/3): each user gets a key pair (Curve25519, private key in the Keychain); show and copy "My Key" as a short text block
 - [ ] Share with a person (2/3): contacts — paste or scan someone's key, name it, check its fingerprint
 - [ ] Share with a person (3/3): encrypt files and text *for* a contact (no password); files sent to me open with my private key
 
 ## Done
 
+- [x] Share with a person (1/3): your own key pair, "My Key" in Settings (fingerprint, copy, share)
 - [x] CLI: `pxenc armor` / `unarmor` (any style, files or pipes)
 - [x] App: switching the style re-writes the encrypted result without encrypting again
 - [x] iPhone: reopen on the last used tab
@@ -938,3 +938,16 @@ architecture review in the log at the bottom.
 - In the app, changing the style no longer throws the result away: all styles carry one
   container, so the model re-encodes it, with no KDF and no password. That made the planned
   "copy in another style" menu unnecessary; the backlog item became a drop target instead.
+
+### Iteration 60 — sharing with a person, step 1: My Key
+- Chosen by the user over a widget and a drop target. Design: X25519 key agreement from
+  CryptoKit (no new dependency). `IdentityKey` wraps the private key and is never shown;
+  `PublicKeyCard` is one line, `pxkey1:` + 43 URL-safe base64 characters, so it survives chats
+  and links, and is found inside a pasted message. The fingerprint is 80 bits of SHA-256 in
+  five groups of four hex digits, short enough to read aloud.
+- The private key is stored with the existing `KeychainPasswordVault` under its own service
+  (this device only, while unlocked), behind the `PasswordVault` protocol, so `IdentityModel`
+  is tested with the in-memory vault. A key that exists but cannot be read is reported and
+  never replaced: replacing it would silently lock out every file sent to the old key.
+- Step 2 (contacts) will reuse `PublicKeyCard(text:)` for pasting; step 3 will add a
+  recipient record to the container format with a new format version.

@@ -10,6 +10,7 @@ struct ProEncrypterApp: App {
     @StateObject private var previewModel: PreviewModel
     @StateObject private var changePasswordModel: ChangePasswordModel
     @StateObject private var textModel: TextEncryptionModel
+    @StateObject private var identity = IdentityModel()
 
     /// Composition root: the one place where shared objects are created and wired together.
     init() {
@@ -87,6 +88,7 @@ struct ProEncrypterApp: App {
         Settings {
             SettingsView()
                 .environmentObject(preferences)
+                .environmentObject(identity)
         }
     }
 }

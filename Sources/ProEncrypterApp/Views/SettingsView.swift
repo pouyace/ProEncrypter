@@ -4,6 +4,8 @@ import SwiftUI
 /// The ⌘, window: security level, default options and interface language.
 struct SettingsView: View {
     @EnvironmentObject private var preferencesModel: PreferencesModel
+    @EnvironmentObject private var identity: IdentityModel
+    @State private var didCopyKey = false
     @State private var language = Self.languageAtLaunch
 
     private let languageStore = LanguageStore()
@@ -71,6 +73,39 @@ struct SettingsView: View {
             } header: {
                 Label("Passwords", systemImage: "key.horizontal")
             }
+
+            Section {
+                if let card = identity.card {
+                    LabeledContent("Fingerprint") {
+                        Text(card.fingerprint)
+                            .font(.system(.body, design: .monospaced))
+                            .textSelection(.enabled)
+                    }
+                    HStack {
+                        Text(card.text)
+                            .font(.system(.caption, design: .monospaced))
+                            .textSelection(.enabled)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Spacer()
+                        Button {
+                            identity.shareText.map { SensitiveClipboard.shared.copy($0, sensitive: false) }
+                            didCopyKey = true
+                        } label: {
+                            Label(didCopyKey ? "Copied" : "Copy", systemImage: didCopyKey ? "checkmark" : "doc.on.doc")
+                        }
+                    }
+                } else if let error = identity.errorMessage {
+                    Label(error, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red)
+                }
+                Text("Give this key to people so they can encrypt files for you without a password. It is public; the private half never leaves this Mac.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } header: {
+                Label("My Key", systemImage: "person.badge.key")
+            }
+            .onAppear { identity.load() }
 
             Section {
                 Picker("Language", selection: $language) {

@@ -4,6 +4,7 @@ import SwiftUI
 /// The settings that matter on a phone; where results go is fixed (the app's Documents folder).
 struct PhoneSettingsView: View {
     @EnvironmentObject private var preferences: PreferencesModel
+    @EnvironmentObject private var identity: IdentityModel
 
     var body: some View {
         NavigationStack {
@@ -30,8 +31,39 @@ struct PhoneSettingsView: View {
                 } footer: {
                     Text("A saved password is only used after Face ID, Touch ID or your passcode. With clearing on, passwords and previews are also wiped when you leave the app.")
                 }
+                myKeySection
             }
             .navigationTitle("Settings")
+            .onAppear { identity.load() }
+        }
+    }
+
+    /// The public key to give to people, so they can encrypt files for this iPhone.
+    private var myKeySection: some View {
+        Section {
+            if let card = identity.card {
+                LabeledContent("Fingerprint") {
+                    Text(card.fingerprint)
+                        .font(.system(.footnote, design: .monospaced))
+                        .textSelection(.enabled)
+                }
+                Button {
+                    UIPasteboard.general.string = identity.shareText
+                } label: {
+                    Label("Copy My Key", systemImage: "doc.on.doc")
+                }
+                Button {
+                    identity.shareText.map { ShareSheet.present([$0]) }
+                } label: {
+                    Label("Share My Key", systemImage: "square.and.arrow.up")
+                }
+            } else if let error = identity.errorMessage {
+                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+            }
+        } header: {
+            Text("My Key")
+        } footer: {
+            Text("Give this key to people so they can encrypt files for you without a password. It is public; the private half never leaves this iPhone.")
         }
     }
 }

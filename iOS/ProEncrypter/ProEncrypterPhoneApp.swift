@@ -10,6 +10,7 @@ struct ProEncrypterPhoneApp: App {
     @StateObject private var previewModel: PreviewModel
     @StateObject private var textModel: TextEncryptionModel
     @StateObject private var changePasswordModel: ChangePasswordModel
+    @StateObject private var identity = IdentityModel()
     private let imports = ImportedFileStore()
 
     /// Composition root: the same shared models as the Mac app, wired to iPhone services.
@@ -68,6 +69,7 @@ struct ProEncrypterPhoneApp: App {
                 quickActions: .shared
             )
             .environmentObject(preferences)
+            .environmentObject(identity)
             .onReceive(Timer.publish(every: 15, on: .main, in: .common).autoconnect()) { _ in
                 viewModel.clearPasswordIfIdle()
             }

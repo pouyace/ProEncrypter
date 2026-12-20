@@ -292,3 +292,13 @@
 "Looks like ordinary English words." = "شبیه کلمه‌های معمولی انگلیسی است.";
 "Looks like a row of emoji." = "شبیه ردیفی از ایموجی است.";
 "Looks like Persian text." = "شبیه متن فارسی است.";
+
+/* My Key (sharing with a person) */
+"My Key" = "کلید من";
+"Fingerprint" = "اثر انگشت";
+"Copy My Key" = "کپی کلید من";
+"Share My Key" = "اشتراک‌گذاری کلید من";
+"My ProEncrypter key:" = "کلید ProEncrypter من:";
+"This is not a ProEncrypter key. Ask for the line that starts with pxkey1:" = "این یک کلید ProEncrypter نیست. خطی را بخواهید که با pxkey1: شروع می‌شود";
+"Give this key to people so they can encrypt files for you without a password. It is public; the private half never leaves this Mac." = "این کلید را به دیگران بدهید تا بدون رمز عبور برایتان فایل رمزگذاری کنند. این کلید عمومی است؛ نیمهٔ خصوصی هرگز از این مک خارج نمی‌شود.";
+"Give this key to people so they can encrypt files for you without a password. It is public; the private half never leaves this iPhone." = "این کلید را به دیگران بدهید تا بدون رمز عبور برایتان فایل رمزگذاری کنند. این کلید عمومی است؛ نیمهٔ خصوصی هرگز از این آیفون خارج نمی‌شود.";
