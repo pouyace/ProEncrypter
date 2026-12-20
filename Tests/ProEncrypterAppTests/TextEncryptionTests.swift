@@ -61,12 +61,15 @@ final class TextEncryptionModelTests: XCTestCase {
         await model.run()?.value
         XCTAssertNotNil(model.result)
 
+        let first = try XCTUnwrap(model.result)
+
+        model.password = ""
         model.style = .emoji
-        XCTAssertNil(model.result, "The old result was written in the other style")
         XCTAssertEqual(preferences.preferences.blockStyle, .emoji, "Remembered for next time")
-        await model.run()?.value
-        let disguised = try XCTUnwrap(model.result)
+        let disguised = try XCTUnwrap(model.result, "Re-written at once, without the password")
         XCTAssertEqual(BlockStyle.style(of: disguised), .emoji)
+        XCTAssertEqual(BlockStyle.container(in: disguised), BlockStyle.container(in: first), "Same encryption, other look")
+        model.password = "pw"
 
         model.input = disguised
         XCTAssertEqual(model.mode, .decrypt, "A disguised block is recognised on paste")

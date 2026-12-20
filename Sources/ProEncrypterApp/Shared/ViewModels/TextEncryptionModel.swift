@@ -39,15 +39,18 @@ final class TextEncryptionModel: ObservableObject {
 
     var mode: Mode { BlockStyle.style(of: input) == nil ? .encrypt : .decrypt }
 
-    /// How new blocks are written; remembered between launches. Changing it clears the result,
-    /// which was written in the previous style.
+    /// How blocks are written; remembered between launches. Changing it re-writes an encrypted
+    /// result in the new style at once: every style holds the same container, so nothing is
+    /// encrypted again and the password is not needed.
     var style: BlockStyle {
         get { preferencesModel.preferences.blockStyle }
         set {
             guard newValue != style else { return }
             objectWillChange.send()
             preferencesModel.preferences.blockStyle = newValue
-            if mode == .encrypt { clearResult() }
+            if mode == .encrypt, let result {
+                self.result = BlockStyle.container(in: result).map(newValue.encode)
+            }
         }
     }
     var canRun: Bool { !isWorking && !input.isEmpty && !password.isEmpty }

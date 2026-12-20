@@ -9,11 +9,12 @@ architecture review in the log at the bottom.
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 - [ ] iPhone: a Home Screen widget showing how many encrypted files are in Documents
-- [ ] App: choose the disguise style per message from a context menu on the result (copy in another style)
-- [ ] CLI: `pxenc armor` / `pxenc unarmor` to turn a small `.pxenc` into a text block and back
+- [ ] App: drop a text file holding a block onto the window to save it as a `.pxenc` (like Save as File)
 
 ## Done
 
+- [x] CLI: `pxenc armor` / `unarmor` (any style, files or pipes)
+- [x] App: switching the style re-writes the encrypted result without encrypting again
 - [x] iPhone: reopen on the last used tab
 - [x] CLI: `pxenc verify --json`; `--json` now works with every command
 - [x] Text block styles: disguise encrypted text as words, emoji or Persian letters
@@ -924,3 +925,15 @@ architecture review in the log at the bottom.
 - Review: `list`, `info` and `verify` each collect reports and print one array, while
   `encrypt`/`decrypt` use `OutputLog`. The three are small and differ in their text form, so
   they stay separate for now; if a fourth appears, generalise `OutputLog` over the report type.
+
+### Iteration 59 — `armor` / `unarmor`, re-styling a result
+- `pxenc armor [--style …]` and `pxenc unarmor [-o …]` reuse the core exactly as the app does
+  (`TextArmor.block(forEncryptedData:style:)`, `saveBlock`), so the CLI, the Mac and the iPhone
+  accept and produce the same blocks. Both work on files and on pipes through the existing
+  `forEachSource`; neither takes a password or keyfile, which the option table now states per
+  command instead of "everything but info".
+- A file-size check before reading keeps `armor`/`unarmor` from loading huge inputs; the cap is
+  generous because disguised text costs up to four UTF-8 bytes per encrypted byte.
+- In the app, changing the style no longer throws the result away: all styles carry one
+  container, so the model re-encodes it, with no KDF and no password. That made the planned
+  "copy in another style" menu unnecessary; the backlog item became a drop target instead.

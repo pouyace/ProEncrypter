@@ -74,6 +74,14 @@ struct VerifyReport: Equatable, Encodable {
     let byteCount: UInt64
 }
 
+/// What `pxenc armor --json` prints for each file.
+struct ArmorReport: Equatable, Encodable {
+    let file: String
+    /// "block", "words", "emoji" or "persian".
+    let style: String
+    let text: String
+}
+
 /// What `pxenc encrypt --json` and `decrypt --json` report for each result written.
 struct OutputReport: Equatable, Encodable {
     /// Absolute paths of what went in: one file, every root of an archive, or "-" for piped data.

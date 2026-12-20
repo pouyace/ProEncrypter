@@ -34,7 +34,8 @@ password to get the original back.
 - Right-click → Services in Finder (files) or in any app (selected text) to hand them to ProEncrypter
 - Encrypt a message as a text block to paste into any chat or email, and decrypt pasted blocks (⌘T).
   Choose how the block looks: marked BEGIN…END, or disguised as ordinary English words, a row of
-  emoji, or Persian letters. All styles are the same AES-256 encryption — a disguise only makes
+  emoji, or Persian letters (switching style after encrypting re-writes the same result).
+  All styles are the same AES-256 encryption — a disguise only makes
   the message not *look* encrypted — and any of them is recognised when pasted on its own
 - Copy as Text Block: an encrypted file up to 1 MB (right-click it) becomes a pasteable block; the
   recipient pastes it into the text window and chooses Save as File to get the same `.pxenc` back
@@ -160,6 +161,17 @@ pxenc encrypt --json --password-stdin *.jpg < password.txt
 
 ```bash
 pxenc list Trip.pxbundle.pxenc
+```
+
+`armor` prints a small `.pxenc` file (up to 1 MB) as a text block, in any style; `unarmor`
+saves blocks from text files, or piped in, as `.pxenc` files again. Neither needs the password.
+
+```bash
+pxenc armor --style emoji photo.jpg.pxenc | pbcopy
+```
+
+```bash
+pbpaste | pxenc unarmor - -o ~/Downloads
 ```
 
 ```bash

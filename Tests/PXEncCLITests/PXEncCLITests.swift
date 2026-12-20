@@ -47,6 +47,10 @@ final class ArgumentParserTests: XCTestCase {
             (["info", "a.pxenc", "-k", "x"], "-k cannot be used with info."),
             (["decrypt", "a.pxenc", "--stdout", "--json"], "--stdout and --json cannot be used together."),
             (["info", "a.pxenc", "--json=yes"], "--json does not take a value."),
+            (["armor", "a.pxenc", "--style", "morse"], "Unknown style 'morse'. Use block, words, emoji or persian."),
+            (["encrypt", "a", "--style", "emoji"], "--style cannot be used with encrypt."),
+            (["armor", "a.pxenc", "--password-stdin"], "--password-stdin cannot be used with armor."),
+            (["unarmor", "block.txt", "-k", "x"], "-k cannot be used with unarmor."),
             (["encrypt", "a", "--output"], "--output needs a value."),
             (["encrypt", "a", "--hide-name=yes"], "--hide-name does not take a value."),
             (["encrypt", "a", "--level", "extreme"], "Unknown level 'extreme'. Use standard, high or maximum."),
@@ -177,6 +181,56 @@ final class CommandRunnerTests: XCTestCase {
         XCTAssertEqual(parsed[1]["requiresKeyfile"] as? Bool, false)
         XCTAssertEqual(parsed[1]["padded"] as? Bool, true)
         XCTAssertEqual(errors.count, 1)
+    }
+
+    func testArmorAndUnarmorRoundTripInEveryStyle() throws {
+        try Data("meet at nine".utf8).write(to: workspace.appendingPathComponent("note.txt"))
+        XCTAssertEqual(try run(["encrypt", "note.txt", "--password-stdin"], standardInput: ["pw"]), 0)
+        let encrypted = try Data(contentsOf: workspace.appendingPathComponent("note.txt.pxenc"))
+        try FileManager.default.createDirectory(at: workspace.appendingPathComponent("back"), withIntermediateDirectories: true)
+
+        for style in BlockStyle.allCases {
+            out = []
+            XCTAssertEqual(try run(["armor", "--style", style.rawValue, "note.txt.pxenc"]), 0)
+            XCTAssertEqual(out.count, 1)
+            XCTAssertEqual(BlockStyle.style(of: out[0]), style)
+
+            piped = Data(out[0].utf8)
+            out = []
+            XCTAssertEqual(try run(["unarmor", "-", "-o", "back"]), 0, "\(style)")
+            let saved = try XCTUnwrap(out.last?.components(separatedBy: " → ").last)
+            XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: saved)), encrypted, "\(style): the same file again")
+        }
+        XCTAssertTrue(errors.isEmpty, "\(errors)")
+    }
+
+    func testArmorRefusesWhatIsNotASmallEncryptedFile() throws {
+        try Data("plain".utf8).write(to: workspace.appendingPathComponent("plain.txt"))
+        XCTAssertEqual(try run(["armor", "plain.txt"]), 1)
+        XCTAssertEqual(errors.last, "pxenc: plain.txt: " + EncryptionError.notAnEncryptedFile.localizedDescription)
+
+        try Data("no block here".utf8).write(to: workspace.appendingPathComponent("note.txt"))
+        XCTAssertEqual(try run(["unarmor", "note.txt"]), 1)
+        XCTAssertEqual(errors.last, "pxenc: note.txt: " + EncryptionError.noEncryptedText.localizedDescription)
+    }
+
+    func testArmorAndUnarmorAsJSON() throws {
+        try Data("x".utf8).write(to: workspace.appendingPathComponent("a.txt"))
+        XCTAssertEqual(try run(["encrypt", "a.txt", "--password-stdin"], standardInput: ["pw"]), 0)
+        out = []
+
+        XCTAssertEqual(try run(["armor", "--json", "--style", "words", "a.txt.pxenc"]), 0)
+        var parsed = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(out[0].utf8)) as? [[String: Any]])
+        XCTAssertEqual(parsed[0]["file"] as? String, "a.txt.pxenc")
+        XCTAssertEqual(parsed[0]["style"] as? String, "words")
+        let text = try XCTUnwrap(parsed[0]["text"] as? String)
+        try Data(text.utf8).write(to: workspace.appendingPathComponent("block.txt"))
+
+        out = []
+        XCTAssertEqual(try run(["unarmor", "--json", "block.txt"]), 0)
+        parsed = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(out[0].utf8)) as? [[String: Any]])
+        XCTAssertEqual(parsed[0]["inputs"] as? [String], [workspace.appendingPathComponent("block.txt").path])
+        XCTAssertEqual(parsed[0]["output"] as? String, workspace.appendingPathComponent("Text Block.pxenc").path)
     }
 
     func testVerifyAsJSONForScripts() throws {

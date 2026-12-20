@@ -134,6 +134,27 @@ public struct CommandRunner {
                 if settings.writesJSON { print(JSONOutput.string(reports)) }
                 return status
             }
+        case .armor(let files, let settings):
+            // Blocks are separated by a blank line; with --json, one array of objects instead.
+            var reports: [ArmorReport] = []
+            let status = forEachSource(files) { source, _, name in
+                let text = try TextArmor.block(forEncryptedData: try Self.readAll(source), style: settings.blockStyle)
+                if settings.writesJSON {
+                    reports.append(ArmorReport(file: name, style: settings.blockStyle.rawValue, text: text))
+                } else {
+                    print(text + (files.count > 1 ? "\n" : ""))
+                }
+            }
+            if settings.writesJSON { print(JSONOutput.string(reports)) }
+            return status
+        case .unarmor(let files, let settings):
+            let log = OutputLog(writesJSON: settings.writesJSON, print: print)
+            let directory = settings.outputDirectory.map(resolve) ?? currentDirectory
+            return log.finish(forEachSource(files) { source, url, name in
+                let text = String(decoding: try Self.readAll(source), as: UTF8.self)
+                let saved = try TextArmor.saveBlock(text, into: directory)
+                log.record(inputs: [files == ["-"] ? nil : url], output: saved, line: name + " → " + saved.path)
+            })
         case .verify(let files, let settings):
             return withSecrets(settings, confirming: false) { password, deriver in
                 let decryptor = FileDecryptor(keyDeriver: deriver)
@@ -297,6 +318,21 @@ public struct CommandRunner {
             } else {
                 try work(.file(url), url, url.lastPathComponent)
             }
+        }
+    }
+
+    /// Whole inputs for armor and unarmor; a block is at most about 1.4 MB, so memory is fine.
+    private static func readAll(_ source: EncryptedSource) throws -> Data {
+        switch source {
+        case .file(let url):
+            // Refused before reading. Disguised text takes up to ~4 bytes per encrypted byte (emoji).
+            if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, UInt64(size) > 8 * TextArmor.maximumFileByteCount {
+                throw EncryptionError.tooLargeForTextBlock(limit: TextArmor.maximumFileByteCount)
+            }
+            return try Data(contentsOf: url)
+        case .handle(let handle):
+            defer { try? handle.close() }
+            return try handle.readToEnd() ?? Data()
         }
     }
 

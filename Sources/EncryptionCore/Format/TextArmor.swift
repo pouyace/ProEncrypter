@@ -57,13 +57,21 @@ extension TextArmor {
     /// The `.pxenc` file at `url` as a text block, decrypted by pasting it into the text window
     /// (a message) or saving it as a file again (`saveBlock`). Its bytes are copied unchanged, so
     /// the block keeps the file's password, keyfile and hidden name.
-    public static func block(forEncryptedFileAt url: URL) throws -> String {
+    public static func block(forEncryptedFileAt url: URL, style: BlockStyle = .block) throws -> String {
         guard fitsInBlock(fileAt: url) else {
             guard FileManager.default.fileExists(atPath: url.path) else { throw CocoaError(.fileNoSuchFile) }
             throw EncryptionError.tooLargeForTextBlock(limit: maximumFileByteCount)
         }
-        guard EncryptedFileInspector.header(at: url) != nil else { throw EncryptionError.notAnEncryptedFile }
-        return wrap(try Data(contentsOf: url))
+        return try block(forEncryptedData: try Data(contentsOf: url), style: style)
+    }
+
+    /// `block(forEncryptedFileAt:)` for bytes already read, e.g. from a pipe.
+    public static func block(forEncryptedData data: Data, style: BlockStyle = .block) throws -> String {
+        guard UInt64(data.count) <= maximumFileByteCount else {
+            throw EncryptionError.tooLargeForTextBlock(limit: maximumFileByteCount)
+        }
+        guard (try? EncryptedFileHeader(parsing: data)) != nil else { throw EncryptionError.notAnEncryptedFile }
+        return style.encode(data)
     }
 
     /// Writes the block in `text`, in any `BlockStyle`, as a `.pxenc` file in `directory`, under `preferredName`
