@@ -38,7 +38,7 @@ password to get the original back.
   All styles are the same AES-256 encryption — a disguise only makes
   the message not *look* encrypted — and any of them is recognised when pasted on its own
 - My Key and Contacts (Settings): your own public key to give to people, and the keys people give
-  you, each with a fingerprint to compare so a swapped key is noticed. Keys can also be exchanged as QR codes
+  you, each with a fingerprint to compare so a swapped key is noticed. Contacts can be renamed and backed up to a text file. Keys can also be exchanged as QR codes
   (scan with the iPhone camera, or read from a photo or screenshot). Choose a contact under
   *Encrypt for* to seal files or text messages only they can open, with no password; files sent to you open
   with your key and say who sent them ("From Sara", or an unknown sender with the key's fingerprint)

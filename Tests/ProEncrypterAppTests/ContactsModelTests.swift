@@ -51,4 +51,39 @@ final class ContactsModelTests: XCTestCase {
         XCTAssertEqual(ContactsModel.fingerprint(of: "see " + card.text), card.fingerprint)
         XCTAssertNil(ContactsModel.fingerprint(of: "nothing"))
     }
+
+    func testABackupRestoresOnAnotherDeviceWithNamesAndKeys() throws {
+        let sara = IdentityKey.generate().publicCard
+        let ali = IdentityKey.generate().publicCard
+        let model = ContactsModel(store: ContactStore(defaults: defaults))
+        try model.add(name: "Sara Ahmadi", keyText: sara.text)
+        try model.add(name: "Ali", keyText: ali.text)
+        let backup = model.backupText()
+        XCTAssertTrue(backup.hasPrefix(ContactsModel.backupHeader))
+
+        let other = ContactsModel(store: ContactStore(defaults: .ephemeral()))
+        XCTAssertEqual(try other.restore(fromBackup: backup), ContactsModel.ImportResult(added: 2, skipped: 0))
+        XCTAssertEqual(other.contacts.map(\.name), ["Ali", "Sara Ahmadi"], "names with spaces survive")
+        XCTAssertEqual(other.name(of: sara), "Sara Ahmadi")
+    }
+
+    func testRestoringKeepsRenamesAndSkipsTheOwnKeyAndJunk() throws {
+        let own = IdentityKey.generate().publicCard
+        let sara = IdentityKey.generate().publicCard
+        let model = ContactsModel(store: ContactStore(defaults: defaults)) { own }
+        try model.add(name: "Sara", keyText: sara.text)
+        let backup = model.backupText()
+        model.rename(model.contacts[0], to: "Sara (work)")
+
+        let edited = backup + own.text + " Me\n" + "pxkey1:broken Someone\nrandom notes\n"
+        XCTAssertEqual(try model.restore(fromBackup: edited), ContactsModel.ImportResult(added: 0, skipped: 3))
+        XCTAssertEqual(model.contacts.map(\.name), ["Sara (work)"])
+    }
+
+    func testAFileWithoutContactsIsReported() {
+        let model = ContactsModel(store: ContactStore(defaults: defaults))
+        XCTAssertThrowsError(try model.restore(fromBackup: "shopping list\nmilk")) {
+            XCTAssertEqual($0 as? ContactsModel.AddError, .noContactsInFile)
+        }
+    }
 }

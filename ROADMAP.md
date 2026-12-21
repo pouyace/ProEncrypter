@@ -6,12 +6,14 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Contacts: rename from the list, and back up / restore the contacts list as a file
+- [ ] Contacts: "Add to Contacts" straight from an unknown sender's label (the key is already known)
+- [ ] Batch encrypt for several people at once (one file per contact, or one archive per contact)
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
 ## Done
 
+- [x] Contacts: rename from the list (Mac pencil button, iPhone swipe or menu); back up / restore the list as a text file
 - [x] Sender check: files and messages for a person are signed with My Key (format v5); opened ones say "From Sara" or "From an unknown sender" with the key's fingerprint
 - [x] Contacts: QR codes — My Key shown as a code; add a contact by scanning it (iPhone camera) or from a photo/screenshot (Mac and iPhone)
 - [x] Share with a person (3b): encrypt text messages for a contact (any block style); blocks sent to me open without a password
@@ -1019,3 +1021,14 @@ architecture review in the log at the bottom.
   Settings scene was given it — the "Encrypt for" picker would have crashed at runtime. The
   window and the text sheet now get it explicitly. CI compiles views but does not render them;
   noted for the manual Mac check.
+
+### Iteration 65 — renaming contacts, backing them up
+- `ContactsModel.backupText()` writes a header line and one `pxkey1:… Name` line per contact:
+  readable, diff-able, and every line also works pasted into Add Contact. `restore(fromBackup:)`
+  goes through `add`, so every rule (own key, duplicates, broken keys) applies unchanged;
+  keys already saved keep their current name, so an old backup never undoes a rename.
+- Mac: a pencil button opens a rename alert; Back Up / Restore buttons with save/open panels.
+  iPhone: Rename in the swipe actions and context menu; Back Up hands the file to the share
+  sheet, Restore uses the file importer (security-scoped access opened for other apps' files).
+- Review: a stray `@discardableResult` had drifted from `add` onto `name(of:)` in iteration 64;
+  moved back.

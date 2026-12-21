@@ -9,6 +9,9 @@ struct ContactsSection: View {
     @State private var name = ""
     @State private var keyText = ""
     @State private var problem: String?
+    @State private var renaming: Contact?
+    @State private var newName = ""
+    @State private var backupMessage: String?
 
     var body: some View {
         Section {
@@ -22,6 +25,13 @@ struct ContactsSection: View {
                             .textSelection(.enabled)
                     }
                     Spacer()
+                    Button {
+                        newName = contact.name
+                        renaming = contact
+                    } label: { Image(systemName: "pencil") }
+                        .buttonStyle(.borderless)
+                        .help("Rename Contact")
+                        .accessibilityLabel("Rename Contact")
                     Button(role: .destructive) { contacts.remove(contact) } label: { Image(systemName: "trash") }
                         .buttonStyle(.borderless)
                         .help("Remove Contact")
@@ -54,10 +64,54 @@ struct ContactsSection: View {
                 Button("Add Contact", action: add)
                     .disabled(name.isEmpty || keyText.isEmpty)
             }
+            HStack {
+                if let backupMessage {
+                    Text(backupMessage)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Back Up Contacts…", action: backUp)
+                    .disabled(contacts.contacts.isEmpty)
+                    .help("Save the list as a text file, to restore it later or on another Mac")
+                Button("Restore Contacts…", action: restore)
+                    .help("Add the contacts from a backup file; contacts already saved keep their names")
+            }
         } header: {
             Label("Contacts", systemImage: "person.2")
         }
         .onChange(of: keyText) { _ in problem = nil }
+        .alert("Rename Contact", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $newName)
+            Button("Rename") { renaming.map { contacts.rename($0, to: newName) } }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private func backUp() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = ContactsModel.backupFileName
+        panel.allowedContentTypes = [.plainText]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try Data(contacts.backupText().utf8).write(to: url, options: .atomic)
+            backupMessage = String(localized: "Contacts saved.")
+        } catch {
+            backupMessage = error.localizedDescription
+        }
+    }
+
+    private func restore() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.plainText]
+        panel.prompt = String(localized: "Restore")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            backupMessage = ContactsModel.summary(of: try contacts.restore(fromBackup: text))
+        } catch {
+            backupMessage = error.localizedDescription
+        }
     }
 
     private func readQRCode() {

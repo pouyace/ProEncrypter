@@ -1,11 +1,16 @@
 import EncryptionCore
 import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Settings › Contacts: people to encrypt files for. Swipe to remove, + to add from a pasted key.
 struct PhoneContactsView: View {
     @ObservedObject var contacts: ContactsModel
     @State private var isAdding = false
+    @State private var renaming: Contact?
+    @State private var newName = ""
+    @State private var isRestoring = false
+    @State private var backupMessage: String?
 
     var body: some View {
         List {
@@ -22,8 +27,28 @@ struct PhoneContactsView: View {
                 }
                 .swipeActions {
                     Button(role: .destructive) { contacts.remove(contact) } label: { Label("Remove", systemImage: "trash") }
+                    Button { beginRename(contact) } label: { Label("Rename", systemImage: "pencil") }
+                        .tint(.indigo)
+                }
+                .contextMenu {
+                    Button { beginRename(contact) } label: { Label("Rename", systemImage: "pencil") }
                 }
             }
+            Section {
+                Button { backUp() } label: { Label("Back Up Contacts", systemImage: "square.and.arrow.up") }
+                    .disabled(contacts.contacts.isEmpty)
+                Button { isRestoring = true } label: { Label("Restore Contacts", systemImage: "square.and.arrow.down") }
+            } footer: {
+                Text(backupMessage ?? String(localized: "A backup is a text file with each contact's key and name. Restoring adds the contacts that are not saved yet."))
+            }
+        }
+        .alert("Rename Contact", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $newName)
+            Button("Rename") { renaming.map { contacts.rename($0, to: newName) } }
+            Button("Cancel", role: .cancel) {}
+        }
+        .fileImporter(isPresented: $isRestoring, allowedContentTypes: [.plainText, .text]) { result in
+            restore(result)
         }
         .navigationTitle("Contacts")
         .toolbar {
@@ -34,6 +59,35 @@ struct PhoneContactsView: View {
         }
         .sheet(isPresented: $isAdding) {
             PhoneAddContactView(contacts: contacts)
+        }
+    }
+
+    private func beginRename(_ contact: Contact) {
+        newName = contact.name
+        renaming = contact
+    }
+
+    /// Written to a temporary file and handed to the share sheet (Save to Files, AirDrop…).
+    private func backUp() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(ContactsModel.backupFileName)
+        do {
+            try Data(contacts.backupText().utf8).write(to: url, options: .atomic)
+            ShareSheet.present([url])
+        } catch {
+            backupMessage = error.localizedDescription
+        }
+    }
+
+    private func restore(_ result: Result<URL, Error>) {
+        do {
+            let url = try result.get()
+            // Files from other apps' folders need their security scope opened.
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let text = try String(contentsOf: url, encoding: .utf8)
+            backupMessage = ContactsModel.summary(of: try contacts.restore(fromBackup: text))
+        } catch {
+            backupMessage = error.localizedDescription
         }
     }
 }
