@@ -79,11 +79,6 @@ protocol FileProcessing: Sendable {
 }
 
 extension FileProcessing {
-        if settings.recipients.count > 1, let first = urls.first {
-            return try await forEachRecipient(of: settings, besides: first, progress: progress) { single, progress in
-                try await encryptArchive(urls, named: name, settings: single, progress: progress)
-            }
-        }
     func sender(ofEncryptedFileAt url: URL) -> PublicKeyCard? { nil }
 }
 
@@ -230,6 +225,11 @@ struct FileProcessingService: FileProcessing {
         settings: ProcessingSettings,
         progress: @escaping ProgressHandler
     ) async throws -> URL {
+        if settings.recipients.count > 1, let first = urls.first {
+            return try await forEachRecipient(of: settings, besides: first, progress: progress) { single, progress in
+                try await encryptArchive(urls, named: name, settings: single, progress: progress)
+            }
+        }
         guard let first = urls.first else { throw CocoaError(.fileNoSuchFile) }
         let directory = settings.outputDirectory ?? first.deletingLastPathComponent()
         let (workflow, password) = try encryptingWorkflow(settings)
