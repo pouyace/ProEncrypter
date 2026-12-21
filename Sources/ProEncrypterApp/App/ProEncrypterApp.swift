@@ -70,6 +70,10 @@ struct ProEncrypterApp: App {
                 // The "Encrypt for" pickers in the main window and the text sheet read Contacts.
                 .environmentObject(identity)
                 .environmentObject(contacts)
+                .addingSenders(to: contacts) { [viewModel, textModel] in
+                    viewModel.refreshSenders()
+                    textModel.refreshSender()
+                }
                 .frame(minWidth: 580, minHeight: 680)
                 .onAppear {
                     // Files opened from Finder / the Dock join the queue, even those that

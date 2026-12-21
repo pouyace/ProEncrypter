@@ -36,6 +36,11 @@ struct ContentView: View {
                     .sheet(isPresented: $textModel.isPresented, onDismiss: textModel.dismiss) {
                         TextEncryptionSheet(model: textModel)
                             .environmentObject(contacts)
+                            // A sheet presents its own alerts.
+                            .addingSenders(to: contacts) { [viewModel, textModel] in
+                                viewModel.refreshSenders()
+                                textModel.refreshSender()
+                            }
                     }
                 ActionBar(viewModel: viewModel)
             }

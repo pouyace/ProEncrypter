@@ -82,6 +82,21 @@ final class EncryptionViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.items[1].sender?.fingerprint, stranger.fingerprint)
     }
 
+    func testAddingAnUnknownSenderRenamesItsLabel() async {
+        let stranger = IdentityKey.generate().publicCard
+        processor.senders = [locked: stranger]
+        viewModel.add([locked])
+        viewModel.password = "x"
+        await viewModel.start()?.value
+        let unknown = try? XCTUnwrap(viewModel.items[0].sender)
+        XCTAssertEqual(unknown?.isKnown, false)
+        XCTAssertEqual(unknown?.keyText, stranger.text, "enough to add the contact")
+
+        viewModel.contactName = { $0 == stranger ? "Reza" : nil }
+        viewModel.refreshSenders()
+        XCTAssertEqual(viewModel.items[0].sender, MessageSender(card: stranger, contactName: "Reza"))
+    }
+
     func testAFileThatFailsToOpenShowsNoSender() async {
         processor.senders = [locked: IdentityKey.generate().publicCard]
         processor.failingFiles = [locked]

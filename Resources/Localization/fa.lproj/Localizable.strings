@@ -352,3 +352,8 @@
 "Save the list as a text file, to restore it later or on another Mac" = "فهرست را به صورت فایل متنی ذخیره کنید تا بعداً یا روی مک دیگری بازیابی شود";
 "Add the contacts from a backup file; contacts already saved keep their names" = "مخاطبان یک فایل پشتیبان را اضافه کنید؛ مخاطبان ذخیره‌شده نامشان را حفظ می‌کنند";
 "A backup is a text file with each contact's key and name. Restoring adds the contacts that are not saved yet." = "پشتیبان یک فایل متنی با کلید و نام هر مخاطب است. بازیابی، مخاطبانی را که هنوز ذخیره نشده‌اند اضافه می‌کند.";
+
+/* Add a sender to Contacts */
+"Add to Contacts…" = "افزودن به مخاطبان…";
+"Add to Contacts" = "افزودن به مخاطبان";
+"Could Not Add Contact" = "افزودن مخاطب ممکن نشد";

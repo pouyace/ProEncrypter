@@ -21,6 +21,11 @@ final class TextEncryptionModel: ObservableObject {
     @Published private(set) var sender: MessageSender?
     /// Names a sender's key from Contacts; set by the app.
     var contactName: (PublicKeyCard) -> String? = { _ in nil }
+
+    /// Re-names the sender shown, e.g. after it was added to Contacts.
+    func refreshSender() {
+        sender = sender?.renamed(using: contactName)
+    }
     @Published private(set) var errorMessage: String?
     @Published private(set) var isWorking = false
     /// Receives a block saved as a file (`saveBlockAsFile`), e.g. to add it to the queue.

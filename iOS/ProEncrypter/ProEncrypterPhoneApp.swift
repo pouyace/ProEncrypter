@@ -80,6 +80,10 @@ struct ProEncrypterPhoneApp: App {
             .environmentObject(preferences)
             .environmentObject(identity)
             .environmentObject(contacts)
+            .addingSenders(to: contacts) { [viewModel, textModel] in
+                viewModel.refreshSenders()
+                textModel.refreshSender()
+            }
             .onReceive(Timer.publish(every: 15, on: .main, in: .common).autoconnect()) { _ in
                 viewModel.clearPasswordIfIdle()
             }

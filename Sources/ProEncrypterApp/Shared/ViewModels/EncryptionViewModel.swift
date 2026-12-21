@@ -24,6 +24,13 @@ final class EncryptionViewModel: ObservableObject {
     @Published var recipient: Contact?
     /// Names a sender's key from Contacts; set by the app (`ContactsModel.name(of:)`).
     var contactName: (PublicKeyCard) -> String? = { _ in nil }
+
+    /// Re-names the senders shown in the list, e.g. after one was added to Contacts.
+    func refreshSenders() {
+        for index in items.indices {
+            items[index].sender = items[index].sender?.renamed(using: contactName)
+        }
+    }
     /// The outcome of the last successful "Verify Integrity", shown until dismissed.
     @Published var verification: VerificationReport?
 

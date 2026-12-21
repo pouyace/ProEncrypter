@@ -6,13 +6,13 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Contacts: "Add to Contacts" straight from an unknown sender's label (the key is already known)
 - [ ] Batch encrypt for several people at once (one file per contact, or one archive per contact)
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
 ## Done
 
+- [x] Contacts: "Add to Contacts…" straight from an unknown sender's label (files and messages, Mac and iPhone)
 - [x] Contacts: rename from the list (Mac pencil button, iPhone swipe or menu); back up / restore the list as a text file
 - [x] Sender check: files and messages for a person are signed with My Key (format v5); opened ones say "From Sara" or "From an unknown sender" with the key's fingerprint
 - [x] Contacts: QR codes — My Key shown as a code; add a contact by scanning it (iPhone camera) or from a photo/screenshot (Mac and iPhone)
@@ -1032,3 +1032,13 @@ architecture review in the log at the bottom.
   sheet, Restore uses the file importer (security-scoped access opened for other apps' files).
 - Review: a stray `@discardableResult` had drifted from `add` onto `name(of:)` in iteration 64;
   moved back.
+
+### Iteration 66 — adding an unknown sender
+- `MessageSender` keeps the sender's key line, so an unknown sender's label offers
+  "Add to Contacts…": a name prompt that shows the fingerprint, then the usual
+  `ContactsModel.add`. Labels already on screen are re-named at once
+  (`refreshSenders` / `refreshSender`, via `MessageSender.renamed(using:)`).
+- Review: the action reaches `SenderLabel` as an environment value set by one
+  `addingSenders(to:onAdded:)` modifier at each root (Mac window, Mac text sheet, iPhone app),
+  instead of threading the contacts model through every row. The Share extension sets none,
+  so its rows show the label without the button — it has no Contacts screen.
