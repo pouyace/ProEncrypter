@@ -35,7 +35,7 @@ struct PasswordPanel: View {
             }
 
             if !contacts.contacts.isEmpty {
-                RecipientsMenu(viewModel: viewModel, contacts: contacts.contacts)
+                RecipientsMenu(selection: $viewModel.recipients, contacts: contacts.contacts)
                     .help("Encrypt new files for a contact's key: only they can open them, no password needed")
                 if viewModel.recipients.count == 1 {
                     Label("New files open only on this person's device, with their key.", systemImage: "person.crop.circle.badge.checkmark")

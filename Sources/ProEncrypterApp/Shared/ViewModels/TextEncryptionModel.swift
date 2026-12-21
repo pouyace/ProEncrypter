@@ -15,7 +15,16 @@ final class TextEncryptionModel: ObservableObject {
     @Published var password = ""
     /// "Encrypt for": seal new messages for this person instead of the password.
     /// Changing it invalidates an encrypted result, which was sealed for someone else.
-    @Published var recipient: Contact? { didSet { if recipient != oldValue, mode == .encrypt { clearResult() } } }
+    @Published var recipients: [Contact] = [] { didSet { if recipients != oldValue, mode == .encrypt { clearResult() } } }
+    /// With several recipients: one block per person, shown and copied separately (a disguised
+    /// block must be pasted on its own, so they cannot share one text).
+    @Published private(set) var blocksForPeople: [PersonBlock] = []
+
+    struct PersonBlock: Identifiable, Equatable {
+        let id: Contact.ID
+        let name: String
+        let block: String
+    }
     @Published private(set) var result: String?
     /// Who sent the decrypted message, when it was sent to My Key.
     @Published private(set) var sender: MessageSender?
@@ -63,12 +72,15 @@ final class TextEncryptionModel: ObservableObject {
             if mode == .encrypt, let result {
                 self.result = BlockStyle.container(in: result).map(newValue.encode)
             }
+            blocksForPeople = blocksForPeople.map { person in
+                PersonBlock(id: person.id, name: person.name, block: BlockStyle.container(in: person.block).map(newValue.encode) ?? person.block)
+            }
         }
     }
     /// A password is needed unless the message is for a person, or the block was sent to My Key.
     var needsPassword: Bool {
         switch mode {
-        case .encrypt: return recipient == nil
+        case .encrypt: return recipients.isEmpty
         case .decrypt: return !TextEncryptor.isForRecipient(input)
         }
     }
@@ -96,7 +108,7 @@ final class TextEncryptionModel: ObservableObject {
         let level = preferencesModel.preferences.securityLevel
         let style = style
         let keyfile = keyfile?.keyfile
-        let recipient = recipient?.card
+        let recipients = recipients.compactMap { contact in contact.card.map { (contact, $0) } }
         isWorking = true
         clearResult()
 
@@ -105,7 +117,20 @@ final class TextEncryptionModel: ObservableObject {
             do {
                 switch mode {
                 case .encrypt:
-                    result = try await sealer.encrypt(input, password: password, securityLevel: level, style: style, keyfile: keyfile, recipient: recipient)
+                    if recipients.count > 1 {
+                        var blocks: [PersonBlock] = []
+                        for (contact, card) in recipients {
+                            let block = try await sealer.encrypt(
+                                input, password: password, securityLevel: level, style: style, keyfile: keyfile, recipient: card
+                            )
+                            blocks.append(PersonBlock(id: contact.id, name: contact.name, block: block))
+                        }
+                        blocksForPeople = blocks
+                    } else {
+                        result = try await sealer.encrypt(
+                            input, password: password, securityLevel: level, style: style, keyfile: keyfile, recipient: recipients.first?.1
+                        )
+                    }
                 case .decrypt:
                     result = try await sealer.decrypt(input, password: password, keyfile: keyfile)
                     // Only now, after it opened, is the sender proven.
@@ -147,6 +172,7 @@ final class TextEncryptionModel: ObservableObject {
 
     private func clearResult() {
         result = nil
+        blocksForPeople = []
         sender = nil
         errorMessage = nil
     }

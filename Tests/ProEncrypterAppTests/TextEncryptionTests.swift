@@ -25,14 +25,14 @@ final class TextEncryptionModelTests: XCTestCase {
     func testAMessageForAPersonNeedsNoPasswordAndOpensWithTheirKey() async throws {
         model.input = "lunch at one?"
         XCTAssertFalse(model.canRun)
-        model.recipient = Contact(id: UUID(), name: "Me", keyText: identity.publicCard.text)
+        model.recipients = [Contact(id: UUID(), name: "Me", keyText: identity.publicCard.text)]
         XCTAssertFalse(model.needsPassword)
         XCTAssertTrue(model.canRun)
         await model.run()?.value
         let block = try XCTUnwrap(model.result)
         XCTAssertTrue(TextEncryptor.isForRecipient(block))
 
-        model.recipient = nil
+        model.recipients = []
         model.contactName = { [identity] in $0 == identity.publicCard ? "Me" : nil }
         model.input = block
         XCTAssertEqual(model.mode, .decrypt)
@@ -43,6 +43,49 @@ final class TextEncryptionModelTests: XCTestCase {
         XCTAssertEqual(model.sender, MessageSender(card: identity.publicCard, contactName: "Me"))
         model.input = "something else"
         XCTAssertNil(model.sender, "editing clears it with the result")
+    }
+
+    func testAMessageForSeveralPeopleGivesEachTheirOwnBlock() async throws {
+        let ali = IdentityKey.generate()
+        model.input = "lunch at one?"
+        model.recipients = [
+            Contact(id: UUID(), name: "Me", keyText: identity.publicCard.text),
+            Contact(id: UUID(), name: "Ali", keyText: ali.publicCard.text),
+        ]
+        await model.run()?.value
+        XCTAssertNil(model.result)
+        XCTAssertEqual(model.blocksForPeople.map(\.name), ["Me", "Ali"])
+        XCTAssertNotEqual(model.blocksForPeople[0].block, model.blocksForPeople[1].block)
+
+        // Re-styling changes every block without encrypting again.
+        let before = model.blocksForPeople
+        model.style = .emoji
+        XCTAssertEqual(model.blocksForPeople.count, 2)
+        XCTAssertEqual(model.blocksForPeople[0].block.count < before[0].block.count, true)
+
+        // My block opens for me (the test service's identity); Ali's does not.
+        let mine = model.blocksForPeople[0].block
+        let alis = model.blocksForPeople[1].block
+        model.recipients = []
+        model.input = mine
+        await model.run()?.value
+        XCTAssertEqual(model.result, "lunch at one?")
+        model.input = alis
+        await model.run()?.value
+        XCTAssertNil(model.result)
+        XCTAssertNotNil(model.errorMessage)
+    }
+
+    func testChangingTheRecipientsClearsTheBlocks() async {
+        model.input = "hi"
+        model.recipients = [
+            Contact(id: UUID(), name: "Me", keyText: identity.publicCard.text),
+            Contact(id: UUID(), name: "Again", keyText: IdentityKey.generate().publicCard.text),
+        ]
+        await model.run()?.value
+        XCTAssertEqual(model.blocksForPeople.count, 2)
+        model.recipients.removeLast()
+        XCTAssertTrue(model.blocksForPeople.isEmpty, "they were sealed for the old choice")
     }
 
     func testABlockForSomeoneElseSaysSo() async throws {

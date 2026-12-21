@@ -28,7 +28,7 @@ struct PhoneTextView: View {
                 if model.mode == .encrypt {
                     Section {
                         if !contacts.contacts.isEmpty {
-                            RecipientPicker(selection: $model.recipient, contacts: contacts.contacts)
+                            RecipientsMenu(selection: $model.recipients, contacts: contacts.contacts)
                         }
                         Picker("Style", selection: $model.style) {
                             ForEach(BlockStyle.allCases) { style in
@@ -70,6 +70,21 @@ struct PhoneTextView: View {
                 if let message = model.errorMessage {
                     Section {
                         Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                    }
+                }
+                ForEach(model.blocksForPeople) { person in
+                    Section {
+                        Text(person.block)
+                            .font(model.style == .block ? .system(.footnote, design: .monospaced) : .body)
+                            .lineLimit(4)
+                            .textSelection(.enabled)
+                        // A block is ciphertext: an ordinary copy, not the expiring private one.
+                        Button { UIPasteboard.general.string = person.block } label: { Label("Copy", systemImage: "doc.on.doc") }
+                        Button { ShareSheet.present([person.block]) } label: {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                        }
+                    } header: {
+                        Text(String(localized: "For") + " " + person.name)
                     }
                 }
                 if let result = model.result {

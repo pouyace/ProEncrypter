@@ -6,13 +6,13 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Text: encrypt one message for several people (one block each, copied or shared together)
 - [ ] Files: "Send…" after encrypting for a contact (share sheet / Mail with the right copy attached)
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
 ## Done
 
+- [x] Text: one message for several people — one block each, in any style, each with its own Copy (and Share on iPhone)
 - [x] Mac Settings: fixed height (560 pt) with a visible scroll bar instead of growing taller than the screen
 - [x] Encrypt for several people at once: tick contacts under "Encrypt for"; each gets their own copy (or archive) in a "For <name>" folder
 - [x] Contacts: "Add to Contacts…" straight from an unknown sender's label (files and messages, Mac and iPhone)
@@ -1058,3 +1058,14 @@ architecture review in the log at the bottom.
   characters, never hidden, at most 100 characters.
 - Review: the fan-out lives in the service, behind the existing `process`/`encryptArchive`
   calls, so the view model, the row states and the batch summary did not change.
+
+### Iteration 68 — one message for several people
+- The text screen uses the same tick-menu as files. With several people the model makes one
+  block per person (`blocksForPeople`); each is shown under "For <name>" with its own Copy
+  (and Share on iPhone). They are not joined into one text: a disguised block must be pasted
+  on its own, so one text with several blocks would not open.
+- Changing the style re-writes every block from its container (no new encryption), and
+  changing the people clears them, as for a single result.
+- Review: `RecipientsMenu` now takes a `Binding<[Contact]>` and the toggle is an `Array`
+  extension, so files and text share one control; the single-choice `RecipientPicker` and
+  the view model's `toggleRecipient` are gone (file renamed to `RecipientsMenu.swift`).

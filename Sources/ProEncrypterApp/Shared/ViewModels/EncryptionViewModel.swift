@@ -27,15 +27,6 @@ final class EncryptionViewModel: ObservableObject {
     var contactName: (PublicKeyCard) -> String? = { _ in nil }
 
     /// Re-names the senders shown in the list, e.g. after one was added to Contacts.
-    /// Adds or removes `contact` from "Encrypt for".
-    func toggleRecipient(_ contact: Contact) {
-        if let index = recipients.firstIndex(where: { $0.id == contact.id }) {
-            recipients.remove(at: index)
-        } else {
-            recipients.append(contact)
-        }
-    }
-
     func refreshSenders() {
         for index in items.indices {
             items[index].sender = items[index].sender?.renamed(using: contactName)

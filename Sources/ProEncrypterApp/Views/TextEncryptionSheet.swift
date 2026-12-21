@@ -21,7 +21,7 @@ struct TextEncryptionSheet: View {
                 .accessibilityLabel("Message")
 
             if model.mode == .encrypt && !contacts.contacts.isEmpty {
-                RecipientPicker(selection: $model.recipient, contacts: contacts.contacts)
+                RecipientsMenu(selection: $model.recipients, contacts: contacts.contacts)
             }
 
             if model.needsPassword {
@@ -57,6 +57,16 @@ struct TextEncryptionSheet: View {
             }
             if let result = model.result {
                 resultView(result)
+            }
+            if !model.blocksForPeople.isEmpty {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(model.blocksForPeople) { person in
+                            PersonBlockRow(person: person, isMonospaced: model.style == .block)
+                        }
+                    }
+                }
+                .frame(maxHeight: 260)
             }
 
             footer
@@ -139,6 +149,38 @@ struct TextEncryptionSheet: View {
             Button(model.mode == .decrypt ? "Decrypt" : "Encrypt") { model.run() }
                 .keyboardShortcut(.defaultAction)
                 .disabled(!model.canRun)
+        }
+    }
+}
+
+/// One person's block when a message is encrypted for several: their name, the block, Copy.
+private struct PersonBlockRow: View {
+    let person: TextEncryptionModel.PersonBlock
+    let isMonospaced: Bool
+    @State private var didCopy = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                // Appended, not interpolated, so the name carries no invisible bidi marks.
+                Text(String(localized: "For") + " " + person.name)
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Button {
+                    SensitiveClipboard.shared.copy(person.block, sensitive: false)
+                    didCopy = true
+                } label: {
+                    Label(didCopy ? "Copied" : "Copy", systemImage: didCopy ? "checkmark" : "doc.on.doc")
+                }
+                .buttonStyle(.borderless)
+            }
+            Text(person.block)
+                .font(isMonospaced ? .system(.caption, design: .monospaced) : .caption)
+                .lineLimit(3)
+                .textSelection(.enabled)
+                .padding(6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
         }
     }
 }
