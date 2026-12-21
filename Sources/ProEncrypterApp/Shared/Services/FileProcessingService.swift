@@ -13,8 +13,25 @@ struct ProcessingSettings: Sendable {
     var remembersPassword = false
     /// A second secret next to the password; never saved anywhere.
     var keyfile: Keyfile?
-    /// Encrypt for this person's public key instead of the password.
-    var recipient: PublicKeyCard?
+    /// Encrypt for these people's public keys instead of the password. With more than one, each
+    /// gets their own copy in a folder named after them ("For Sara").
+    var recipients: [Recipient] = []
+}
+
+/// Someone to encrypt for: their key, and the name used for their folder.
+struct Recipient: Equatable, Sendable {
+    let name: String
+    let card: PublicKeyCard
+
+    /// "For Sara" — made safe as one folder name (no slashes or colons, never hidden).
+    var folderName: String {
+        let cleaned = name
+            .components(separatedBy: CharacterSet(charactersIn: "/:\\").union(.newlines).union(.controlCharacters))
+            .joined(separator: "-")
+            .trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: ".")))
+        // Appended, not interpolated, so no invisible bidi marks end up in a file name.
+        return String(localized: "For") + " " + (cleaned.isEmpty ? String(localized: "Contact") : String(cleaned.prefix(100)))
+    }
 }
 
 /// What can be learned about a file before processing it, without a password.
@@ -62,6 +79,11 @@ protocol FileProcessing: Sendable {
 }
 
 extension FileProcessing {
+        if settings.recipients.count > 1, let first = urls.first {
+            return try await forEachRecipient(of: settings, besides: first, progress: progress) { single, progress in
+                try await encryptArchive(urls, named: name, settings: single, progress: progress)
+            }
+        }
     func sender(ofEncryptedFileAt url: URL) -> PublicKeyCard? { nil }
 }
 
@@ -96,10 +118,10 @@ struct FileProcessingService: FileProcessing {
 
     /// Recipient files ignore the password: a fixed placeholder goes in, the key does the work.
     private func encryptingWorkflow(_ settings: ProcessingSettings) throws -> (EncryptionWorkflow, password: String) {
-        if let recipient = settings.recipient {
+        if let recipient = settings.recipients.first {
             // Signed with My Key so the person sees who sent it. A new deriver per output: each
             // file gets its own one-off key.
-            let deriver = try RecipientKeyDeriver(recipient: recipient, sender: identity())
+            let deriver = try RecipientKeyDeriver(recipient: recipient.card, sender: identity())
             return (makeWorkflow(settings.securityLevel, deriver),
                     RecipientKeyDeriver.placeholderPassword)
         }
@@ -149,6 +171,11 @@ struct FileProcessingService: FileProcessing {
         settings: ProcessingSettings,
         progress: @escaping ProgressHandler
     ) async throws -> URL {
+        if operation == .encrypt, settings.recipients.count > 1 {
+            return try await forEachRecipient(of: settings, besides: url, progress: progress) { single, progress in
+                try await process(url, operation: .encrypt, settings: single, progress: progress)
+            }
+        }
         let directory = settings.outputDirectory ?? url.deletingLastPathComponent()
         let passwords = passwords
         let workflow: EncryptionWorkflow
@@ -222,11 +249,35 @@ struct FileProcessingService: FileProcessing {
         }
     }
 
+    /// One copy per person, each in their own folder; returns the last copy. The originals are
+    /// removed (if asked) only after the last copy, so every person gets one.
+    private func forEachRecipient(
+        of settings: ProcessingSettings,
+        besides source: URL,
+        progress: @escaping ProgressHandler,
+        encrypt: (ProcessingSettings, @escaping ProgressHandler) async throws -> URL
+    ) async throws -> URL {
+        let base = settings.outputDirectory ?? source.deletingLastPathComponent()
+        let count = settings.recipients.count
+        var last: URL?
+        for (index, recipient) in settings.recipients.enumerated() {
+            try Task.checkCancellation()
+            var single = settings
+            single.recipients = [recipient]
+            single.outputDirectory = base.appendingPathComponent(recipient.folderName, isDirectory: true)
+            single.encryptionOptions.removesOriginal = settings.encryptionOptions.removesOriginal && index == count - 1
+            try FileManager.default.createDirectory(at: single.outputDirectory!, withIntermediateDirectories: true)
+            last = try await encrypt(single) { value in progress((Double(index) + value) / Double(count)) }
+        }
+        guard let last else { throw CocoaError(.fileNoSuchFile) }
+        return last
+    }
+
     /// Best effort: the file is already safely encrypted, so a Keychain failure must not undo
     /// that — the user still knows the password they typed.
     private static func rememberPassword(of output: URL, settings: ProcessingSettings, in passwords: RememberedPasswords) {
         // Nothing to remember for a person's key: the placeholder is not a secret.
-        guard settings.remembersPassword, settings.recipient == nil else { return }
+        guard settings.remembersPassword, settings.recipients.isEmpty else { return }
         try? passwords.remember(settings.password, forEncryptedFileAt: output)
     }
 

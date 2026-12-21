@@ -6,12 +6,14 @@ architecture review in the log at the bottom.
 
 ## Backlog (top = next)
 
-- [ ] Batch encrypt for several people at once (one file per contact, or one archive per contact)
+- [ ] Text: encrypt one message for several people (one block each, copied or shared together)
+- [ ] Files: "Send…" after encrypting for a contact (share sheet / Mail with the right copy attached)
 - [ ] Manual check on an iPhone: RTL layout of every screen with the Persian interface
 - [ ] Manual check on a real Mac: RTL layout of every screen with the Persian interface
 
 ## Done
 
+- [x] Encrypt for several people at once: tick contacts under "Encrypt for"; each gets their own copy (or archive) in a "For <name>" folder
 - [x] Contacts: "Add to Contacts…" straight from an unknown sender's label (files and messages, Mac and iPhone)
 - [x] Contacts: rename from the list (Mac pencil button, iPhone swipe or menu); back up / restore the list as a text file
 - [x] Sender check: files and messages for a person are signed with My Key (format v5); opened ones say "From Sara" or "From an unknown sender" with the key's fingerprint
@@ -1042,3 +1044,16 @@ architecture review in the log at the bottom.
   `addingSenders(to:onAdded:)` modifier at each root (Mac window, Mac text sheet, iPhone app),
   instead of threading the contacts model through every row. The Share extension sets none,
   so its rows show the label without the button — it has no Contacts screen.
+
+### Iteration 67 — several people at once
+- "Encrypt for" on files is now a menu of contacts to tick (`RecipientsMenu`); text keeps the
+  single picker, since one block is for one person. `ProcessingSettings.recipients` carries
+  `Recipient(name, card)`.
+- With more than one person, `FileProcessingService.forEachRecipient` makes one copy (or one
+  archive) per person in a "For <name>" folder next to the results, so copies never collide;
+  progress is split evenly; the original is removed (if asked) only after the last copy.
+  Each copy has its own one-off key, so one person's copy does not open for another (tested).
+- `Recipient.folderName` makes a name safe as one folder: no slashes, colons or control
+  characters, never hidden, at most 100 characters.
+- Review: the fan-out lives in the service, behind the existing `process`/`encryptArchive`
+  calls, so the view model, the row states and the batch summary did not change.

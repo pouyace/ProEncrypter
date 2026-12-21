@@ -9,7 +9,7 @@ struct PhonePasswordSection: View {
     var body: some View {
         Section {
             if !contacts.contacts.isEmpty {
-                RecipientPicker(selection: $viewModel.recipient, contacts: contacts.contacts)
+                RecipientsMenu(viewModel: viewModel, contacts: contacts.contacts)
             }
             PhonePasswordFields(viewModel: viewModel)
             PhoneKeyfileRow(viewModel: viewModel, chooseKeyfile: chooseKeyfile)

@@ -357,3 +357,9 @@
 "Add to Contacts…" = "افزودن به مخاطبان…";
 "Add to Contacts" = "افزودن به مخاطبان";
 "Could Not Add Contact" = "افزودن مخاطب ممکن نشد";
+
+/* Several recipients */
+"%lld people" = "%lld نفر";
+"Each person gets their own copy, in a folder named after them." = "هر نفر نسخهٔ خودش را در پوشه‌ای به نام خودش می‌گیرد.";
+"For" = "برای";
+"Contact" = "مخاطب";

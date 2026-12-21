@@ -35,10 +35,14 @@ struct PasswordPanel: View {
             }
 
             if !contacts.contacts.isEmpty {
-                RecipientPicker(selection: $viewModel.recipient, contacts: contacts.contacts)
+                RecipientsMenu(viewModel: viewModel, contacts: contacts.contacts)
                     .help("Encrypt new files for a contact's key: only they can open them, no password needed")
-                if viewModel.recipient != nil {
+                if viewModel.recipients.count == 1 {
                     Label("New files open only on this person's device, with their key.", systemImage: "person.crop.circle.badge.checkmark")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else if viewModel.recipients.count > 1 {
+                    Label("Each person gets their own copy, in a folder named after them.", systemImage: "person.2.crop.square.stack")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

@@ -134,7 +134,7 @@ final class FileProcessingServicePasswordTests: XCTestCase {
         try Data("for you".utf8).write(to: source)
 
         var sealing = settings(password: "", remember: true)
-        sealing.recipient = friend.publicCard
+        sealing.recipients = [Recipient(name: "Friend", card: friend.publicCard)]
         let encrypted = try await service(for: stranger).process(source, operation: .encrypt, settings: sealing, progress: { _ in })
         let inspection = service(for: friend).inspect(encrypted)
         XCTAssertTrue(inspection.isForRecipient)
@@ -155,6 +155,53 @@ final class FileProcessingServicePasswordTests: XCTestCase {
         opening.outputDirectory = output
         let decrypted = try await service(for: friend).process(encrypted, operation: .decrypt, settings: opening, progress: { _ in })
         XCTAssertEqual(try String(contentsOf: decrypted, encoding: .utf8), "for you")
+    }
+
+    func testSeveralPeopleEachGetTheirOwnCopyInTheirOwnFolder() async throws {
+        let sara = IdentityKey.generate()
+        let ali = IdentityKey.generate()
+        let me = IdentityKey.generate()
+        func service(for identity: IdentityKey) -> FileProcessingService {
+            FileProcessingService(passwords: passwords, identity: { identity })
+        }
+        let source = workspace.appendingPathComponent("plan.txt")
+        try Data("the plan".utf8).write(to: source)
+
+        var sealing = settings(password: "", remember: false)
+        sealing.recipients = [Recipient(name: "Sara", card: sara.publicCard), Recipient(name: "Ali/Work", card: ali.publicCard)]
+        sealing.encryptionOptions.removesOriginal = true
+        let recorder = ProgressRecorder()
+        let last = try await service(for: me).process(source, operation: .encrypt, settings: sealing) { recorder.record($0) }
+        let reported = recorder.values
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: source.path), "removed once, after the last copy")
+        XCTAssertEqual(last.deletingLastPathComponent().lastPathComponent, "For Ali-Work")
+        let forSara = try XCTUnwrap(FileManager.default.contentsOfDirectory(
+            at: workspace.appendingPathComponent("For Sara"), includingPropertiesForKeys: nil
+        ).first)
+        for (file, person) in [(forSara, sara), (last, ali)] {
+            let output = workspace.appendingPathComponent("opened-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+            var opening = settings(password: "", remember: false)
+            opening.outputDirectory = output
+            let opened = try await service(for: person).process(file, operation: .decrypt, settings: opening, progress: { _ in })
+            XCTAssertEqual(try String(contentsOf: opened, encoding: .utf8), "the plan")
+        }
+        do {
+            _ = try await service(for: ali).verify(forSara, password: "", keyfile: nil, progress: { _ in })
+            XCTFail("Sara's copy is hers alone")
+        } catch {
+            XCTAssertEqual(error as? EncryptionError, .notEncryptedForYou)
+        }
+        XCTAssertEqual(reported.max() ?? 0, 1, accuracy: 0.0001)
+        XCTAssertTrue(reported.contains { $0 > 0 && $0 <= 0.5 }, "the first copy fills the first half")
+    }
+
+    func testFolderNamesAreSafe() {
+        let card = IdentityKey.generate().publicCard
+        XCTAssertEqual(Recipient(name: "Sara", card: card).folderName, "For Sara")
+        XCTAssertEqual(Recipient(name: "../..", card: card).folderName, "For -")
+        XCTAssertEqual(Recipient(name: "...", card: card).folderName, "For Contact")
     }
 
     private func settings(password: String, remember: Bool) -> ProcessingSettings {
@@ -200,4 +247,12 @@ final class KeychainPasswordVaultTests: XCTestCase {
         XCTAssertNotNil(protected[kSecAttrAccessControl as String])
         XCTAssertNil(protected[kSecAttrAccessible as String], "Security rejects items that set both")
     }
+}
+
+/// Collects progress values reported from background work.
+final class ProgressRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _values: [Double] = []
+    var values: [Double] { lock.lock(); defer { lock.unlock() }; return _values }
+    func record(_ value: Double) { lock.lock(); _values.append(value); lock.unlock() }
 }

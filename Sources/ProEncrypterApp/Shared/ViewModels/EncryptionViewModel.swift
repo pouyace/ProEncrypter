@@ -20,12 +20,22 @@ final class EncryptionViewModel: ObservableObject {
     @Published private(set) var keyfile: SelectedKeyfile?
     /// Why the last keyfile could not be used (empty, unreadable, not written).
     @Published var keyfileError: String?
-    /// "Encrypt for": a person to seal new files for instead of the password; `nil` uses the password.
-    @Published var recipient: Contact?
+    /// "Encrypt for": people to seal new files for instead of the password; empty uses the password.
+    /// With several, each gets their own copy.
+    @Published var recipients: [Contact] = []
     /// Names a sender's key from Contacts; set by the app (`ContactsModel.name(of:)`).
     var contactName: (PublicKeyCard) -> String? = { _ in nil }
 
     /// Re-names the senders shown in the list, e.g. after one was added to Contacts.
+    /// Adds or removes `contact` from "Encrypt for".
+    func toggleRecipient(_ contact: Contact) {
+        if let index = recipients.firstIndex(where: { $0.id == contact.id }) {
+            recipients.remove(at: index)
+        } else {
+            recipients.append(contact)
+        }
+    }
+
     func refreshSenders() {
         for index in items.indices {
             items[index].sender = items[index].sender?.renamed(using: contactName)
@@ -73,7 +83,7 @@ final class EncryptionViewModel: ObservableObject {
 
     /// Confirmation is only required when something will be encrypted — a typo there would lock the file forever.
     /// Not when encrypting for a person: their key replaces the password.
-    var requiresConfirmation: Bool { recipient == nil && pendingItems.contains { $0.operation == .encrypt } }
+    var requiresConfirmation: Bool { recipients.isEmpty && pendingItems.contains { $0.operation == .encrypt } }
     var passwordsMatch: Bool { password == confirmation }
     var showsMismatchWarning: Bool { requiresConfirmation && !confirmation.isEmpty && !passwordsMatch }
 
@@ -88,7 +98,7 @@ final class EncryptionViewModel: ObservableObject {
     var canRunWithRememberedPasswords: Bool {
         pendingItems.allSatisfy { item in
             switch item.operation {
-            case .encrypt: return recipient != nil
+            case .encrypt: return !recipients.isEmpty
             case .decrypt: return item.hasRememberedPassword || item.isForRecipient
             }
         }
@@ -581,7 +591,7 @@ final class EncryptionViewModel: ObservableObject {
             securityLevel: preferences.securityLevel,
             remembersPassword: preferences.remembersPasswords,
             keyfile: keyfile?.keyfile,
-            recipient: recipient?.card
+            recipients: recipients.compactMap { contact in contact.card.map { Recipient(name: contact.name, card: $0) } }
         )
     }
 
