@@ -13,6 +13,7 @@ architecture review in the log at the bottom.
 
 ## Done
 
+- [x] Mac Settings: fixed height (560 pt) with a visible scroll bar instead of growing taller than the screen
 - [x] Encrypt for several people at once: tick contacts under "Encrypt for"; each gets their own copy (or archive) in a "For <name>" folder
 - [x] Contacts: "Add to Contacts…" straight from an unknown sender's label (files and messages, Mac and iPhone)
 - [x] Contacts: rename from the list (Mac pencil button, iPhone swipe or menu); back up / restore the list as a text file

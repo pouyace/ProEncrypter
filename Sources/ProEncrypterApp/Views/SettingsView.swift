@@ -150,7 +150,9 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 480)
-        .fixedSize(horizontal: false, vertical: true)
+        // The grouped form scrolls inside a window that fits small screens; growing to the full
+        // height made the window taller than the screen once Contacts was added.
+        .scrollIndicators(.visible)
+        .frame(width: 480, height: 560)
     }
 }
